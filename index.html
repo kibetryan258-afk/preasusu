@@ -287,6 +287,14 @@
   .cd-live .live i { width: 6px; height: 6px; border-radius: 50%; background: var(--brass); box-shadow: 0 0 8px var(--brass); animation: livepulse 2s ease-in-out infinite; }
   @keyframes livepulse { 50% { opacity: .3; } }
   @media (prefers-reduced-motion: reduce) { .cd-live .live i { animation: none; } }
+  /* Your star: claimed by joining the list; it sits in the sky above the countdown, on this phone or computer */
+  .mystar { position: absolute; z-index: 0; left: calc(56% + var(--u, .5) * 30%); top: calc(5% + var(--v, .5) * 8%); display: flex; align-items: center; gap: 8px; pointer-events: none; opacity: 0; transition: opacity 2.4s ease-out; }
+  .mystar.on { opacity: 1; }
+  .mystar i { width: 5px; height: 5px; border-radius: 50%; background: #fff; box-shadow: 0 0 6px #fff, 0 0 14px var(--brass), 0 0 30px color-mix(in srgb, var(--brass) 55%, transparent); animation: mystar 3.2s ease-in-out infinite; }
+  .mystar span { font-size: .6rem; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; color: var(--bone); opacity: .75; white-space: nowrap; }
+  @keyframes mystar { 50% { transform: scale(1.5); } }
+  @media (prefers-reduced-motion: reduce) { .mystar { transition: none; } .mystar i { animation: none; } }
+  @media (max-width: 860px) { .mystar { left: calc(52% + var(--u, .5) * 22%); top: calc(1.5% + var(--v, .5) * 5%); } }
   /* Sections below the first are positioned so their logo and the star stitch at each join can sit behind/over them (no star layers here: stars stay in the first section only) */
   main > section:not(.hero), footer { position: relative; isolation: isolate; }
   /* film grain: a faint moving texture over everything, like night photos shot on film */
@@ -715,10 +723,10 @@
     <div class="wrap news">
       <p class="kicker">The list</p>
       <h2>Be first to the next drop.</h2>
-      <p>Quiet emails. Early access to limited releases. No noise.</p>
+      <p>Quiet emails. Early access to limited releases. No noise. Join, and a star in the sky above the countdown becomes yours.</p>
       <form id="form">
         <input type="email" id="email" placeholder="Your email address" aria-label="Email address" required>
-        <button type="submit">Subscribe</button>
+        <button type="submit">Claim your star</button>
       </form>
       <div id="msg" role="status"></div>
     </div>
@@ -1804,6 +1812,18 @@
     });
   });
 
+  // Claim a star: after joining the list, the visitor's own star appears in the sky above the countdown and stays on this device
+  const STAR_KEY = "noctra-my-star";
+  function showMyStar(st) {
+    const hero = document.getElementById("hero"); if (!hero || !st || hero.querySelector(".mystar")) return;
+    const el = document.createElement("div"), c = v => Math.min(1, Math.max(0, +v || 0)).toFixed(3);
+    el.className = "mystar"; el.setAttribute("role", "img"); el.setAttribute("aria-label", "Your star in the NOCTRA sky");
+    el.style.setProperty("--u", c(st.u)); el.style.setProperty("--v", c(st.v));
+    el.innerHTML = "<i></i><span>Your star</span>";
+    hero.appendChild(el); requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("on")));
+  }
+  let myStar = null; try { myStar = JSON.parse(localStorage.getItem(STAR_KEY)); } catch (x) {}
+  if (myStar) showMyStar(myStar);
   // Newsletter: signups are emailed to the address below via FormSubmit (formsubmit.co)
   document.getElementById("form").addEventListener("submit", async e => {
     e.preventDefault();
@@ -1820,7 +1840,11 @@
       });
       let data = {}; try { data = await res.json(); } catch (x) {}
       if (!res.ok || data.success === false || data.success === "false") throw new Error("failed");
-      msg.textContent = "You\u2019re on the list. We\u2019ll email you before the next drop.";
+      const had = !!myStar;
+      if (!myStar) { myStar = { u: Math.random(), v: Math.random(), at: Date.now() }; try { localStorage.setItem(STAR_KEY, JSON.stringify(myStar)); } catch (x) {} }
+      showMyStar(myStar);
+      msg.textContent = "You\u2019re on the list. " + (had ? "Your star is still in the sky above the countdown." : "Your star is now in the sky above the countdown.") + " ";
+      const see = document.createElement("a"); see.href = "#top"; see.textContent = "See your star"; msg.appendChild(see);
       e.target.reset();
     } catch (err) {
       msg.textContent = "Something went wrong. Please try again in a moment.";
