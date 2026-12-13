@@ -512,7 +512,8 @@
     .hero .wrap { width: 100%; }
     .hero3d { position: relative !important; right: auto !important; top: auto !important; width: 100% !important; height: 46vh; max-height: 420px; min-height: 280px; opacity: 1 !important; }
     /* phones: the constellation sits faintly behind the headline */
-    .hero .constel { top: 2%; bottom: 2%; left: 8%; right: 8%; width: auto; height: auto; opacity: calc(.55 + var(--stars, 0) * .2); }
+    /* phones: the whole logo gets its own space under the countdown, full size and full brightness */
+    .hero .constel { position: relative; top: auto; right: auto; left: auto; bottom: auto; display: block; width: min(80vw, 330px); height: auto; aspect-ratio: 160 / 150; margin: 6px auto 4px; flex: none; opacity: 1; }
     .hero .vol, .hero .cd-title, .hero .cd-l, .cd-night, .cd-live { text-shadow: 0 1px 2px rgba(10,11,15,.9), 0 0 18px rgba(10,11,15,.85); }
     /* phones: section logos sit centred and softer behind the text */
     .sec-logo.left, .sec-logo.right { left: 50%; right: auto; width: 64vw; transform: translate(-50%, -50%); opacity: .34; filter: blur(1.4px); }
