@@ -917,12 +917,13 @@
       fl.innerHTML = '<feGaussianBlur stdDeviation="1.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>';
       svg.querySelector("defs").appendChild(fl);
       // how far along the route (outer horn first, then the inner stroke) each star sits
-      const near = (pth, x, y) => { const L = pth.getTotalLength(); let dd = 1e9, at = 0; for (let i = 0; i <= 200; i++) { const q = pth.getPointAtLength(L * i / 200), e = (q.x - x) ** 2 + (q.y - y) ** 2; if (e < dd) { dd = e; at = L * i / 200; } } return { dd, at }; };
+      // (each line is measured once, at 80 points, and shared by all the stars: cheap even on slow phones)
+      const samples = (pth, from) => { const L = pth.getTotalLength(), out = []; for (let i = 0; i <= 80; i++) { const q = pth.getPointAtLength(L * i / 80); out.push([q.x, q.y, from + L * i / 80]); } return out; };
+      const track = [...A.map(pth => samples(pth, 0)), ...B.map(pth => samples(pth, La))].flat();
       const stars = [...svg.querySelectorAll(".pts circle")].map(c => {
-        const x = +c.getAttribute("cx"), y = +c.getAttribute("cy"); let best = { dd: 1e9, pos: 0 };
-        A.forEach(pth => { const q = near(pth, x, y); if (q.dd < best.dd) best = { dd: q.dd, pos: q.at }; });
-        B.forEach(pth => { const q = near(pth, x, y); if (q.dd < best.dd) best = { dd: q.dd, pos: La + q.at }; });
-        return { c, pos: best.pos };
+        const x = +c.getAttribute("cx"), y = +c.getAttribute("cy"); let dd = 1e9, pos = 0;
+        track.forEach(t => { const e = (t[0] - x) ** 2 + (t[1] - y) ** 2; if (e < dd) { dd = e; pos = t[2]; } });
+        return { c, pos };
       });
       // "tonight": a pulsing star at the leading edge on each side
       const now = [0, 1].map(() => { const g = document.createElementNS(NS, "g"); g.setAttribute("class", "now"); g.innerHTML = '<circle class="nh" r="5"/><circle r="1.4"/>'; svg.appendChild(g); return g; });
