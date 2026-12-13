@@ -281,6 +281,12 @@
   }
   .cd-night { margin: clamp(18px, 2.4vw, 28px) 0 0; color: var(--steel); font-size: clamp(.86rem, 1.1vw, 1rem); letter-spacing: .01em; }
   .cd-night strong { color: var(--bone); font-weight: 600; }
+  /* The live sky line: says out loud that the glow and stars behind the countdown follow real Nairobi time */
+  .cd-live { margin: 8px 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; font-size: clamp(.74rem, .9vw, .84rem); color: var(--steel); }
+  .cd-live .live { display: inline-flex; align-items: center; gap: 8px; color: var(--brass); font-weight: 600; font-size: .9em; letter-spacing: .16em; text-transform: uppercase; }
+  .cd-live .live i { width: 6px; height: 6px; border-radius: 50%; background: var(--brass); box-shadow: 0 0 8px var(--brass); animation: livepulse 2s ease-in-out infinite; }
+  @keyframes livepulse { 50% { opacity: .3; } }
+  @media (prefers-reduced-motion: reduce) { .cd-live .live i { animation: none; } }
   /* Sections below the first are positioned so their logo and the star stitch at each join can sit behind/over them (no star layers here: stars stay in the first section only) */
   main > section:not(.hero), footer { position: relative; isolation: isolate; }
   /* film grain: a faint moving texture over everything, like night photos shot on film */
@@ -641,6 +647,7 @@
         <div class="cd-u"><span class="cd-n" data-u="s">--</span><span class="cd-l">Seconds</span></div>
       </div>
       <p class="cd-night" id="cdNight"></p>
+      <p class="cd-live"><span class="live"><i></i>Live sky over Nairobi</span><span id="nightClock"></span></p>
     </div>
   </section>
 
@@ -966,9 +973,9 @@
       hero.style.setProperty("--stars", st.toFixed(3));
       const m = Math.ceil((sunset - now) / M), left = (m >= 60 ? Math.floor(m / 60) + "h " : "") + (m % 60) + "m";
       if (!clock) return;
-      if (night) clock.textContent = " \u00B7 Night in Nairobi, " + hm(now);
-      else if (m <= 60) clock.textContent = " \u00B7 Golden hour in Nairobi \u00B7 dark in " + left;
-      else clock.textContent = " \u00B7 Night falls in Nairobi at " + hm(sunset) + " \u00B7 in " + left;
+      if (night) clock.textContent = "\u00A0\u00B7 " + hm(now) + " \u00B7 night has fallen";
+      else if (m <= 60) clock.textContent = "\u00A0\u00B7 " + hm(now) + " \u00B7 golden hour \u00B7 dark in " + left;
+      else clock.textContent = "\u00A0\u00B7 " + hm(now) + " \u00B7 night falls at " + hm(sunset);
     }
     tick(); setInterval(tick, 30000);
   })();
