@@ -254,6 +254,33 @@
     .constel .ln { stroke-dashoffset: 0; } .constel .pts circle { opacity: .8; } .constel .spark { opacity: 1; } .constel .halo { opacity: .45; }
     .constel .ln, .constel .lines, .constel .pts circle, .constel .spark, .constel .halo { animation: none; }
   }
+  /* Hero mark, night by night: a faint outline of the whole mark is always there; the bright part grows from the horn tips
+     to the point as the 121 nights to 1 April pass, each star lights as the line reaches it, "tonight" pulses at the leading
+     edge, and the centre star bursts in only on 1 April. Only the hero has this: the copies in other sections stay as they are. */
+  .constel .ghost, .constel .now { display: none; }
+  .hero .constel.prog .ghost { display: inline; }
+  .hero .constel.prog .ghost path { fill: none; stroke: #fff; stroke-width: .45; stroke-linecap: round; opacity: .16; }
+  .hero .constel.prog .ghost .gspark { stroke-width: .4; opacity: .3; }
+  .hero .constel.prog .lines { animation: none; opacity: 1; }
+  .hero .constel.prog .ln { animation: none; stroke-dashoffset: var(--off, 1); transition: stroke-dashoffset 2.6s cubic-bezier(.45,0,.2,1) .5s; }
+  .hero .constel.prog .pts circle { animation: none; opacity: .28; transition: opacity 1s ease-out; }
+  .hero .constel.prog .pts circle.lit { opacity: 1; filter: url(#cglow); transition-delay: calc(.5s + var(--ld, 0) * 2.6s); }
+  .hero .constel.prog .spark, .hero .constel.prog .halo { animation: none; opacity: 0; }
+  .hero .constel.prog.done .spark { animation: sspark 1s cubic-bezier(.2,.8,.2,1) 3.2s both, sglint 5s ease-in-out 4.4s infinite; }
+  .hero .constel.prog.done .halo { animation: shalo 1.6s ease-out 3.2s both; }
+  .hero .constel.prog .now { display: inline; animation: nowin 1s ease-out 3.1s both; }
+  .hero .constel.prog.done .now { display: none; }
+  .constel .now circle { fill: #fff; filter: url(#cglow); transform-box: fill-box; transform-origin: center; animation: nowpulse 2.4s ease-in-out infinite; }
+  .constel .now .nh { fill: url(#chalo); filter: none; opacity: .8; }
+  @keyframes nowin { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes nowpulse { 50% { opacity: .35; transform: scale(.7); } }
+  @media (prefers-reduced-motion: reduce) {
+    .hero .constel.prog .ln, .hero .constel.prog .pts circle { transition: none; }
+    .hero .constel.prog .now, .constel .now circle { animation: none; }
+    .hero .constel.prog.done .spark { animation: none; opacity: 1; } .hero .constel.prog.done .halo { animation: none; opacity: .45; }
+  }
+  .cd-night { margin: clamp(18px, 2.4vw, 28px) 0 0; color: var(--steel); font-size: clamp(.86rem, 1.1vw, 1rem); letter-spacing: .01em; }
+  .cd-night strong { color: var(--bone); font-weight: 600; }
   /* Sections below the first are positioned so their logo and the star stitch at each join can sit behind/over them (no star layers here: stars stay in the first section only) */
   main > section:not(.hero), footer { position: relative; isolation: isolate; }
   /* film grain: a faint moving texture over everything, like night photos shot on film */
@@ -613,6 +640,7 @@
         <div class="cd-u"><span class="cd-n" data-u="m">--</span><span class="cd-l">Minutes</span></div>
         <div class="cd-u"><span class="cd-n" data-u="s">--</span><span class="cd-l">Seconds</span></div>
       </div>
+      <p class="cd-night" id="cdNight"></p>
     </div>
   </section>
 
@@ -852,12 +880,51 @@
   (function () {
     const el = document.getElementById("countdown"); if (!el) return;
     const target = Date.parse("2027-04-01T00:00:00+03:00");
+    // The nights are counted from 1 December 2026 in Nairobi time (121 nights), whatever the visitor's own time zone
+    const START = Date.parse("2026-12-01T00:00:00+03:00"), DAY = 864e5, NIGHTS = Math.round((target - START) / DAY);
     const n = {}; el.querySelectorAll(".cd-n").forEach(x => n[x.dataset.u] = x);
     const pad = v => String(v).padStart(2, "0");
+    const svg = document.querySelector(".hero .constel"), nightEl = document.getElementById("cdNight");
+    let route = null, shown = -1;
+    function buildRoute() {
+      const NS = "http://www.w3.org/2000/svg", A = [...svg.querySelectorAll(".ln.a")], B = [...svg.querySelectorAll(".ln.b")];
+      const La = A[0].getTotalLength(), Lb = B[0].getTotalLength();
+      // a faint outline of the whole mark (and its centre star), behind the bright part
+      const ghost = document.createElementNS(NS, "g"); ghost.setAttribute("class", "ghost");
+      [...A, ...B].forEach(pth => { const g = document.createElementNS(NS, "path"); g.setAttribute("d", pth.getAttribute("d")); ghost.appendChild(g); });
+      const gs = svg.querySelector(".spark").cloneNode(); gs.setAttribute("class", "gspark"); ghost.appendChild(gs);
+      svg.insertBefore(ghost, svg.querySelector(".lines"));
+      // how far along the route (outer horn first, then the inner stroke) each star sits
+      const near = (pth, x, y) => { const L = pth.getTotalLength(); let dd = 1e9, at = 0; for (let i = 0; i <= 200; i++) { const q = pth.getPointAtLength(L * i / 200), e = (q.x - x) ** 2 + (q.y - y) ** 2; if (e < dd) { dd = e; at = L * i / 200; } } return { dd, at }; };
+      const stars = [...svg.querySelectorAll(".pts circle")].map(c => {
+        const x = +c.getAttribute("cx"), y = +c.getAttribute("cy"); let best = { dd: 1e9, pos: 0 };
+        A.forEach(pth => { const q = near(pth, x, y); if (q.dd < best.dd) best = { dd: q.dd, pos: q.at }; });
+        B.forEach(pth => { const q = near(pth, x, y); if (q.dd < best.dd) best = { dd: q.dd, pos: La + q.at }; });
+        return { c, pos: best.pos };
+      });
+      // "tonight": a pulsing star at the leading edge on each side
+      const now = [0, 1].map(() => { const g = document.createElementNS(NS, "g"); g.setAttribute("class", "now"); g.innerHTML = '<circle class="nh" r="5"/><circle r="1.4"/>'; svg.appendChild(g); return g; });
+      return { A, B, La, Lb, stars, now };
+    }
+    function drawNights(night, done) {
+      if (nightEl) nightEl.innerHTML = done ? "<strong>" + NIGHTS + " of " + NIGHTS + " nights</strong> \u00B7 the mark is complete." : "<strong>Night " + night + " of " + NIGHTS + "</strong> \u00B7 the mark draws itself one night at a time.";
+      if (!svg || !svg.querySelector(".ln.a") || !svg.querySelector(".ln.a").getTotalLength) return;
+      if (!route) { route = buildRoute(); svg.classList.add("prog"); svg.getBoundingClientRect(); }   // start from an empty mark so the line draws in
+      const { A, B, La, Lb, stars, now } = route, d = (done ? 1 : night / NIGHTS) * (La + Lb);
+      const fa = Math.min(1, d / La), fb = Math.max(0, Math.min(1, (d - La) / Lb));
+      A.forEach(pth => pth.style.setProperty("--off", (1 - fa).toFixed(4)));
+      B.forEach(pth => pth.style.setProperty("--off", (1 - fb).toFixed(4)));
+      stars.forEach(st => { const on = st.pos <= d + .5; st.c.classList.toggle("lit", on); st.c.style.setProperty("--ld", on && d ? Math.min(1, st.pos / d).toFixed(3) : "0"); });
+      const lead = fb > 0 ? B : A, f = fb > 0 ? fb : fa;
+      lead.forEach((pth, k) => { const q = pth.getPointAtLength(pth.getTotalLength() * f); now[k].setAttribute("transform", "translate(" + q.x.toFixed(2) + " " + q.y.toFixed(2) + ")"); });
+      svg.classList.toggle("done", !!done);
+    }
     function tick() {
-      const left = Math.max(0, target - Date.now()), s = Math.floor(left / 1000);
+      const t0 = Date.now(), left = Math.max(0, target - t0), s = Math.floor(left / 1000);
       n.d.textContent = Math.floor(s / 86400); n.h.textContent = pad(Math.floor(s / 3600) % 24);
       n.m.textContent = pad(Math.floor(s / 60) % 60); n.s.textContent = pad(s % 60);
+      const night = Math.min(NIGHTS, Math.max(1, Math.floor((t0 - START) / DAY) + 1)), key = left ? night : NIGHTS + 1;
+      if (key !== shown) { shown = key; drawNights(night, !left); }
       if (!left) { el.closest(".wrap").querySelector(".vol").textContent = "April is here"; clearInterval(t); }
     }
     const t = setInterval(tick, 1000); tick();
@@ -1952,6 +2019,8 @@
       const c = src.cloneNode(true), defs = c.querySelector("defs");
       if (defs) defs.remove();   // the gradients and glow are shared from the hero copy
       c.removeAttribute("style");   // drop the hero's own scroll/intro animation styles so each copy sits where its CSS puts it
+      c.classList.remove("prog", "done"); c.querySelectorAll(".ghost, .now").forEach(x => x.remove());   // the night-by-night layer is the hero's alone
+      c.querySelectorAll(".ln, .pts circle").forEach(x => { x.style.removeProperty("--off"); x.style.removeProperty("--ld"); x.classList.remove("lit"); });
       c.classList.add("sec-logo", host.classList.contains("big-cta") ? "center" : (k % 2 ? "left" : "right"));
       host.prepend(c);
       if (io) io.observe(c); else c.classList.add("run");
