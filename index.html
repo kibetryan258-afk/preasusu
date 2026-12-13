@@ -142,6 +142,8 @@
   .news input { flex: 1; min-width: 0; background: var(--coal); border: 1px solid var(--line2); border-right: none; color: var(--bone); padding: 15px 18px; font: inherit; }
   .news button { background: var(--bone); color: var(--night); border: none; font: inherit; font-weight: 600; padding: 0 28px; cursor: pointer; }
   .news button:hover { background: var(--brass); }
+  /* narrow phones: the email box above a full-width "Claim your star" button, so neither is squeezed */
+  @media (max-width: 480px) { .news form { flex-direction: column; } .news input { border-right: 1px solid var(--line2); border-bottom: none; } .news button { padding: 15px 18px; } }
   #msg { margin-top: 14px; min-height: 1.5em; color: var(--brass); }
 
   /* Footer */
@@ -725,7 +727,7 @@
       <h2>Be first to the next drop.</h2>
       <p>Quiet emails. Early access to limited releases. No noise. Join, and a star in the sky above the countdown becomes yours.</p>
       <form id="form">
-        <input type="email" id="email" placeholder="Your email address" aria-label="Email address" required>
+        <input type="email" id="email" placeholder="Your email" aria-label="Email address" required>
         <button type="submit">Claim your star</button>
       </form>
       <div id="msg" role="status"></div>
