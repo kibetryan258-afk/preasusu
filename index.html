@@ -1852,6 +1852,7 @@
       showMyStar(myStar);
       msg.textContent = "You\u2019re on the list. " + (had ? "Your star is still in the sky above the countdown." : "Your star is now in the sky above the countdown.") + " ";
       const see = document.createElement("a"); see.href = "#top"; see.textContent = "See your star"; msg.appendChild(see);
+      see.addEventListener("click", ev => { ev.preventDefault(); window.scrollTo({ top: 0, behavior: REDUCE ? "auto" : "smooth" }); });   // the very top, so the header does not cover the star
       e.target.reset();
     } catch (err) {
       msg.textContent = "Something went wrong. Please try again in a moment.";
