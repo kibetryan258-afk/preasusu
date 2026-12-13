@@ -197,9 +197,13 @@
   #loader .li { animation: ldraw .45s cubic-bezier(.45,0,.2,1) .6s forwards; }
   #loader .lsp { fill: #fff; filter: drop-shadow(0 0 3px #fff) drop-shadow(0 0 10px var(--brass)); transform-box: fill-box; transform-origin: center; opacity: 0; animation: lsparkIn .6s cubic-bezier(.2,.8,.2,1.3) .9s forwards, lsparkPulse 1.6s ease-in-out 1.6s infinite; }
   @keyframes ldraw { to { stroke-dashoffset: 0; } }
+  /* once the logo is fully connected it lights up brighter, then the site opens */
+  #loader .lbright { opacity: 0; animation: lbright 1s ease-out 1.45s forwards; }
+  #loader .lsp.lit { filter: drop-shadow(0 0 4px #fff) drop-shadow(0 0 16px var(--brass)) drop-shadow(0 0 30px var(--brass)); }
+  @keyframes lbright { 0% { opacity: 0; } 40% { opacity: 1; } 100% { opacity: .8; } }
   @keyframes lsparkIn { from { opacity: 0; transform: scale(0) rotate(-120deg); } to { opacity: 1; transform: scale(1) rotate(0deg); } }
   @keyframes lsparkPulse { 0%, 100% { transform: scale(1) rotate(0deg); } 50% { transform: scale(1.2) rotate(45deg); } }
-  @media (prefers-reduced-motion: reduce) { #loader .lh, #loader .li { stroke-dashoffset: 0; animation: none; } #loader .lsp { opacity: 1; animation: none; } }
+  @media (prefers-reduced-motion: reduce) { #loader .lh, #loader .li { stroke-dashoffset: 0; animation: none; } #loader .lsp { opacity: 1; animation: none; } #loader .lbright { opacity: .8; animation: none; } }
   #loader .bar { position: absolute; bottom: 12vh; width: min(260px, 50vw); height: 2px; background: var(--line); }
   #loader .bar i { display: block; height: 100%; width: 0; background: var(--brass); }
   .orb { will-change: transform; position: fixed; width: 50vmax; height: 50vmax; border-radius: 50%; opacity: .2; pointer-events: none; z-index: -1; }
@@ -272,6 +276,7 @@
   .hero .constel.nightly.done .halo { animation: shalo 1.6s ease-out 3.2s both; }
   .hero .constel.nightly .now { display: inline; animation: nowin 1s ease-out 3.1s both; }
   .hero .constel.nightly.done .now { display: none; }
+  .hero .constel.nightly.done { opacity: 1; } .hero .constel.nightly.done .ln { stroke-width: 1.15; } .hero .constel.nightly.done .ghost { display: none; }
   .constel .now circle { fill: #fff; filter: url(#cglowpt); transform-box: fill-box; transform-origin: center; animation: nowpulse 2.4s ease-in-out infinite; }
   .constel .now .nh { fill: url(#chalo); filter: none; opacity: .8; }
   @keyframes nowin { from { opacity: 0; } to { opacity: 1; } }
@@ -593,7 +598,12 @@
 
 <div id="loader" aria-hidden="true"><svg class="llogo" viewBox="50 60 140 140">
   <defs><linearGradient id="lgrad" gradientUnits="userSpaceOnUse" x1="58" y1="0" x2="182" y2="0"><stop offset="0" stop-color="#dfe8ff"/><stop offset=".5" stop-color="#fff"/><stop offset="1" stop-color="#ff8f92"/></linearGradient>
-  <filter id="lglow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="1.3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+  <filter id="lglow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="1.3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  <filter id="lglow2" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="4"/></filter></defs>
+  <g class="lbright" filter="url(#lglow2)" stroke="url(#lgrad)" fill="none" stroke-width="3.4" stroke-linecap="round">
+    <path d="M62 69 C55 97 60 116 76 128 C87 137 97 143 106 152"/><path d="M178 69 C185 97 180 116 164 128 C153 137 143 143 134 152"/>
+    <path d="M86 140 C98 146 106 156 111 168 C115 178 118 184 120 189"/><path d="M154 140 C142 146 134 156 129 168 C125 178 122 184 120 189"/>
+  </g>
   <g filter="url(#lglow)" stroke="url(#lgrad)" fill="none" stroke-width="2.2" stroke-linecap="round">
     <path class="lh" pathLength="1" d="M62 69 C55 97 60 116 76 128 C87 137 97 143 106 152"/><path class="lh" pathLength="1" d="M178 69 C185 97 180 116 164 128 C153 137 143 143 134 152"/>
     <path class="li" pathLength="1" d="M86 140 C98 146 106 156 111 168 C115 178 118 184 120 189"/><path class="li" pathLength="1" d="M154 140 C142 146 134 156 129 168 C125 178 122 184 120 189"/>
@@ -1926,10 +1936,13 @@
       gsap.from("header", { y: -70, opacity: 0, duration: 1, delay: .4, ease: "power3.out" });
     };
     if (REDUCE) { openSite(); } else {
-      const tl = gsap.timeline({ onComplete: () => { Promise.race([heroP, new Promise(r => setTimeout(r, 300))]).then(() => { gsap.to(loader, { yPercent: -100, duration: .7, ease: "power4.inOut", onStart: intro, onComplete: () => loader.style.display = "none" }); }); } });
+      // the site opens only once the loader logo is fully connected (centre star in) and has glowed for a moment
+      const connected = new Promise(r => { const sp = loader.querySelector(".lsp"); let go = false; const open = () => { if (go) return; go = true; if (sp) sp.classList.add("lit"); setTimeout(r, 650); };
+        if (sp) sp.addEventListener("animationend", e => { if (e.animationName === "lsparkIn") open(); }); setTimeout(open, 1600); });
+      const tl = gsap.timeline({ onComplete: () => { Promise.all([connected, Promise.race([heroP, new Promise(r => setTimeout(r, 300))])]).then(() => { gsap.to(loader, { yPercent: -100, duration: .7, ease: "power4.inOut", onStart: intro, onComplete: () => loader.style.display = "none" }); }); } });
       tl.to("#loader .word span", { y: 0, duration: .55, stagger: .045, ease: "power4.out" })
         .to("#loader .bar i", { width: "100%", duration: .6, ease: "power2.inOut" }, 0.1);
-      setTimeout(() => { if (loader.style.display !== "none") { intro(); loader.style.display = "none"; } }, 2500);
+      setTimeout(() => { if (loader.style.display !== "none") { intro(); loader.style.display = "none"; } }, 3600);
     }
 
     // Scroll reveals
