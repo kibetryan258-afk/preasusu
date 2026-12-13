@@ -100,11 +100,6 @@
   .btn.ghost:active { box-shadow: 0 0 0 var(--brass); }
   .btn.ghost { background: none; color: var(--bone); border: 1px solid var(--steel); }
 
-  /* Marquee */
-  .strip { background: var(--bone); color: var(--night); padding: 12px 0; overflow: hidden; white-space: nowrap; font-weight: 700; font-stretch: 115%; letter-spacing: .08em; }
-  .strip div { display: inline-block; animation: slide 40s linear infinite; }
-  @keyframes slide { to { transform: translateX(-50%); } }
-
   .section { padding: 96px 0; }
   h2 { font-weight: 800; font-stretch: 115%; font-size: clamp(1.8rem, 4.5vw, 3.2rem); letter-spacing: -.01em; line-height: 1.05; }
   .kicker { color: var(--brass); margin-bottom: 14px; }
@@ -548,7 +543,7 @@
     .fgrid { grid-template-columns: 1fr 1fr; }
     .fgrid > div:first-child { grid-column: 1 / -1; }
   }
-  @media (prefers-reduced-motion: reduce) { .mark { transition: none !important; transform: none !important; } html { scroll-behavior: auto; } .strip div { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .mark { transition: none !important; transform: none !important; } html { scroll-behavior: auto; } }
 </style>
 </head>
 <body>
@@ -628,10 +623,6 @@
       <div class="dgrid" id="dgrid"></div>
     </div>
   </section>
-
-  <div class="strip" aria-hidden="true">
-    <div id="marquee"></div>
-  </div>
 
   <section class="section brand" id="story">
     <div class="wrap">
@@ -914,11 +905,6 @@
     }
     tick(); setInterval(tick, 30000);
   })();
-
-  // Marquee text
-  const phrases = ["DISCIPLINE IN THE DARK", "TIMELESS · ELEVATED", "WORN AFTER HOURS", "NEW DROP — VOL. 02", "BUILT FOR THE NIGHT"];
-  const one = phrases.map(p => p + " \u00A0\u2726\u00A0 ").join("");
-  document.getElementById("marquee").textContent = one.repeat(4);
 
   // ---- 3D tee models (three.js) ----
   const HAS_3D = !!window.WebGLRenderingContext;   // the browser can do 3D; the engine itself loads on demand (loadThree)
