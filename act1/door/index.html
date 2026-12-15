@@ -54,6 +54,7 @@
     <div class="card">
       <div class="stats" id="stats"></div>
       <div class="row"><button type="button" class="ghost" id="refresh">Refresh</button><button type="button" class="ghost" id="out">Lock</button></div>
+      <p style="margin-top:12px;font-size:13px;text-align:center"><a href="/act1/admin/" style="color:var(--steel)">All orders and guest list →</a></p>
     </div>
   </div>
 </div>
@@ -79,7 +80,6 @@
     const add = (k, v) => { const div = document.createElement("div"); const b = document.createElement("b"); b.textContent = v; div.append(b, k); s.appendChild(div); };
     const sold = Object.values(d.sold).reduce((a, n) => a + n, 0);
     add("Inside", d.used + " / " + sold);
-    add("Revenue", money(d.revenue));
     d.tiers.forEach(t => add(t.name + " sold", (t.cap - t.left) + " / " + t.cap));
     return true;
   }
@@ -100,7 +100,8 @@
     const code = $("code").value.trim().toUpperCase(); if (!code) return;
     const { r, d } = await api("/api/tickets", { method: "POST", body: JSON.stringify({ action: "checkin", code }) });
     if (r.status === 401) return lock("Wrong key.");
-    if (d.ok) show(d.test ? "warn" : "ok", d.test ? "TEST TICKET" : "LET IN", [d.tierName + " · " + d.name, d.test ? "Bought in test mode. Not a paid ticket." : (!d.verified ? "Payment not checked by the server." : ""), code]);
+    if (d.ok) show(d.test ? "warn" : "ok", d.test ? "TEST TICKET" : "LET IN", [d.tierName + " · " + d.name, d.test ? "Bought in test mode. Not a paid ticket." : d.comp ? "Guest list" : (!d.verified ? "Payment not checked by the server." : ""), code]);
+    else if (d.void) show("bad", "CANCELLED", [d.tierName + " · " + d.name, "This ticket was cancelled or refunded.", code]);
     else if (d.already) show("bad", "ALREADY USED", [d.tierName + " · " + d.name, d.usedAt ? "Scanned " + when(d.usedAt) : "", code]);
     else show("bad", "NOT VALID", [d.error || "Ticket not found.", code]);
     $("code").value = ""; $("code").focus(); loadStats();
@@ -109,7 +110,8 @@
     const code = $("code").value.trim().toUpperCase(); if (!code) return;
     const { r, d } = await api("/api/tickets?code=" + encodeURIComponent(code));
     if (!r.ok) return show("bad", "NOT FOUND", [d.error, code]);
-    show(d.usedAt ? "bad" : d.test ? "warn" : "ok", d.usedAt ? "ALREADY USED" : d.test ? "TEST TICKET" : "VALID", [d.tierName + " · " + d.name, d.phone, d.email, d.usedAt ? "Scanned " + when(d.usedAt) : "Not scanned yet", code]);
+    if (d.voidAt) return show("bad", "CANCELLED", [d.tierName + " · " + d.name, "Cancelled " + when(d.voidAt), code]);
+    show(d.usedAt ? "bad" : d.test ? "warn" : "ok", d.usedAt ? "ALREADY USED" : d.test ? "TEST TICKET" : "VALID", [d.tierName + " · " + d.name, d.comp ? "Guest list" : "", d.phone, d.email, d.usedAt ? "Scanned " + when(d.usedAt) : "Not scanned yet", code]);
   };
   $("refresh").onclick = loadStats;
   $("out").onclick = () => lock("");

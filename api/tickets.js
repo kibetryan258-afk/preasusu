@@ -1,14 +1,6 @@
 // NOCTRA Act 1 tickets (17 April 2027): the page's API. Logic lives in _act1.js.
 // Prices and caps live on the server; the browser never decides what a ticket costs.
-import crypto from "node:crypto";
-import { TIERS, json, readJson, save, tierOfCode, stats, countUsed, paymentsMode, checkOrder, issue, findByRef } from "./_act1.js";
-
-function adminOk(req) {
-  const k = req.headers.get("x-admin-key") || "";
-  const want = process.env.ADMIN_KEY || "";
-  if (!want || k.length !== want.length) return false;
-  return crypto.timingSafeEqual(Buffer.from(k), Buffer.from(want));
-}
+import { TIERS, json, readJson, save, tierOfCode, stats, countUsed, paymentsMode, checkOrder, issue, findByRef, adminOk } from "./_act1.js";
 
 export async function GET(req) {
   const u = new URL(req.url);
@@ -31,8 +23,8 @@ export async function GET(req) {
       const c = code.toUpperCase().trim();
       const t = await readJson(`act1/tickets/${tier}/${c}.json`);
       if (!t) return json({ error: "Ticket not found." }, 404);
-      const used = await readJson(`act1/used/${c}.json`);
-      const view = { code: c, tier, tierName: TIERS[tier].name, name: String(t.name || "").split(" ")[0], verified: !!t.verified, test: !!t.test, usedAt: used ? used.at : null };
+      const [used, voided] = await Promise.all([readJson(`act1/used/${c}.json`), readJson(`act1/void/${tier}/${c}.json`)]);
+      const view = { code: c, tier, tierName: TIERS[tier].name, name: String(t.name || "").split(" ")[0], verified: !!t.verified, test: !!t.test, comp: !!t.comp, usedAt: used ? used.at : null, voidAt: voided ? voided.at : null };
       if (adminOk(req)) Object.assign(view, { name: t.name, email: t.email, phone: t.phone, ref: t.ref, boughtAt: t.at });
       return json(view);
     }
@@ -54,12 +46,13 @@ export async function POST(req) {
       const c = String(body.code).toUpperCase().trim();
       const t = await readJson(`act1/tickets/${tier}/${c}.json`);
       if (!t) return json({ ok: false, error: "Ticket not found." }, 404);
+      if (await readJson(`act1/void/${tier}/${c}.json`)) return json({ ok: false, void: true, error: "This ticket was cancelled.", name: t.name, tierName: TIERS[tier].name }, 409);
       const prev = await readJson(`act1/used/${c}.json`);
       if (prev) return json({ ok: false, already: true, usedAt: prev.at, name: t.name, tierName: TIERS[tier].name }, 409);
       const at = new Date().toISOString();
       try { await save(`act1/used/${c}.json`, { at }); }
       catch { return json({ ok: false, already: true, name: t.name, tierName: TIERS[tier].name }, 409); }
-      return json({ ok: true, code: c, name: t.name, tierName: TIERS[tier].name, verified: !!t.verified, test: !!t.test, usedAt: at });
+      return json({ ok: true, code: c, name: t.name, tierName: TIERS[tier].name, verified: !!t.verified, test: !!t.test, comp: !!t.comp, usedAt: at });
     }
 
     if (body.action !== "buy") return json({ error: "Unknown action." }, 400);

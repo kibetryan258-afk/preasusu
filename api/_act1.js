@@ -4,7 +4,8 @@
 //   act1/tickets/<tier>/<code>.json  one file per ticket
 //   act1/refs/<paystack ref>.json    one per payment: {status:"issuing"|"done"|"problem", tickets?}
 //   act1/used/<code>.json            written at the door when a ticket is scanned in
-import { put, get, list } from "@vercel/blob";
+//   act1/void/<tier>/<code>.json     a cancelled ticket (refunded): frees its place, the door refuses it
+import { put, get, list, del } from "@vercel/blob";
 import crypto from "node:crypto";
 
 export const TIERS = {
@@ -29,7 +30,7 @@ export const readJson = async p => {
 export const save = (p, data, overwrite = false) =>
   put(p, JSON.stringify(data), { access: "private", contentType: "application/json", addRandomSuffix: false, allowOverwrite: overwrite, cacheControlMaxAge: 60 });
 
-function newCode(prefix) {
+export function newCode(prefix) {
   const b = crypto.randomBytes(8);
   let s = "";
   for (let i = 0; i < 8; i++) s += ALPHA[b[i] % 32];
@@ -41,14 +42,25 @@ export const tierOfCode = code => {
   return Object.keys(TIERS).find(k => TIERS[k].prefix === m[1]);
 };
 
-async function countPrefix(prefix) {
-  let n = 0, cursor;
+// Every blob under a prefix: [{ pathname, uploadedAt }].
+export async function listAll(prefix) {
+  const out = [];
+  let cursor;
   do {
     const r = await list({ prefix, cursor, limit: 1000 });
-    n += r.blobs.length;
+    out.push(...r.blobs);
     cursor = r.hasMore ? r.cursor : undefined;
   } while (cursor);
-  return n;
+  return out;
+}
+const countPrefix = async prefix => (await listAll(prefix)).length;
+export const remove = p => del(p);
+
+export function adminOk(req) {
+  const k = req.headers.get("x-admin-key") || "";
+  const want = process.env.ADMIN_KEY || "";
+  if (!want || k.length !== want.length) return false;
+  return crypto.timingSafeEqual(Buffer.from(k), Buffer.from(want));
 }
 export const countUsed = () => countPrefix("act1/used/");
 
@@ -59,7 +71,11 @@ function tierOpen(t, now = Date.now()) {
 
 export async function stats() {
   const sold = {};
-  await Promise.all(Object.keys(TIERS).map(async k => { sold[k] = await countPrefix(`act1/tickets/${k}/`); }));
+  // Cancelled tickets give their place back.
+  await Promise.all(Object.keys(TIERS).map(async k => {
+    const [made, voided] = await Promise.all([countPrefix(`act1/tickets/${k}/`), countPrefix(`act1/void/${k}/`)]);
+    sold[k] = Math.max(0, made - voided);
+  }));
   const earlyOpen = tierOpen(TIERS.early) && sold.early < TIERS.early.cap;
   const tiers = Object.entries(TIERS).map(([id, t]) => {
     let open = tierOpen(t) && sold[id] < t.cap;

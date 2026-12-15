@@ -1,0 +1,122 @@
+// NOCTRA Act 1 ticket admin (staff only, needs the ADMIN_KEY in the x-admin-key header).
+// GET  -> every order with its tickets, check-ins and cancellations, plus totals.
+// POST -> { action: "uncheckin" | "void" | "unvoid" | "comp", ... }
+import crypto from "node:crypto";
+import { TIERS, MAX_QTY, json, readJson, save, remove, listAll, stats, paymentsMode, tierOfCode, newCode, adminOk } from "./_act1.js";
+
+const codeOf = pathname => pathname.split("/").pop().replace(/\.json$/, "");
+const iso = d => (d ? new Date(d).toISOString() : null);
+
+// Reads many small files a few at a time.
+async function readMany(paths, n = 16) {
+  const out = new Array(paths.length);
+  let i = 0;
+  await Promise.all(Array.from({ length: Math.min(n, paths.length) }, async () => {
+    while (i < paths.length) { const k = i++; out[k] = await readJson(paths[k]); }
+  }));
+  return out;
+}
+
+export async function GET(req) {
+  if (!adminOk(req)) return json({ error: "Wrong key." }, 401);
+  try {
+    const [refBlobs, usedBlobs, voidBlobs, s] = await Promise.all([listAll("act1/refs/"), listAll("act1/used/"), listAll("act1/void/"), stats()]);
+    const used = new Map(usedBlobs.map(b => [codeOf(b.pathname), iso(b.uploadedAt)]));
+    const voidRecs = await readMany(voidBlobs.map(b => b.pathname));
+    const voided = new Map(voidBlobs.map((b, i) => [codeOf(b.pathname), { at: (voidRecs[i] && voidRecs[i].at) || iso(b.uploadedAt), reason: (voidRecs[i] && voidRecs[i].reason) || "" }]));
+    const recs = await readMany(refBlobs.map(b => b.pathname));
+
+    let revenue = 0, comps = 0, test = 0, inside = 0, tickets = 0;
+    const orders = recs.map((r, i) => {
+      if (!r) return null;
+      const T = TIERS[r.tier] || { name: r.tier, price: 0 };
+      const list = (r.tickets || []).map(code => {
+        const v = voided.get(code);
+        return { code, usedAt: used.get(code) || null, voidAt: v ? v.at : null, voidReason: v ? v.reason : "" };
+      });
+      const live = list.filter(t => !t.voidAt);
+      if (r.status === "done") {
+        if (r.test) test += live.length;
+        else if (r.comp) comps += live.length;
+        else revenue += live.length * T.price;
+        if (!r.test) { tickets += live.length; inside += live.filter(t => t.usedAt).length; }
+      }
+      return {
+        ref: codeOf(refBlobs[i].pathname), status: r.status, tier: r.tier, tierName: T.name, price: T.price,
+        qty: r.qty, name: r.name, email: r.email, phone: r.phone, at: r.at, note: r.note || "",
+        verified: !!r.verified, test: !!r.test, comp: !!r.comp, message: r.message || "", tickets: list,
+      };
+    }).filter(Boolean).sort((a, b) => String(b.at).localeCompare(String(a.at)));
+
+    return json({ summary: { tiers: s.tiers, revenue, tickets, inside, comps, test, payments: paymentsMode(), now: new Date().toISOString() }, orders });
+  } catch {
+    return json({ error: "Couldn't load the orders. Try again in a minute." }, 503);
+  }
+}
+
+const clean = (s, n) => String(s || "").replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, n);
+
+export async function POST(req) {
+  if (!adminOk(req)) return json({ error: "Wrong key." }, 401);
+  let b;
+  try { b = await req.json(); } catch { return json({ error: "Bad request." }, 400); }
+  try {
+    if (b.action === "comp") return json(...await comp(b));
+
+    const tier = tierOfCode(b.code);
+    if (!tier) return json({ error: "Not a valid ticket code." }, 400);
+    const c = String(b.code).toUpperCase().trim();
+    if (!(await readJson(`act1/tickets/${tier}/${c}.json`))) return json({ error: "Ticket not found." }, 404);
+    const voidPath = `act1/void/${tier}/${c}.json`;
+
+    if (b.action === "uncheckin") {
+      await remove(`act1/used/${c}.json`);
+      return json({ ok: true, code: c });
+    }
+    if (b.action === "void") {
+      if (await readJson(voidPath)) return json({ error: "Already cancelled." }, 409);
+      await save(voidPath, { at: new Date().toISOString(), reason: clean(b.reason, 200) });
+      return json({ ok: true, code: c });
+    }
+    if (b.action === "unvoid") {
+      if (!(await readJson(voidPath))) return json({ error: "This ticket isn't cancelled." }, 409);
+      const st = (await stats()).tiers.find(t => t.id === tier);
+      if (st.left < 1) return json({ error: `${st.name} is full, so this ticket can't come back.` }, 409);
+      await remove(voidPath);
+      return json({ ok: true, code: c });
+    }
+    return json({ error: "Unknown action." }, 400);
+  } catch {
+    return json({ error: "Something went wrong. Try again." }, 500);
+  }
+}
+
+// Free guest-list tickets. They take a place in the tier (even before it opens) but earn nothing.
+async function comp(b) {
+  const tier = String(b.tier || ""), T = TIERS[tier];
+  const qty = Math.floor(Number(b.qty));
+  const name = clean(b.name, 80), email = clean(b.email, 120), phone = clean(b.phone, 20), note = clean(b.note, 200);
+  if (!T) return [{ error: "Pick a ticket type." }, 400];
+  if (!(qty >= 1 && qty <= MAX_QTY * 2)) return [{ error: `Give 1 to ${MAX_QTY * 2} tickets at a time.` }, 400];
+  if (name.length < 2) return [{ error: "Enter the guest's name." }, 400];
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return [{ error: "That email doesn't look right." }, 400];
+  const st = (await stats()).tiers.find(t => t.id === tier);
+  if (st.left < qty) return [{ error: `${T.name} has only ${st.left} places left.` }, 409];
+
+  const ref = "COMP-" + crypto.randomBytes(5).toString("hex").toUpperCase();
+  const at = new Date().toISOString();
+  const base = { tier, qty, name, email, phone, note, at, verified: false, test: false, comp: true };
+  await save(`act1/refs/${ref}.json`, { status: "issuing", ...base });
+  const tickets = [];
+  for (let i = 0; i < qty; i++) {
+    let code, tries = 0;
+    for (;;) {
+      code = newCode(T.prefix);
+      try { await save(`act1/tickets/${tier}/${code}.json`, { code, ref, ...base }); break; }
+      catch (e) { if (++tries > 4) throw e; }
+    }
+    tickets.push(code);
+  }
+  await save(`act1/refs/${ref}.json`, { status: "done", ...base, tickets }, true);
+  return [{ ok: true, ref, tier, tierName: T.name, name, email, qty, tickets }, 200];
+}

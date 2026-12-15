@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>NOCTRA · Act 1 · Ticket admin</title>
+<meta name="theme-color" content="#14161C">
+<link rel="icon" type="image/png" href="/icon-256.png">
+<style>
+  :root { --night:#14161C; --coal:#1D2028; --coal2:#252933; --bone:#E7E2D9; --steel:#8C95A6; --red:#E5484D; --line:#3a3f4b; --green:#34c759; --amber:#d9a441; --blue:#6ea8fe; }
+  * { box-sizing:border-box; margin:0; }
+  html { background:var(--night); color:var(--bone); font-family:"Helvetica Neue", Arial, sans-serif; -webkit-text-size-adjust:100%; font-size:15px; }
+  .wrap { width:min(1100px, 100% - 28px); margin:0 auto; padding:22px 0 70px; }
+  header { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:18px; }
+  h1 { font-size:17px; letter-spacing:.2em; text-transform:uppercase; }
+  h1 span { color:var(--red); }
+  h2 { font-size:12px; letter-spacing:.16em; text-transform:uppercase; color:var(--steel); margin:26px 0 10px; font-weight:600; }
+  a { color:var(--bone); }
+  .links { display:flex; gap:14px; font-size:13px; color:var(--steel); align-items:center; }
+  .links a { color:var(--steel); }
+  .card { background:var(--coal); border:1px solid var(--line); border-radius:14px; padding:16px; }
+  label { display:block; font-size:11px; letter-spacing:.14em; text-transform:uppercase; color:var(--steel); margin-bottom:6px; }
+  input, select, textarea { width:100%; font:inherit; color:var(--bone); background:var(--night); border:1px solid var(--line); border-radius:10px; padding:11px 12px; }
+  input:focus, select:focus, textarea:focus { outline:none; border-color:var(--red); }
+  button { font:inherit; font-weight:700; font-size:13px; letter-spacing:.06em; text-transform:uppercase; border:0; border-radius:9px; padding:11px 14px; cursor:pointer; background:var(--red); color:#fff; white-space:nowrap; }
+  button.ghost { background:transparent; color:var(--bone); border:1px solid var(--line); }
+  button.sm { font-size:11px; padding:7px 10px; border-radius:7px; }
+  button:disabled { opacity:.5; cursor:default; }
+  .msg { font-size:14px; color:#ff8f92; margin-top:8px; min-height:1em; }
+  [hidden] { display:none !important; }
+  #login { max-width:420px; margin:60px auto; }
+  #login .row { margin-top:12px; display:flex; }
+  #login button { flex:1; padding:14px; }
+
+  .kpis { display:grid; grid-template-columns:repeat(4, 1fr); gap:12px; }
+  .kpi b { display:block; font-size:26px; letter-spacing:.02em; margin-bottom:2px; font-variant-numeric:tabular-nums; }
+  .kpi span { font-size:12px; color:var(--steel); letter-spacing:.08em; text-transform:uppercase; }
+  .kpi small { display:block; color:var(--steel); font-size:12px; margin-top:4px; }
+  .tiers { display:grid; grid-template-columns:repeat(3, 1fr); gap:12px; margin-top:12px; }
+  .tier .top { display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
+  .tier b { font-size:15px; letter-spacing:.06em; text-transform:uppercase; }
+  .tier .n { font-variant-numeric:tabular-nums; color:var(--steel); font-size:13px; }
+  .bar { height:8px; background:var(--night); border-radius:99px; margin:10px 0 8px; overflow:hidden; }
+  .bar i { display:block; height:100%; background:var(--red); border-radius:99px; }
+  .tier .st { font-size:12px; color:var(--steel); }
+  .pill { display:inline-block; font-size:10px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; padding:3px 7px; border-radius:99px; border:1px solid currentColor; }
+  .p-live { color:var(--green); } .p-test { color:var(--amber); } .p-off { color:var(--red); }
+  .p-comp { color:var(--blue); } .p-prob { color:var(--red); } .p-void { color:var(--steel); }
+
+  .tools { display:grid; grid-template-columns:1fr 160px 170px auto auto auto; gap:10px; align-items:end; }
+  .orders { display:grid; gap:10px; }
+  .order { background:var(--coal); border:1px solid var(--line); border-radius:14px; padding:14px 16px; }
+  .order.problem { border-color:var(--red); background:#2a1719; }
+  .order .head { display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+  .order .who b { font-size:16px; }
+  .order .who div, .order .meta div { font-size:13px; color:var(--steel); margin-top:3px; overflow-wrap:anywhere; }
+  .order .meta { text-align:right; }
+  .order .meta b { font-size:16px; font-variant-numeric:tabular-nums; }
+  .order .warn { margin-top:10px; font-size:13px; color:#ffb3b5; }
+  .tix { display:grid; gap:6px; margin-top:12px; }
+  .tk { display:flex; align-items:center; gap:10px; flex-wrap:wrap; background:var(--coal2); border-radius:9px; padding:8px 10px; }
+  .tk code { font:700 14px ui-monospace, Menlo, Consolas, monospace; letter-spacing:.06em; min-width:118px; }
+  .tk .s { font-size:12px; color:var(--steel); flex:1; min-width:120px; }
+  .tk .s.in { color:var(--green); } .tk .s.vd { color:#ff8f92; }
+  .tk.voided code { text-decoration:line-through; color:var(--steel); }
+  .tk .acts { display:flex; gap:6px; }
+  .ofoot { display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; }
+  .empty { color:var(--steel); text-align:center; padding:30px; }
+  .count { font-size:13px; color:var(--steel); margin:12px 2px; }
+
+  dialog { background:var(--coal); color:var(--bone); border:1px solid var(--line); border-radius:16px; padding:20px; width:min(460px, 100% - 24px); }
+  dialog::backdrop { background:rgba(0,0,0,.6); }
+  dialog h3 { font-size:15px; letter-spacing:.14em; text-transform:uppercase; margin-bottom:14px; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .full { grid-column:1 / -1; }
+  .drow { display:flex; gap:10px; margin-top:16px; justify-content:flex-end; }
+  .codes { font:700 16px ui-monospace, Menlo, Consolas, monospace; letter-spacing:.08em; background:var(--night); border-radius:10px; padding:12px; margin-top:10px; white-space:pre-wrap; }
+  #toast { position:fixed; left:50%; bottom:22px; transform:translateX(-50%); background:var(--bone); color:var(--night); font-weight:600; font-size:14px; padding:11px 16px; border-radius:10px; box-shadow:0 8px 30px rgba(0,0,0,.4); z-index:9; max-width:calc(100% - 30px); }
+
+  @media (max-width:820px) {
+    .kpis { grid-template-columns:repeat(2, 1fr); }
+    .kpi b { font-size:21px; white-space:nowrap; }
+    .tiers { grid-template-columns:1fr; }
+    .tools { grid-template-columns:1fr 1fr; }
+    .tools .q { grid-column:1 / -1; }
+    .order .meta { text-align:left; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>NOCTRA <span>Act 1</span> · Tickets</h1>
+    <div class="links" id="links" hidden><span id="mode"></span><a href="/act1/door/">Door</a><a href="/act1/" target="_blank" rel="noopener">Ticket page</a><a href="#" id="out">Lock</a></div>
+  </header>
+
+  <form class="card" id="login">
+    <label for="key">Admin key</label>
+    <input id="key" type="password" autocomplete="current-password" required>
+    <div class="row"><button type="submit">Open</button></div>
+    <p class="msg" id="lmsg"></p>
+  </form>
+
+  <main id="app" hidden>
+    <div class="kpis">
+      <div class="card kpi"><b id="k-rev">–</b><span>Revenue</span><small id="k-rev2"></small></div>
+      <div class="card kpi"><b id="k-sold">–</b><span>Tickets out</span><small id="k-sold2"></small></div>
+      <div class="card kpi"><b id="k-in">–</b><span>Inside</span><small id="k-in2"></small></div>
+      <div class="card kpi"><b id="k-orders">–</b><span>Orders</span><small id="k-orders2"></small></div>
+    </div>
+    <div class="tiers" id="tiers"></div>
+
+    <h2>Orders</h2>
+    <div class="tools">
+      <div class="q"><label for="q">Search</label><input id="q" type="search" placeholder="Name, email, phone, code or reference" autocomplete="off"></div>
+      <div><label for="ft">Type</label><select id="ft"><option value="">All types</option></select></div>
+      <div><label for="fs">Show</label><select id="fs">
+        <option value="">Everything</option>
+        <option value="paid">Paid</option>
+        <option value="comp">Guest list</option>
+        <option value="in">Someone inside</option>
+        <option value="notin">Not in yet</option>
+        <option value="void">Has cancelled tickets</option>
+        <option value="problem">Needs a refund</option>
+        <option value="test">Test</option>
+      </select></div>
+      <button type="button" class="ghost" id="refresh">Refresh</button>
+      <button type="button" class="ghost" id="csv">Export CSV</button>
+      <button type="button" id="addcomp">+ Guest ticket</button>
+    </div>
+    <p class="count" id="count"></p>
+    <div class="orders" id="orders"></div>
+  </main>
+</div>
+
+<dialog id="compdlg">
+  <form id="compform" method="dialog">
+    <h3>Guest list tickets</h3>
+    <div class="grid2">
+      <div class="full"><label for="c-name">Name</label><input id="c-name" required maxlength="80"></div>
+      <div><label for="c-tier">Type</label><select id="c-tier"></select></div>
+      <div><label for="c-qty">How many</label><input id="c-qty" type="number" min="1" max="10" value="1" required></div>
+      <div><label for="c-email">Email (optional)</label><input id="c-email" type="email" maxlength="120"></div>
+      <div><label for="c-phone">Phone (optional)</label><input id="c-phone" type="tel" maxlength="20"></div>
+      <div class="full"><label for="c-note">Note (optional)</label><input id="c-note" maxlength="200" placeholder="Artist +1, press, crew…"></div>
+    </div>
+    <p class="msg" id="cmsg"></p>
+    <div id="cdone" hidden><label>Codes</label><div class="codes" id="ccodes"></div></div>
+    <div class="drow"><button type="button" class="ghost" id="cclose">Close</button><button type="submit" id="cgo">Make tickets</button></div>
+  </form>
+</dialog>
+
+<div id="toast" hidden></div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const KEY = "noctra-door-key"; // same login as the door page
+  let key = sessionStorage.getItem(KEY) || "";
+  let data = null, timer = null;
+  const EMAILJS = { service_id: "service_mpqcaof", template_id: "template_3bs7mzr", user_id: "OqswkUe3C76QUq_Ks" };
+  const money = n => "KSh " + Number(n || 0).toLocaleString("en-KE");
+  const when = t => t ? new Date(t).toLocaleString("en-KE", { timeZone: "Africa/Nairobi", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+
+  function toast(m) { const t = $("toast"); t.textContent = m; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 3200); }
+
+  async function api(url, opt = {}) {
+    opt.headers = Object.assign({ "x-admin-key": key, "content-type": "application/json" }, opt.headers || {});
+    opt.cache = "no-store";
+    let r, d = {};
+    try { r = await fetch(url, opt); d = await r.json().catch(() => ({})); }
+    catch { return { r: { ok: false, status: 0 }, d: { error: "No connection." } }; }
+    if (r.status === 401) lock("Wrong key.");
+    return { r, d };
+  }
+
+  async function load() {
+    const { r, d } = await api("/api/act1-admin");
+    if (r.status === 401) return false;
+    if (!r.ok) { toast(d.error || "Couldn't load."); return !!data; }
+    data = d; render(); return true;
+  }
+
+  // ---------- summary ----------
+  function renderSummary() {
+    const s = data.summary;
+    const paidOrders = data.orders.filter(o => o.status === "done" && !o.test && !o.comp);
+    $("k-rev").textContent = money(s.revenue);
+    $("k-rev2").textContent = paidOrders.length + " paid order" + (paidOrders.length === 1 ? "" : "s");
+    $("k-sold").textContent = s.tickets;
+    $("k-sold2").textContent = s.comps ? "incl. " + s.comps + " guest list" : "no guest list yet";
+    $("k-in").textContent = s.inside;
+    $("k-in2").textContent = s.tickets ? Math.round(100 * s.inside / s.tickets) + "% of tickets" : "doors not open";
+    $("k-orders").textContent = data.orders.filter(o => !o.test).length;
+    const probs = data.orders.filter(o => o.status === "problem").length;
+    $("k-orders2").textContent = probs ? probs + " need a refund" : "updated " + when(s.now);
+    $("k-orders2").style.color = probs ? "#ff8f92" : "";
+
+    const m = $("mode"); m.textContent = "";
+    const kind = s.payments === "live" ? "live" : s.payments === "test" ? "test" : "off";
+    m.appendChild(el("span", "pill p-" + kind, "Payments " + s.payments));
+
+    const box = $("tiers"); box.textContent = "";
+    s.tiers.forEach(t => {
+      const sold = t.cap - t.left, c = el("div", "card tier");
+      const top = el("div", "top"); top.append(el("b", null, t.name), el("span", "n", sold + " / " + t.cap));
+      const bar = el("div", "bar"), fill = el("i"); fill.style.width = Math.min(100, 100 * sold / t.cap) + "%"; bar.appendChild(fill);
+      const st = t.left === 0 ? "Sold out" : t.open ? "On sale · " + t.left + " left" : t.waiting ? "Opens after Early Bird" : "Closed";
+      c.append(top, bar, el("div", "st", money(t.price) + " · " + st + (t.until && t.open ? " · ends " + when(t.until) : "")));
+      box.appendChild(c);
+    });
+
+    const ft = $("ft"), cur = ft.value;
+    if (ft.options.length === 1) s.tiers.forEach(t => ft.add(new Option(t.name, t.id)));
+    ft.value = cur;
+    const ct = $("c-tier");
+    if (!ct.options.length) s.tiers.forEach(t => ct.add(new Option(t.name + " (" + t.left + " left)", t.id)));
+    else s.tiers.forEach((t, i) => ct.options[i].text = t.name + " (" + t.left + " left)");
+  }
+
+  // ---------- orders ----------
+  function matches(o) {
+    const q = $("q").value.trim().toLowerCase(), ft = $("ft").value, fs = $("fs").value;
+    if (ft && o.tier !== ft) return false;
+    const live = o.tickets.filter(t => !t.voidAt);
+    if (fs === "paid" && (o.comp || o.test || o.status !== "done")) return false;
+    if (fs === "comp" && !o.comp) return false;
+    if (fs === "test" && !o.test) return false;
+    if (fs === "problem" && o.status !== "problem") return false;
+    if (fs === "in" && !live.some(t => t.usedAt)) return false;
+    if (fs === "notin" && !live.some(t => !t.usedAt)) return false;
+    if (fs === "void" && !o.tickets.some(t => t.voidAt)) return false;
+    if (!q) return true;
+    const qd = q.replace(/\D/g, "");
+    return [o.name, o.email, o.ref, o.note, ...o.tickets.map(t => t.code)].some(v => String(v || "").toLowerCase().includes(q)) ||
+      (qd.length >= 4 && String(o.phone || "").replace(/\D/g, "").includes(qd));
+  }
+
+  function renderOrders() {
+    const list = data.orders.filter(matches), box = $("orders");
+    box.textContent = "";
+    $("count").textContent = list.length === data.orders.length ? data.orders.length + " orders" : list.length + " of " + data.orders.length + " orders";
+    if (!list.length) { box.appendChild(el("div", "card empty", data.orders.length ? "Nothing matches." : "No orders yet. They show up here the moment someone pays.")); return; }
+    list.slice(0, 300).forEach(o => box.appendChild(orderEl(o)));
+    if (list.length > 300) box.appendChild(el("div", "empty", "Showing the newest 300. Search to find the rest."));
+  }
+
+  function orderEl(o) {
+    const live = o.tickets.filter(t => !t.voidAt);
+    const card = el("div", "order" + (o.status === "problem" ? " problem" : ""));
+    const head = el("div", "head"), who = el("div", "who"), meta = el("div", "meta");
+    const nm = el("b", null, o.name + " ");
+    if (o.comp) nm.appendChild(el("span", "pill p-comp", "Guest list"));
+    if (o.test) nm.appendChild(el("span", "pill p-test", "Test"));
+    if (o.status === "problem") nm.appendChild(el("span", "pill p-prob", "Refund"));
+    if (o.status === "issuing") nm.appendChild(el("span", "pill p-test", "Issuing"));
+    who.append(nm);
+    if (o.email) who.appendChild(el("div", null, o.email));
+    if (o.phone) who.appendChild(el("div", null, o.phone));
+    if (o.note) who.appendChild(el("div", null, "“" + o.note + "”"));
+    const amount = o.comp ? "Free" : money(o.price * (o.status === "done" ? live.length : o.qty));
+    meta.append(el("b", null, amount), el("div", null, o.tierName + " × " + o.qty), el("div", null, when(o.at)), el("div", null, o.ref));
+    head.append(who, meta); card.appendChild(head);
+    if (o.status === "problem") card.appendChild(el("div", "warn", o.message || "Paid but no tickets were made. Refund this payment in Paystack."));
+    if (o.status === "done" && !o.verified && !o.comp && !o.test) card.appendChild(el("div", "warn", "Payment wasn't checked with Paystack. Confirm it there before the door."));
+
+    if (o.tickets.length) {
+      const tix = el("div", "tix");
+      o.tickets.forEach(t => {
+        const row = el("div", "tk" + (t.voidAt ? " voided" : ""));
+        const s = t.voidAt ? el("span", "s vd", "Cancelled " + when(t.voidAt) + (t.voidReason ? " · " + t.voidReason : ""))
+          : t.usedAt ? el("span", "s in", "Inside · " + when(t.usedAt)) : el("span", "s", "Not in yet");
+        const acts = el("div", "acts");
+        if (!t.voidAt) {
+          if (t.usedAt) acts.appendChild(btn("Undo check-in", "ghost sm", () => act("uncheckin", t.code, "Check-in undone for " + t.code)));
+          else acts.appendChild(btn("Let in", "ghost sm", () => checkin(t.code)));
+          acts.appendChild(btn("Cancel", "ghost sm", () => cancel(t.code)));
+        } else acts.appendChild(btn("Restore", "ghost sm", () => act("unvoid", t.code, t.code + " is valid again")));
+        row.append(el("code", null, t.code), s, acts);
+        tix.appendChild(row);
+      });
+      card.appendChild(tix);
+    }
+
+    const foot = el("div", "ofoot");
+    if (o.email && live.length) foot.appendChild(btn("Resend email", "ghost sm", b => resend(o, b)));
+    if (live.length) foot.appendChild(btn("Copy codes", "ghost sm", () => copy(live.map(t => t.code).join("\n"))));
+    if (o.status === "problem") foot.appendChild(btn("Copy reference", "ghost sm", () => copy(o.ref)));
+    if (foot.childNodes.length) card.appendChild(foot);
+    return card;
+  }
+
+  function btn(text, cls, fn) { const b = el("button", cls, text); b.type = "button"; b.onclick = () => fn(b); return b; }
+  function copy(text) { (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(() => toast("Copied"), () => prompt("Copy:", text)); }
+
+  async function act(action, code, okMsg, extra = {}) {
+    const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify(Object.assign({ action, code }, extra)) });
+    if (r.ok) toast(okMsg); else if (r.status !== 401) toast(d.error || "Didn't work.");
+    await load();
+  }
+  async function checkin(code) {
+    const { r, d } = await api("/api/tickets", { method: "POST", body: JSON.stringify({ action: "checkin", code }) });
+    if (d.ok) toast(d.name + " is in (" + code + ")"); else if (r.status !== 401) toast(d.already ? "Already inside" : d.error || "Didn't work.");
+    await load();
+  }
+  function cancel(code) {
+    const reason = prompt("Cancel " + code + "?\nThe door will refuse it and its place goes back on sale.\nRefund the money in Paystack yourself.\n\nReason (optional):", "Refunded");
+    if (reason === null) return;
+    act("void", code, code + " cancelled", { reason });
+  }
+  async function resend(o, b) {
+    const live = o.tickets.filter(t => !t.voidAt).map(t => t.code);
+    if (!confirm("Email " + live.length + " code" + (live.length === 1 ? "" : "s") + " to " + o.email + "?")) return;
+    b.disabled = true;
+    const message = "Your NOCTRA Act 1 tickets (" + o.tierName + " x" + live.length + "):\n\n" + live.join("\n") +
+      "\n\nSaturday 17 April 2027, Nairobi. We'll email the venue and time to ticket holders first.\nShow each code at the door. One code lets one person in once.";
+    const html = live.map(c => "<p style=\"font:700 20px monospace;letter-spacing:2px\">" + c + "</p>").join("");
+    try {
+      const r = await fetch("https://api.emailjs.com/api/v1.0/email/send", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(Object.assign({}, EMAILJS, { template_params: {
+          email: o.email, to_email: o.email, user_email: o.email, reply_to: "noctranbo@gmail.com",
+          to_name: o.name, name: o.name, subject: "Your NOCTRA Act 1 tickets", order_ref: o.ref, order_id: o.ref,
+          total: o.comp ? "Guest list" : money(o.price * live.length), message, order_html: html } })) });
+      toast(r.ok ? "Sent to " + o.email : "Email didn't send. Try again.");
+    } catch { toast("Email didn't send. Try again."); }
+    b.disabled = false;
+  }
+
+  // ---------- CSV ----------
+  $("csv").onclick = () => {
+    const rows = [["Code", "Type", "Name", "Email", "Phone", "Price", "Order", "Bought", "Status", "Checked in", "Cancelled", "Note"]];
+    data.orders.filter(matches).forEach(o => {
+      if (!o.tickets.length) rows.push(["", o.tierName, o.name, o.email, o.phone, o.price * o.qty, o.ref, o.at, o.status === "problem" ? "Needs refund" : o.status, "", "", o.message]);
+      o.tickets.forEach(t => rows.push([t.code, o.tierName, o.name, o.email, o.phone, o.comp || o.test ? 0 : o.price, o.ref, o.at,
+        o.test ? "Test" : o.comp ? "Guest list" : "Paid", t.usedAt || "", t.voidAt ? t.voidAt + (t.voidReason ? " (" + t.voidReason + ")" : "") : "", o.note]));
+    });
+    const cell = v => { let s = String(v == null ? "" : v); if (/^[=+\-@]/.test(s)) s = "'" + s; return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+    const blob = new Blob(["﻿" + rows.map(r => r.map(cell).join(",")).join("\r\n")], { type: "text/csv" });
+    const a = el("a"); a.href = URL.createObjectURL(blob); a.download = "noctra-act1-tickets-" + new Date().toISOString().slice(0, 10) + ".csv";
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  };
+
+  // ---------- guest list ----------
+  $("addcomp").onclick = () => { $("compform").reset(); $("cmsg").textContent = ""; $("cdone").hidden = true; $("cgo").hidden = false; $("compdlg").showModal(); $("c-name").focus(); };
+  $("cclose").onclick = () => $("compdlg").close();
+  $("compform").addEventListener("submit", async e => {
+    e.preventDefault(); $("cmsg").textContent = ""; $("cgo").disabled = true;
+    const body = { action: "comp", tier: $("c-tier").value, qty: $("c-qty").value, name: $("c-name").value, email: $("c-email").value, phone: $("c-phone").value, note: $("c-note").value };
+    const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify(body) });
+    $("cgo").disabled = false;
+    if (!r.ok) { $("cmsg").textContent = d.error || "Didn't work."; return; }
+    $("ccodes").textContent = d.tickets.join("\n"); $("cdone").hidden = false; $("cgo").hidden = true;
+    toast(d.qty + " guest ticket" + (d.qty > 1 ? "s" : "") + " for " + d.name);
+    load();
+  });
+
+  // ---------- login ----------
+  function render() { renderSummary(); renderOrders(); }
+  function lock(m) {
+    key = ""; data = null; sessionStorage.removeItem(KEY); clearInterval(timer);
+    $("app").hidden = true; $("links").hidden = true; $("login").hidden = false; $("lmsg").textContent = m || "";
+  }
+  async function open() {
+    if (!(await load())) return;
+    sessionStorage.setItem(KEY, key);
+    $("login").hidden = true; $("app").hidden = false; $("links").hidden = false;
+    clearInterval(timer); timer = setInterval(() => { if (!document.hidden && !$("compdlg").open) load(); }, 30000);
+  }
+  $("login").addEventListener("submit", e => { e.preventDefault(); key = $("key").value; $("lmsg").textContent = ""; open(); });
+  $("out").onclick = e => { e.preventDefault(); lock(""); };
+  $("refresh").onclick = () => load().then(ok => ok && toast("Up to date"));
+  ["q", "ft", "fs"].forEach(id => $(id).addEventListener("input", () => data && renderOrders()));
+  if (key) open();
+})();
+</script>
+</body>
+</html>
