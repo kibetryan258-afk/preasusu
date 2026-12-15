@@ -1,6 +1,6 @@
 // NOCTRA Act 1 ticket admin (staff only, needs the ADMIN_KEY in the x-admin-key header).
 // GET  -> every order with its tickets, check-ins and cancellations, plus totals.
-// POST -> { action: "uncheckin" | "void" | "unvoid" | "comp", ... }
+// POST -> { action: "uncheckin" | "void" | "unvoid" | "comp" | "edit", ... }
 import crypto from "node:crypto";
 import { TIERS, MAX_QTY, json, readJson, save, remove, listAll, stats, paymentsMode, tierOfCode, newCode, adminOk } from "./_act1.js";
 
@@ -44,7 +44,7 @@ export async function GET(req) {
       return {
         ref: codeOf(refBlobs[i].pathname), status: r.status, tier: r.tier, tierName: T.name, price: T.price,
         qty: r.qty, name: r.name, email: r.email, phone: r.phone, at: r.at, note: r.note || "",
-        verified: !!r.verified, test: !!r.test, comp: !!r.comp, message: r.message || "", tickets: list,
+        verified: !!r.verified, test: !!r.test, comp: !!r.comp, message: r.message || "", editedAt: r.editedAt || null, tickets: list,
       };
     }).filter(Boolean).sort((a, b) => String(b.at).localeCompare(String(a.at)));
 
@@ -62,6 +62,7 @@ export async function POST(req) {
   try { b = await req.json(); } catch { return json({ error: "Bad request." }, 400); }
   try {
     if (b.action === "comp") return json(...await comp(b));
+    if (b.action === "edit") return json(...await edit(b));
 
     const tier = tierOfCode(b.code);
     if (!tier) return json({ error: "Not a valid ticket code." }, 400);
@@ -119,4 +120,34 @@ async function comp(b) {
   }
   await save(`act1/refs/${ref}.json`, { status: "done", ...base, tickets }, true);
   return [{ ok: true, ref, tier, tierName: T.name, name, email, qty, tickets }, 200];
+}
+
+// Changes the name, email, phone or note on an order and on each of its tickets.
+// The codes stay the same, so tickets already sent keep working.
+async function edit(b) {
+  const ref = String(b.ref || "");
+  if (!/^(ACT1|COMP)-[A-Za-z0-9-]{6,40}$/.test(ref)) return [{ error: "Not a valid order." }, 400];
+  const refPath = `act1/refs/${ref}.json`;
+  const rec = await readJson(refPath);
+  if (!rec) return [{ error: "Order not found." }, 404];
+  if (rec.status === "issuing") return [{ error: "This order is still being made. Try again in a minute." }, 409];
+  const name = clean(b.name, 80), email = clean(b.email, 120), phone = clean(b.phone, 20), note = clean(b.note, 200);
+  if (name.length < 2) return [{ error: "Enter a name." }, 400];
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return [{ error: "That email doesn't look right." }, 400];
+  if (!email && !rec.comp) return [{ error: "Paid orders need an email." }, 400];
+  if (phone && !/^\+?[0-9 ]{9,15}$/.test(phone)) return [{ error: "That phone number doesn't look right." }, 400];
+
+  const changes = { name, email, phone, note };
+  // Remember the email it was paid with, so the buyer's old link and Paystack retries still find it.
+  const payEmail = rec.payEmail || (rec.email && rec.email.toLowerCase() !== email.toLowerCase() ? rec.email : undefined);
+  const next = { ...rec, ...changes, editedAt: new Date().toISOString() };
+  if (payEmail) next.payEmail = payEmail;
+
+  for (const code of rec.tickets || []) {
+    const p = `act1/tickets/${rec.tier}/${code}.json`;
+    const t = await readJson(p);
+    if (t) await save(p, { ...t, ...changes }, true);
+  }
+  await save(refPath, next, true);
+  return [{ ok: true, ref, name, email, phone, note }, 200];
 }

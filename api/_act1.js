@@ -138,6 +138,8 @@ export function checkOrder(b) {
 }
 
 const sameEmail = (a, b) => String(a || "").trim().toLowerCase() === String(b || "").trim().toLowerCase();
+// The order's current email, or the one it was paid with if staff changed it since.
+const emailOk = (rec, email) => sameEmail(rec.email, email) || (!!rec.payEmail && sameEmail(rec.payEmail, email));
 
 // Issues the tickets for one paid order. Safe to call twice for the same payment (the page and
 // Paystack's webhook may both call it): the second call gets the same tickets back.
@@ -149,7 +151,7 @@ export async function issue(o, { paid = null, testMode = true } = {}) {
 
   const prev = await readJson(refPath);
   if (prev) {
-    if (prev.status === "done" && sameEmail(prev.email, o.email)) return answer(prev);
+    if (prev.status === "done" && emailOk(prev, o.email)) return answer(prev);
     if (prev.status === "issuing") return { status: 503, body: { error: "Finishing your tickets…" } };
     if (prev.status === "problem") return { status: 409, body: { error: prev.message } };
     return { status: 409, body: { error: "This payment has already been used." } };
@@ -201,6 +203,6 @@ export async function issue(o, { paid = null, testMode = true } = {}) {
 export async function findByRef(ref, email) {
   if (!/^ACT1-[A-Za-z0-9-]{6,40}$/.test(String(ref || ""))) return null;
   const rec = await readJson(`act1/refs/${ref}.json`);
-  if (!rec || rec.status !== "done" || !sameEmail(rec.email, email)) return null;
+  if (!rec || rec.status !== "done" || !emailOk(rec, email)) return null;
   return { tier: rec.tier, tierName: TIERS[rec.tier].name, name: rec.name, tickets: rec.tickets, test: !!rec.test };
 }

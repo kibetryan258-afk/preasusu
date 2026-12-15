@@ -151,6 +151,22 @@
   </form>
 </dialog>
 
+<dialog id="editdlg">
+  <form id="editform" method="dialog">
+    <h3>Edit order</h3>
+    <p class="count" id="e-ref"></p>
+    <div class="grid2">
+      <div class="full"><label for="e-name">Name</label><input id="e-name" required maxlength="80"></div>
+      <div><label for="e-email">Email</label><input id="e-email" type="email" maxlength="120"></div>
+      <div><label for="e-phone">Phone</label><input id="e-phone" type="tel" maxlength="20"></div>
+      <div class="full"><label for="e-note">Note</label><input id="e-note" maxlength="200"></div>
+    </div>
+    <p class="count">The ticket codes and QR codes stay the same, so tickets already sent still work.</p>
+    <p class="msg" id="emsg"></p>
+    <div class="drow"><button type="button" class="ghost" id="eclose">Close</button><button type="submit" id="ego">Save</button></div>
+  </form>
+</dialog>
+
 <div id="toast" hidden></div>
 
 <script>
@@ -262,6 +278,7 @@
     if (o.note) who.appendChild(el("div", null, "“" + o.note + "”"));
     const amount = o.comp ? "Free" : money(o.price * (o.status === "done" ? live.length : o.qty));
     meta.append(el("b", null, amount), el("div", null, o.tierName + " × " + o.qty), el("div", null, when(o.at)), el("div", null, o.ref));
+    if (o.editedAt) meta.appendChild(el("div", null, "Edited " + when(o.editedAt)));
     head.append(who, meta); card.appendChild(head);
     if (o.status === "problem") card.appendChild(el("div", "warn", o.message || "Paid but no tickets were made. Refund this payment in Paystack."));
     if (o.status === "done" && !o.verified && !o.comp && !o.test) card.appendChild(el("div", "warn", "Payment wasn't checked with Paystack. Confirm it there before the door."));
@@ -285,6 +302,7 @@
     }
 
     const foot = el("div", "ofoot");
+    if (o.status !== "issuing") foot.appendChild(btn("Edit details", "ghost sm", () => editOrder(o)));
     if (o.email && live.length) foot.appendChild(btn("Resend email", "ghost sm", b => resend(o, b)));
     if (live.length) foot.appendChild(btn("Copy codes", "ghost sm", () => copy(live.map(t => t.code).join("\n"))));
     if (o.status === "problem") foot.appendChild(btn("Copy reference", "ghost sm", () => copy(o.ref)));
@@ -360,6 +378,30 @@
     if (!r.ok) { $("cmsg").textContent = d.error || "Didn't work."; return; }
     $("ccodes").textContent = d.tickets.join("\n"); $("cdone").hidden = false; $("cgo").hidden = true;
     toast(d.qty + " guest ticket" + (d.qty > 1 ? "s" : "") + " for " + d.name);
+    load();
+  });
+
+  // ---------- edit an order ----------
+  let editing = null;
+  function editOrder(o) {
+    editing = o;
+    $("e-ref").textContent = o.ref + " · " + o.tierName + " × " + o.qty;
+    $("e-name").value = o.name || ""; $("e-email").value = o.email || ""; $("e-phone").value = o.phone || ""; $("e-note").value = o.note || "";
+    $("e-email").required = !o.comp;
+    $("emsg").textContent = ""; $("ego").disabled = false;
+    $("editdlg").showModal(); $("e-name").focus();
+  }
+  $("eclose").onclick = () => $("editdlg").close();
+  $("editform").addEventListener("submit", async e => {
+    e.preventDefault(); if (!editing) return;
+    $("emsg").textContent = ""; $("ego").disabled = true;
+    const body = { action: "edit", ref: editing.ref, name: $("e-name").value, email: $("e-email").value, phone: $("e-phone").value, note: $("e-note").value };
+    const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify(body) });
+    $("ego").disabled = false;
+    if (!r.ok) { $("emsg").textContent = d.error || "Didn't work."; return; }
+    $("editdlg").close();
+    const emailChanged = d.email && d.email.toLowerCase() !== String(editing.email || "").toLowerCase();
+    toast(emailChanged ? "Saved. Press Resend email to send the tickets to " + d.email : "Saved");
     load();
   });
 
