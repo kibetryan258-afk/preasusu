@@ -3,10 +3,10 @@
 // into Paystack: Settings > API Keys & Webhooks > Live Webhook URL.
 // Paystack signs the body with HMAC-SHA512 using the secret key; anything unsigned is refused.
 import crypto from "node:crypto";
-import { json, checkOrder, issue } from "./_act1.js";
+import { json, checkOrder, issue, secretKey } from "./_act1.js";
 
 export async function POST(req) {
-  const secret = process.env.PAYSTACK_SECRET_KEY;
+  const secret = secretKey();
   if (!secret) return json({ error: "Not set up." }, 503);
   const raw = Buffer.from(await req.arrayBuffer());
   const sig = String(req.headers.get("x-paystack-signature") || "");

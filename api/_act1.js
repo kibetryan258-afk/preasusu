@@ -71,13 +71,21 @@ export async function stats() {
   return { tiers, sold };
 }
 
+// The Paystack secret key from Vercel, without spaces, line breaks or quote marks pasted around it.
+export const secretKey = () => String(process.env.PAYSTACK_SECRET_KEY || "").trim().replace(/^["']+|["']+$/g, "").trim();
+
+// Which kind of key is set, without revealing any of it.
 export function paymentsMode() {
-  const sk = process.env.PAYSTACK_SECRET_KEY || "";
-  return !sk ? "off" : sk.startsWith("sk_live_") ? "live" : "test";
+  const sk = secretKey();
+  if (!sk) return "off";
+  if (sk.startsWith("sk_live_")) return "live";
+  if (sk.startsWith("sk_test_")) return "test";
+  if (sk.startsWith("pk_")) return "public-key";
+  return "unknown";
 }
 
 export async function verifyPaystack(ref) {
-  const secret = process.env.PAYSTACK_SECRET_KEY;
+  const secret = secretKey();
   if (!secret) return null;
   const r = await fetch("https://api.paystack.co/transaction/verify/" + encodeURIComponent(ref), {
     headers: { Authorization: "Bearer " + secret },
@@ -125,7 +133,7 @@ export async function issue(o, { paid = null, testMode = true } = {}) {
 
   // Check the payment with Paystack when the secret key is set.
   let tx = paid;
-  if (!tx && process.env.PAYSTACK_SECRET_KEY) {
+  if (!tx && secretKey()) {
     try { tx = await verifyPaystack(o.ref); }
     catch (e) { return { status: 402, body: { error: e.message + ` Reference: ${o.ref}.` } }; }
   }
