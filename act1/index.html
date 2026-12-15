@@ -479,7 +479,9 @@
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || "Not found.");
       const have = new Set(stored().map(t => t.code));
-      const add = d.tickets.filter(c => !have.has(c)).map(code => ({ code, tier: d.tier, name: d.name, test: d.test, at: Date.now() }));
+      if (!d.tickets.length) throw new Error("The tickets on this order were cancelled. Email noctranbo@gmail.com if that's wrong.");
+      const TIER_OF = { EB: "early", RG: "regular", VP: "vip" };
+      const add = d.tickets.filter(c => !have.has(c)).map(code => ({ code, tier: TIER_OF[code.slice(0, 2)] || d.tier, name: d.name, test: d.test, at: Date.now() }));
       store(add.concat(stored())); showMine();
       m.textContent = "Found " + d.tickets.length + " ticket" + (d.tickets.length > 1 ? "s" : "") + ". They're above now.";
       return true;

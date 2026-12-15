@@ -204,5 +204,11 @@ export async function findByRef(ref, email) {
   if (!/^ACT1-[A-Za-z0-9-]{6,40}$/.test(String(ref || ""))) return null;
   const rec = await readJson(`act1/refs/${ref}.json`);
   if (!rec || rec.status !== "done" || !emailOk(rec, email)) return null;
-  return { tier: rec.tier, tierName: TIERS[rec.tier].name, name: rec.name, tickets: rec.tickets, test: !!rec.test };
+  // Leave out cancelled tickets (refunds, or old codes from a change of ticket type).
+  const tickets = [];
+  for (const c of rec.tickets || []) {
+    const tier = tierOfCode(c) || rec.tier;
+    if (!(await readJson(`act1/void/${tier}/${c}.json`))) tickets.push(c);
+  }
+  return { tier: rec.tier, tierName: TIERS[rec.tier].name, name: rec.name, tickets, test: !!rec.test };
 }

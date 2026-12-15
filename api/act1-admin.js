@@ -1,6 +1,6 @@
 // NOCTRA Act 1 ticket admin (staff only, needs the ADMIN_KEY in the x-admin-key header).
 // GET  -> every order with its tickets, check-ins and cancellations, plus totals.
-// POST -> { action: "uncheckin" | "void" | "unvoid" | "comp" | "edit", ... }
+// POST -> { action: "uncheckin" | "void" | "unvoid" | "comp" | "edit" | "retier", ... }
 import crypto from "node:crypto";
 import { TIERS, MAX_QTY, json, readJson, save, remove, listAll, stats, paymentsMode, tierOfCode, newCode, adminOk } from "./_act1.js";
 
@@ -23,7 +23,7 @@ export async function GET(req) {
     const [refBlobs, usedBlobs, voidBlobs, s] = await Promise.all([listAll("act1/refs/"), listAll("act1/used/"), listAll("act1/void/"), stats()]);
     const used = new Map(usedBlobs.map(b => [codeOf(b.pathname), iso(b.uploadedAt)]));
     const voidRecs = await readMany(voidBlobs.map(b => b.pathname));
-    const voided = new Map(voidBlobs.map((b, i) => [codeOf(b.pathname), { at: (voidRecs[i] && voidRecs[i].at) || iso(b.uploadedAt), reason: (voidRecs[i] && voidRecs[i].reason) || "" }]));
+    const voided = new Map(voidBlobs.map((b, i) => [codeOf(b.pathname), { at: (voidRecs[i] && voidRecs[i].at) || iso(b.uploadedAt), reason: (voidRecs[i] && voidRecs[i].reason) || "", movedTo: (voidRecs[i] && voidRecs[i].movedTo) || null }]));
     const recs = await readMany(refBlobs.map(b => b.pathname));
 
     let revenue = 0, comps = 0, test = 0, inside = 0, tickets = 0;
@@ -32,7 +32,8 @@ export async function GET(req) {
       const T = TIERS[r.tier] || { name: r.tier, price: 0 };
       const list = (r.tickets || []).map(code => {
         const v = voided.get(code);
-        return { code, usedAt: used.get(code) || null, voidAt: v ? v.at : null, voidReason: v ? v.reason : "" };
+        const tier = tierOfCode(code) || r.tier;
+        return { code, tier, tierName: (TIERS[tier] || T).name, usedAt: used.get(code) || null, voidAt: v ? v.at : null, voidReason: v ? v.reason : "", movedTo: v ? v.movedTo : null };
       });
       const live = list.filter(t => !t.voidAt);
       if (r.status === "done") {
@@ -63,6 +64,7 @@ export async function POST(req) {
   try {
     if (b.action === "comp") return json(...await comp(b));
     if (b.action === "edit") return json(...await edit(b));
+    if (b.action === "retier") return json(...await retier(b));
 
     const tier = tierOfCode(b.code);
     if (!tier) return json({ error: "Not a valid ticket code." }, 400);
@@ -80,7 +82,9 @@ export async function POST(req) {
       return json({ ok: true, code: c });
     }
     if (b.action === "unvoid") {
-      if (!(await readJson(voidPath))) return json({ error: "This ticket isn't cancelled." }, 409);
+      const vr = await readJson(voidPath);
+      if (!vr) return json({ error: "This ticket isn't cancelled." }, 409);
+      if (vr.movedTo) return json({ error: `This ticket was changed to ${vr.movedTo}. Use that one.` }, 409);
       const st = (await stats()).tiers.find(t => t.id === tier);
       if (st.left < 1) return json({ error: `${st.name} is full, so this ticket can't come back.` }, 409);
       await remove(voidPath);
@@ -150,4 +154,33 @@ async function edit(b) {
   }
   await save(refPath, next, true);
   return [{ ok: true, ref, name, email, phone, note }, 200];
+}
+
+// Moves one ticket to another type: a new code of the new type joins the same order and the old
+// code is cancelled. The order keeps the price that was paid; any difference is settled by staff.
+async function retier(b) {
+  const from = tierOfCode(b.code), to = String(b.tier || ""), T = TIERS[to];
+  if (!from) return [{ error: "Not a valid ticket code." }, 400];
+  if (!T) return [{ error: "Pick a ticket type." }, 400];
+  if (from === to) return [{ error: `It's already ${T.name}.` }, 400];
+  const c = String(b.code).toUpperCase().trim();
+  const t = await readJson(`act1/tickets/${from}/${c}.json`);
+  if (!t) return [{ error: "Ticket not found." }, 404];
+  if (await readJson(`act1/void/${from}/${c}.json`)) return [{ error: "This ticket is cancelled." }, 409];
+  if (await readJson(`act1/used/${c}.json`)) return [{ error: "This ticket was already used at the door. Undo the check-in first." }, 409];
+  const refPath = `act1/refs/${t.ref}.json`;
+  const rec = t.ref && await readJson(refPath);
+  if (!rec || rec.status !== "done") return [{ error: "Couldn't find this ticket's order." }, 404];
+  const st = (await stats()).tiers.find(x => x.id === to);
+  if (st.left < 1) return [{ error: `${T.name} is full.` }, 409];
+
+  let code, tries = 0;
+  for (;;) {
+    code = newCode(T.prefix);
+    try { await save(`act1/tickets/${to}/${code}.json`, { ...t, code, tier: to, movedFrom: c, movedAt: new Date().toISOString() }); break; }
+    catch (e) { if (++tries > 4) throw e; }
+  }
+  await save(refPath, { ...rec, tickets: [...(rec.tickets || []), code] }, true);
+  await save(`act1/void/${from}/${c}.json`, { at: new Date().toISOString(), reason: `Changed to ${T.name}: ${code}`, movedTo: code });
+  return [{ ok: true, from: c, code, tier: to, tierName: T.name }, 200];
 }

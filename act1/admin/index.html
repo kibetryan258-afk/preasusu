@@ -92,7 +92,7 @@
 <div class="wrap">
   <header>
     <h1>NOCTRA <span>Act 1</span> · Tickets</h1>
-    <div class="links" id="links" hidden><span id="mode"></span><a href="/act1/door/">Door</a><a href="/act1/" target="_blank" rel="noopener">Ticket page</a><a href="#" id="out">Lock</a></div>
+    <div class="links" id="links" hidden><span id="mode"></span><a href="/">Main site</a><a href="/act1/door/">Door</a><a href="/act1/" target="_blank" rel="noopener">Ticket page</a><a href="#" id="out">Lock</a></div>
   </header>
 
   <form class="card" id="login">
@@ -164,6 +164,19 @@
     <p class="count">The ticket codes and QR codes stay the same, so tickets already sent still work.</p>
     <p class="msg" id="emsg"></p>
     <div class="drow"><button type="button" class="ghost" id="eclose">Close</button><button type="submit" id="ego">Save</button></div>
+  </form>
+</dialog>
+
+<dialog id="tierdlg">
+  <form id="tierform" method="dialog">
+    <h3>Change ticket type</h3>
+    <p class="count" id="t-what"></p>
+    <label for="t-tier">New type</label><select id="t-tier"></select>
+    <p class="count" id="t-diff"></p>
+    <p class="count">The old code stops working and a new code is made for the same person. Press Resend email afterwards so they get the new QR code.</p>
+    <p class="msg" id="tmsg"></p>
+    <div id="tdone" hidden><label>New code</label><div class="codes" id="tcode"></div></div>
+    <div class="drow"><button type="button" class="ghost" id="tclose">Close</button><button type="submit" id="tgo">Change type</button></div>
   </form>
 </dialog>
 
@@ -239,7 +252,7 @@
   // ---------- orders ----------
   function matches(o) {
     const q = $("q").value.trim().toLowerCase(), ft = $("ft").value, fs = $("fs").value;
-    if (ft && o.tier !== ft) return false;
+    if (ft && o.tier !== ft && !o.tickets.some(t => !t.voidAt && t.tier === ft)) return false;
     const live = o.tickets.filter(t => !t.voidAt);
     if (fs === "paid" && (o.comp || o.test || o.status !== "done")) return false;
     if (fs === "comp" && !o.comp) return false;
@@ -294,7 +307,9 @@
           if (t.usedAt) acts.appendChild(btn("Undo check-in", "ghost sm", () => act("uncheckin", t.code, "Check-in undone for " + t.code)));
           else acts.appendChild(btn("Let in", "ghost sm", () => checkin(t.code)));
           acts.appendChild(btn("Cancel", "ghost sm", () => cancel(t.code)));
-        } else acts.appendChild(btn("Restore", "ghost sm", () => act("unvoid", t.code, t.code + " is valid again")));
+        } else if (!t.movedTo) acts.appendChild(btn("Restore", "ghost sm", () => act("unvoid", t.code, t.code + " is valid again")));
+        if (t.tier !== o.tier) s.textContent = t.tierName + " · " + s.textContent;
+        if (!t.voidAt && !t.usedAt && o.status === "done") acts.appendChild(btn("Change type", "ghost sm", () => retier(o, t)));
         row.append(el("code", null, t.code), s, acts);
         tix.appendChild(row);
       });
@@ -335,10 +350,11 @@
     '<div style="font:700 20px monospace;letter-spacing:2px;color:#111111">' + c + (test ? " (TEST)" : "") + '</div>' +
     '<div style="font-size:12px;color:#666666;margin-top:6px">Show this QR code at the door. It lets one person in, once.</div></div>').join("");
   async function resend(o, b) {
-    const live = o.tickets.filter(t => !t.voidAt).map(t => t.code);
+    const liveT = o.tickets.filter(t => !t.voidAt), live = liveT.map(t => t.code);
+    const types = [...new Set(liveT.map(t => t.tierName))].map(n => n + " x" + liveT.filter(t => t.tierName === n).length).join(", ");
     if (!confirm("Email " + live.length + " code" + (live.length === 1 ? "" : "s") + " to " + o.email + "?")) return;
     b.disabled = true;
-    const message = "Your NOCTRA Act 1 tickets (" + o.tierName + " x" + live.length + "):\n\n" + live.join("\n") +
+    const message = "Your NOCTRA Act 1 tickets (" + types + "):\n\n" + liveT.map(t => t.code + " (" + t.tierName + ")").join("\n") +
       "\n\nSaturday 17 April 2027, Nairobi. We'll email the venue and time to ticket holders first.\nShow each QR code at the door. One code lets one person in once.";
     const html = ticketsHtml(live, o.test) +
       "<p><a href=\"" + location.origin + "/act1/?ref=" + encodeURIComponent(o.ref) + "&amp;email=" + encodeURIComponent(o.email) + "#mine\">Open your tickets with QR codes</a></p>";
@@ -358,7 +374,7 @@
     const rows = [["Code", "Type", "Name", "Email", "Phone", "Price", "Order", "Bought", "Status", "Checked in", "Cancelled", "Note"]];
     data.orders.filter(matches).forEach(o => {
       if (!o.tickets.length) rows.push(["", o.tierName, o.name, o.email, o.phone, o.price * o.qty, o.ref, o.at, o.status === "problem" ? "Needs refund" : o.status, "", "", o.message]);
-      o.tickets.forEach(t => rows.push([t.code, o.tierName, o.name, o.email, o.phone, o.comp || o.test ? 0 : o.price, o.ref, o.at,
+      o.tickets.forEach(t => rows.push([t.code, t.tierName, o.name, o.email, o.phone, o.comp || o.test ? 0 : o.price, o.ref, o.at,
         o.test ? "Test" : o.comp ? "Guest list" : "Paid", t.usedAt || "", t.voidAt ? t.voidAt + (t.voidReason ? " (" + t.voidReason + ")" : "") : "", o.note]));
     });
     const cell = v => { let s = String(v == null ? "" : v); if (/^[=+\-@]/.test(s)) s = "'" + s; return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
@@ -405,6 +421,41 @@
     load();
   });
 
+  // ---------- change a ticket's type ----------
+  let moving = null;
+  function retier(o, t) {
+    moving = { o, t };
+    $("t-what").textContent = t.code + " · now " + t.tierName + " · " + o.name;
+    const sel = $("t-tier"); sel.textContent = "";
+    data.summary.tiers.filter(x => x.id !== t.tier).forEach(x => {
+      const op = new Option(x.name + " · " + money(x.price) + " (" + x.left + " left)", x.id); op.disabled = x.left < 1; sel.add(op);
+    });
+    const first = [...sel.options].find(op => !op.disabled); if (first) sel.value = first.value;
+    $("tmsg").textContent = ""; $("tdone").hidden = true; $("tgo").hidden = false; $("tgo").disabled = !first;
+    showDiff(); $("tierdlg").showModal();
+  }
+  function showDiff() {
+    if (!moving) return;
+    const to = data.summary.tiers.find(x => x.id === $("t-tier").value);
+    const paid = moving.o.comp || moving.o.test ? 0 : moving.o.price;
+    if (!to) { $("t-diff").textContent = "Every other type is full."; return; }
+    if (!paid) { $("t-diff").textContent = "Guest list ticket: no money involved."; return; }
+    const diff = to.price - paid;
+    $("t-diff").textContent = "They paid " + money(paid) + ". " + (diff > 0 ? "Collect " + money(diff) + " more yourself." : diff < 0 ? "Refund " + money(-diff) + " in Paystack yourself." : "Same price.");
+  }
+  $("t-tier").addEventListener("change", showDiff);
+  $("tclose").onclick = () => $("tierdlg").close();
+  $("tierform").addEventListener("submit", async e => {
+    e.preventDefault(); if (!moving) return;
+    $("tmsg").textContent = ""; $("tgo").disabled = true;
+    const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify({ action: "retier", code: moving.t.code, tier: $("t-tier").value }) });
+    $("tgo").disabled = false;
+    if (!r.ok) { $("tmsg").textContent = d.error || "Didn't work."; return; }
+    $("tcode").textContent = d.code; $("tdone").hidden = false; $("tgo").hidden = true;
+    toast(d.from + " is now " + d.tierName + ": " + d.code);
+    load();
+  });
+
   // ---------- login ----------
   function render() { renderSummary(); renderOrders(); }
   function lock(m) {
@@ -415,7 +466,7 @@
     if (!(await load())) return;
     sessionStorage.setItem(KEY, key);
     $("login").hidden = true; $("app").hidden = false; $("links").hidden = false;
-    clearInterval(timer); timer = setInterval(() => { if (!document.hidden && !$("compdlg").open) load(); }, 30000);
+    clearInterval(timer); timer = setInterval(() => { if (!document.hidden && !document.querySelector("dialog[open]")) load(); }, 30000);
   }
   $("login").addEventListener("submit", e => { e.preventDefault(); key = $("key").value; $("lmsg").textContent = ""; open(); });
   $("out").onclick = e => { e.preventDefault(); lock(""); };
