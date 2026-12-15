@@ -310,13 +310,20 @@
     if (reason === null) return;
     act("void", code, code + " cancelled", { reason });
   }
+  // One block per ticket in the email: QR image (served by /api/qr) and the code under it.
+  const ticketsHtml = (codes, test) => codes.map(c =>
+    '<div style="margin:0 0 18px;padding:18px;border:1px solid #dddddd;border-radius:12px;text-align:center;font-family:Arial,sans-serif">' +
+    '<img src="' + location.origin + '/api/qr?c=' + encodeURIComponent(c) + '" width="220" height="220" alt="QR code for ticket ' + c + '" style="display:block;margin:0 auto 10px;width:220px;height:220px;border:0">' +
+    '<div style="font:700 20px monospace;letter-spacing:2px;color:#111111">' + c + (test ? " (TEST)" : "") + '</div>' +
+    '<div style="font-size:12px;color:#666666;margin-top:6px">Show this QR code at the door. It lets one person in, once.</div></div>').join("");
   async function resend(o, b) {
     const live = o.tickets.filter(t => !t.voidAt).map(t => t.code);
     if (!confirm("Email " + live.length + " code" + (live.length === 1 ? "" : "s") + " to " + o.email + "?")) return;
     b.disabled = true;
     const message = "Your NOCTRA Act 1 tickets (" + o.tierName + " x" + live.length + "):\n\n" + live.join("\n") +
-      "\n\nSaturday 17 April 2027, Nairobi. We'll email the venue and time to ticket holders first.\nShow each code at the door. One code lets one person in once.";
-    const html = live.map(c => "<p style=\"font:700 20px monospace;letter-spacing:2px\">" + c + "</p>").join("");
+      "\n\nSaturday 17 April 2027, Nairobi. We'll email the venue and time to ticket holders first.\nShow each QR code at the door. One code lets one person in once.";
+    const html = ticketsHtml(live, o.test) +
+      "<p><a href=\"" + location.origin + "/act1/?ref=" + encodeURIComponent(o.ref) + "&amp;email=" + encodeURIComponent(o.email) + "#mine\">Open your tickets with QR codes</a></p>";
     try {
       const r = await fetch("https://api.emailjs.com/api/v1.0/email/send", { method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify(Object.assign({}, EMAILJS, { template_params: {

@@ -387,9 +387,15 @@
     } finally { $("paybtn").disabled = false; update(); }
   });
 
+  // One block per ticket in the email: QR image (served by /api/qr) and the code under it.
+  const ticketsHtml = (codes, test) => codes.map(c =>
+    '<div style="margin:0 0 18px;padding:18px;border:1px solid #dddddd;border-radius:12px;text-align:center;font-family:Arial,sans-serif">' +
+    '<img src="' + location.origin + '/api/qr?c=' + encodeURIComponent(c) + '" width="220" height="220" alt="QR code for ticket ' + c + '" style="display:block;margin:0 auto 10px;width:220px;height:220px;border:0">' +
+    '<div style="font:700 20px monospace;letter-spacing:2px;color:#111111">' + c + (test ? " (TEST)" : "") + '</div>' +
+    '<div style="font-size:12px;color:#666666;margin-top:6px">Show this QR code at the door. It lets one person in, once.</div></div>').join("");
   function emailTickets(o, d) {
     const lines = d.tickets.map(c => c + (d.test ? " (TEST)" : "")).join("\n");
-    const html = d.tickets.map(c => "<p style=\"font:700 20px monospace;letter-spacing:2px\">" + c + (d.test ? " (TEST)" : "") + "</p>").join("") +
+    const html = ticketsHtml(d.tickets, d.test) +
       "<p><a href=\"" + location.origin + "/act1/?ref=" + encodeURIComponent(o.ref) + "&amp;email=" + encodeURIComponent(o.email) + "#mine\">Open your tickets with QR codes</a></p>";
     const link = location.origin + "/act1/?ref=" + encodeURIComponent(o.ref) + "&email=" + encodeURIComponent(o.email) + "#mine";
     const message = "Your NOCTRA Act 1 tickets (" + d.tierName + " x" + d.qty + "):\n\n" + lines +
