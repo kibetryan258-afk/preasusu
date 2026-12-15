@@ -186,6 +186,7 @@
       <div><label>How many</label><div class="qty"><button type="button" id="minus" aria-label="One less">−</button><output id="qty">1</output><button type="button" id="plus" aria-label="One more">+</button></div></div>
       <div class="total full"><span>Total</span><b id="total">KSh 0</b></div>
       <div class="full"><button class="pay" id="paybtn" type="submit" disabled>Pick a ticket</button></div>
+      <p class="msg full" id="paused" hidden>Ticket sales open shortly. Check back soon.</p>
       <p class="msg full" id="msg" role="status"></p>
       <p class="fine full">Pay by card or M-Pesa through Paystack. Each ticket has its own code and lets one person in once. Tickets can't be refunded, but you can give one to a friend: they just need the code.</p>
     </form>
@@ -251,6 +252,8 @@
 
   // Tiers
   let tier = null, qty = 1, tiers = {};
+  // A live card key must be matched by a live key on the server, or a paid order could not be checked.
+  let salesOpen = false;
   const form = $("buyform");
   function render() {
     document.querySelectorAll(".tier").forEach(b => {
@@ -271,6 +274,8 @@
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || "x");
       d.tiers.forEach(t => tiers[t.id] = t);
+      salesOpen = PAYSTACK_TEST || d.payments === "live";
+      $("paused").hidden = salesOpen;
       render();
       if (!tier) { const first = d.tiers.find(t => t.open); if (first) choose(first.id); }
     } catch (e) {
@@ -290,8 +295,8 @@
     $("qty").textContent = qty;
     const total = tier ? PRICES[tier] * qty : 0;
     $("total").textContent = money(total);
-    $("paybtn").disabled = !tier;
-    $("paybtn").textContent = tier ? "Pay " + money(total) : "Pick a ticket";
+    $("paybtn").disabled = !tier || !salesOpen;
+    $("paybtn").textContent = !salesOpen ? "Sales open shortly" : tier ? "Pay " + money(total) : "Pick a ticket";
   }
   document.querySelectorAll(".tier").forEach(b => b.addEventListener("click", () => {
     choose(b.dataset.tier);
@@ -342,7 +347,7 @@
 
   form.addEventListener("submit", async e => {
     e.preventDefault();
-    if (!tier) return;
+    if (!tier || !salesOpen) return;
     const name = $("name").value.trim(), email = $("email").value.trim();
     const phone = $("phone").value.replace(/[\s-]/g, "");
     if (name.length < 2) return msg("Please enter your name.", true);
