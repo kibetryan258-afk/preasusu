@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>NOCTRA · Act 1 · 17 April 2027 · Tickets</title>
+<meta name="description" content="NOCTRA Act 1. One night in Nairobi, 17 April 2027. Early Bird tickets from KSh 1,000.">
+<meta property="og:title" content="NOCTRA · Act 1 · 17.04.2027">
+<meta property="og:description" content="One night in Nairobi. Early Bird tickets KSh 1,000, while they last.">
+<meta property="og:image" content="/og.jpg">
+<meta name="theme-color" content="#14161C">
+<link rel="icon" type="image/png" href="/icon-256.png">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..900&display=swap" rel="stylesheet">
+<style>
+  :root { --night:#14161C; --coal:#1D2028; --bone:#E7E2D9; --steel:#8C95A6; --red:#E5484D; --line:#3a3f4b; --font:"Archivo","Helvetica Neue",Arial,sans-serif; }
+  * { box-sizing:border-box; margin:0; }
+  html { background:var(--night); color:var(--bone); font-family:var(--font); -webkit-text-size-adjust:100%; }
+  body { min-height:100vh; background:radial-gradient(120% 70% at 50% 0%, #1f2330 0%, var(--night) 60%); }
+  a { color:inherit; }
+  .wrap { width:min(1080px, 100% - 40px); margin:0 auto; }
+  header { display:flex; align-items:center; justify-content:space-between; padding:18px 0; }
+  .brand { font-weight:900; font-stretch:125%; letter-spacing:.18em; text-decoration:none; font-size:15px; }
+  header nav a { font-size:13px; color:var(--steel); text-decoration:none; letter-spacing:.06em; }
+  header nav a:hover { color:var(--bone); }
+
+  .hero { text-align:center; padding:40px 0 30px; position:relative; }
+  .act { display:inline-block; font-size:12px; letter-spacing:.32em; text-transform:uppercase; color:var(--red); border:1px solid color-mix(in srgb, var(--red) 55%, transparent); padding:7px 14px; border-radius:99px; }
+  h1 { font-weight:900; font-stretch:125%; font-size:clamp(54px, 13vw, 150px); line-height:.86; letter-spacing:-.01em; margin:22px 0 10px; text-transform:uppercase; }
+  h1 span { display:block; font-size:.38em; letter-spacing:.2em; font-weight:500; color:var(--steel); margin-top:12px; }
+  .when { font-size:clamp(16px, 2.4vw, 20px); color:var(--bone); letter-spacing:.04em; }
+  .when b { color:#fff; }
+  .soon { color:var(--steel); font-size:14px; margin-top:8px; }
+  .star { width:min(150px, 34vw); margin:26px auto 6px; display:block; filter:drop-shadow(0 0 18px rgba(229,72,77,.35)); }
+  .star .ln { fill:none; stroke-width:1.2; stroke-linecap:round; stroke-dasharray:1; stroke-dashoffset:1; animation:draw 3.4s ease forwards; }
+  .star .ln.b { animation-delay:1.1s; }
+  .star .sp { fill:#fff; opacity:0; animation:pop .8s 2.6s ease forwards; transform-origin:120px 88px; }
+  @keyframes draw { to { stroke-dashoffset:0; } }
+  @keyframes pop { from { opacity:0; transform:scale(.3); } to { opacity:1; transform:scale(1); } }
+
+  .cd { display:flex; justify-content:center; gap:clamp(10px, 3vw, 28px); margin:26px 0 4px; }
+  .cd div { min-width:64px; }
+  .cd b { display:block; font-size:clamp(30px, 6vw, 52px); font-weight:800; font-stretch:110%; font-variant-numeric:tabular-nums; }
+  .cd small { font-size:11px; letter-spacing:.24em; text-transform:uppercase; color:var(--steel); }
+
+  .testnote { margin:22px auto 0; max-width:620px; border:1px dashed #d9a441; color:#f1cf86; background:rgba(217,164,65,.08); padding:12px 16px; border-radius:10px; font-size:14px; line-height:1.45; }
+
+  section { padding:40px 0; }
+  h2 { font-weight:800; font-stretch:115%; font-size:clamp(24px, 4vw, 34px); text-transform:uppercase; letter-spacing:.02em; margin-bottom:6px; }
+  .sub { color:var(--steel); font-size:15px; margin-bottom:24px; }
+
+  .tiers { display:grid; grid-template-columns:repeat(3, 1fr); gap:16px; }
+  .tier { position:relative; text-align:left; font:inherit; color:inherit; background:var(--coal); border:1px solid var(--line); border-radius:16px; padding:22px 20px 20px; cursor:pointer; transition:border-color .2s, transform .2s, box-shadow .2s; display:flex; flex-direction:column; gap:10px; }
+  .tier:hover:not(:disabled) { transform:translateY(-2px); border-color:var(--steel); }
+  .tier[aria-pressed="true"] { border-color:var(--red); box-shadow:0 0 0 1px var(--red), 0 12px 40px -12px rgba(229,72,77,.5); }
+  .tier:disabled { cursor:not-allowed; opacity:.5; }
+  .tier .nm { font-size:13px; letter-spacing:.22em; text-transform:uppercase; color:var(--steel); }
+  .tier .pr { font-size:34px; font-weight:800; font-stretch:110%; }
+  .tier .pr small { font-size:14px; font-weight:500; color:var(--steel); margin-right:4px; }
+  .tier ul { list-style:none; padding:0; font-size:14px; line-height:1.6; color:#c9c4bb; }
+  .tier ul li::before { content:"✦ "; color:var(--red); font-size:10px; vertical-align:2px; }
+  .tier .left { margin-top:auto; font-size:13px; color:var(--bone); }
+  .tier .bar { height:4px; border-radius:4px; background:#2b2f39; overflow:hidden; }
+  .tier .bar i { display:block; height:100%; background:var(--red); width:0; transition:width .8s ease; }
+  .badge { position:absolute; top:-10px; right:16px; background:var(--red); color:#fff; font-size:11px; font-weight:700; letter-spacing:.14em; text-transform:uppercase; padding:5px 10px; border-radius:99px; }
+
+  form.buy { margin-top:28px; background:var(--coal); border:1px solid var(--line); border-radius:16px; padding:22px; display:grid; grid-template-columns:1fr 1fr; gap:14px 16px; }
+  form.buy .full { grid-column:1 / -1; }
+  label { display:block; font-size:12px; letter-spacing:.14em; text-transform:uppercase; color:var(--steel); margin-bottom:6px; }
+  input, select { width:100%; font:inherit; font-size:16px; color:var(--bone); background:var(--night); border:1px solid var(--line); border-radius:10px; padding:12px 14px; }
+  input:focus, select:focus { outline:none; border-color:var(--red); }
+  .qty { display:flex; align-items:center; gap:10px; }
+  .qty button { width:44px; height:44px; border-radius:10px; border:1px solid var(--line); background:var(--night); color:var(--bone); font-size:20px; cursor:pointer; }
+  .qty output { min-width:30px; text-align:center; font-size:20px; font-weight:700; }
+  .total { display:flex; justify-content:space-between; align-items:baseline; border-top:1px solid var(--line); padding-top:14px; }
+  .total b { font-size:26px; font-weight:800; }
+  .pay { width:100%; font:inherit; font-weight:800; letter-spacing:.14em; text-transform:uppercase; background:var(--red); color:#fff; border:0; border-radius:12px; padding:16px; cursor:pointer; font-size:15px; }
+  .pay:disabled { opacity:.5; cursor:not-allowed; }
+  .msg { font-size:14px; min-height:1.2em; }
+  .msg.err { color:#ff8f92; }
+  .fine { font-size:12px; color:var(--steel); line-height:1.5; }
+
+  .ticket { position:relative; margin:18px 0; display:grid; grid-template-columns:1fr auto; background:linear-gradient(135deg, #22252f, #191b22); border:1px solid var(--line); border-radius:18px; overflow:hidden; }
+  .ticket .l { padding:20px 22px; }
+  .ticket .r { padding:20px 22px; border-left:2px dashed var(--line); display:flex; flex-direction:column; justify-content:center; align-items:center; gap:6px; min-width:150px; }
+  .ticket .k { font-size:11px; letter-spacing:.22em; text-transform:uppercase; color:var(--steel); }
+  .ticket .t { font-weight:900; font-stretch:125%; font-size:22px; letter-spacing:.06em; }
+  .ticket .code { font-family:ui-monospace, Menlo, Consolas, monospace; font-size:20px; font-weight:700; letter-spacing:.08em; color:#fff; }
+  .ticket .tst { color:#f1cf86; font-weight:700; font-size:12px; letter-spacing:.2em; }
+  .ticket .used { color:#ff8f92; font-weight:700; }
+  .mine h2 { margin-bottom:4px; }
+  .lookup { display:flex; gap:10px; margin-top:12px; max-width:460px; }
+  .lookup button { font:inherit; font-weight:700; background:transparent; color:var(--bone); border:1px solid var(--line); border-radius:10px; padding:0 18px; cursor:pointer; }
+
+  .info { display:grid; grid-template-columns:repeat(3, 1fr); gap:16px; }
+  .info div { border-top:1px solid var(--line); padding-top:14px; font-size:15px; line-height:1.55; color:#c9c4bb; }
+  .info b { display:block; color:var(--bone); font-size:13px; letter-spacing:.18em; text-transform:uppercase; margin-bottom:6px; }
+  footer { padding:40px 0 60px; color:var(--steel); font-size:13px; text-align:center; }
+
+  @media (max-width:860px) {
+    .tiers, .info { grid-template-columns:1fr; }
+    form.buy { grid-template-columns:1fr; padding:18px; }
+    .ticket { grid-template-columns:1fr; }
+    .ticket .r { border-left:0; border-top:2px dashed var(--line); align-items:flex-start; }
+  }
+  @media (prefers-reduced-motion:reduce) { .star .ln, .star .sp { animation:none; stroke-dashoffset:0; opacity:1; } }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a class="brand" href="/">NOCTRA</a>
+    <nav><a href="#mine">My tickets</a></nav>
+  </header>
+
+  <div class="hero">
+    <span class="act">Act 1</span>
+    <h1>One night<span>in Nairobi</span></h1>
+    <p class="when"><b>Saturday 17 April 2027</b> · Nairobi</p>
+    <p class="soon">Venue and time are announced to ticket holders first.</p>
+    <svg class="star" viewBox="40 60 160 140" aria-hidden="true">
+      <defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="58" y1="0" x2="182" y2="0"><stop offset="0" stop-color="#dfe8ff"/><stop offset=".5" stop-color="#fff"/><stop offset="1" stop-color="#ff8f92"/></linearGradient></defs>
+      <g stroke="url(#g)">
+        <path class="ln" pathLength="1" d="M62 69 C55 97 60 116 76 128 C87 137 97 143 106 152"/>
+        <path class="ln" pathLength="1" d="M178 69 C185 97 180 116 164 128 C153 137 143 143 134 152"/>
+        <path class="ln b" pathLength="1" d="M86 140 C98 146 106 156 111 168 C115 178 118 184 120 189"/>
+        <path class="ln b" pathLength="1" d="M154 140 C142 146 134 156 129 168 C125 178 122 184 120 189"/>
+      </g>
+      <path class="sp" d="M120 76 C121 85 123 87 132 88 C123 89 121 91 120 100 C119 91 117 89 108 88 C117 87 119 85 120 76Z"/>
+    </svg>
+    <div class="cd" id="cd" aria-label="Time until Act 1">
+      <div><b data-u="d">--</b><small>Days</small></div>
+      <div><b data-u="h">--</b><small>Hours</small></div>
+      <div><b data-u="m">--</b><small>Min</small></div>
+      <div><b data-u="s">--</b><small>Sec</small></div>
+    </div>
+    <p class="testnote" id="testnote" hidden>Test mode: card payments here are not real yet, and tickets bought now are marked TEST and won't get you in. Real tickets open as soon as live payments are switched on.</p>
+  </div>
+
+  <section id="buy">
+    <h2>Tickets</h2>
+    <p class="sub">Early Bird first. When it sells out or ends on 28 February, Regular opens.</p>
+    <div class="tiers" id="tiers">
+      <button type="button" class="tier" data-tier="early" aria-pressed="false">
+        <span class="badge">Early Bird</span>
+        <span class="nm">Early Bird</span>
+        <span class="pr"><small>KSh</small>1,000</span>
+        <ul><li>Entry to Act 1</li><li>First 100 only, until 28 Feb 2027</li></ul>
+        <span class="bar"><i></i></span><span class="left">&nbsp;</span>
+      </button>
+      <button type="button" class="tier" data-tier="regular" aria-pressed="false">
+        <span class="nm">Regular</span>
+        <span class="pr"><small>KSh</small>1,500</span>
+        <ul><li>Entry to Act 1</li><li>Opens after Early Bird</li></ul>
+        <span class="bar"><i></i></span><span class="left">&nbsp;</span>
+      </button>
+      <button type="button" class="tier" data-tier="vip" aria-pressed="false">
+        <span class="nm">VIP</span>
+        <span class="pr"><small>KSh</small>3,000</span>
+        <ul><li>Fast-lane entry</li><li>VIP area</li><li>Limited NOCTRA Act 1 piece</li></ul>
+        <span class="bar"><i></i></span><span class="left">&nbsp;</span>
+      </button>
+    </div>
+
+    <form class="buy" id="buyform" novalidate hidden>
+      <div class="full"><label>Ticket</label><div id="pick" style="font-size:18px;font-weight:700">Pick a ticket above</div></div>
+      <div><label for="name">Full name</label><input id="name" name="name" autocomplete="name" required maxlength="80"></div>
+      <div><label for="phone">Phone</label><input id="phone" name="phone" type="tel" autocomplete="tel" placeholder="0712 345 678" required maxlength="16"></div>
+      <div class="full"><label for="email">Email (your tickets are sent here)</label><input id="email" name="email" type="email" autocomplete="email" required maxlength="120"></div>
+      <div><label>How many</label><div class="qty"><button type="button" id="minus" aria-label="One less">−</button><output id="qty">1</output><button type="button" id="plus" aria-label="One more">+</button></div></div>
+      <div class="total full"><span>Total</span><b id="total">KSh 0</b></div>
+      <div class="full"><button class="pay" id="paybtn" type="submit" disabled>Pick a ticket</button></div>
+      <p class="msg full" id="msg" role="status"></p>
+      <p class="fine full">Pay by card or M-Pesa through Paystack. Each ticket has its own code and lets one person in once. Tickets can't be refunded, but you can give one to a friend: they just need the code.</p>
+    </form>
+  </section>
+
+  <section id="mine" class="mine">
+    <h2>My tickets</h2>
+    <p class="sub" id="minesub">Tickets you buy on this phone show up here. Show the code at the door.</p>
+    <div id="mylist"></div>
+    <form class="lookup" id="lookup">
+      <input id="lcode" placeholder="Check a code, e.g. EB-ABCD-2345" autocapitalize="characters" maxlength="14" aria-label="Ticket code">
+      <button type="submit">Check</button>
+    </form>
+    <p class="msg" id="lmsg" role="status"></p>
+  </section>
+
+  <section>
+    <div class="info">
+      <div><b>Who</b>NOCTRA, a Nairobi brand started by a teenager living with sickle cell. Part of every ticket goes to the reason.</div>
+      <div><b>Where</b>Nairobi. The exact place and time go to ticket holders by email before anyone else.</div>
+      <div><b>Questions</b><a href="mailto:noctranbo@gmail.com">noctranbo@gmail.com</a></div>
+    </div>
+  </section>
+
+  <footer>NOCTRA · Discipline in the Dark · <a href="/">Back to the site</a></footer>
+</div>
+
+<script>
+(() => {
+  const PAYSTACK_PUBLIC_KEY = "pk_test_fe310053ec2a67ddc56f44bdec064c20aee32a11";
+  const PAYSTACK_TEST = PAYSTACK_PUBLIC_KEY.indexOf("pk_test_") === 0;
+  const EMAILJS = { service_id: "service_mpqcaof", template_id: "template_3bs7mzr", user_id: "OqswkUe3C76QUq_Ks" };
+  const EVENT = new Date("2027-04-17T18:00:00+03:00");
+  const PRICES = { early: 1000, regular: 1500, vip: 3000 };
+  const NAMES = { early: "Early Bird", regular: "Regular", vip: "VIP" };
+  const STORE = "noctra-act1-tickets";
+  const $ = id => document.getElementById(id);
+  const money = n => "KSh " + Number(n).toLocaleString("en-KE");
+
+  if (PAYSTACK_TEST) $("testnote").hidden = false;
+
+  // Countdown
+  const cdEls = {}; document.querySelectorAll("#cd b").forEach(b => cdEls[b.dataset.u] = b);
+  function tick() {
+    let s = Math.max(0, Math.floor((EVENT - Date.now()) / 1000));
+    const d = Math.floor(s / 86400); s -= d * 86400;
+    const h = Math.floor(s / 3600); s -= h * 3600;
+    const m = Math.floor(s / 60); s -= m * 60;
+    cdEls.d.textContent = d; cdEls.h.textContent = String(h).padStart(2, "0");
+    cdEls.m.textContent = String(m).padStart(2, "0"); cdEls.s.textContent = String(s).padStart(2, "0");
+  }
+  tick(); setInterval(tick, 1000);
+
+  // Tiers
+  let tier = null, qty = 1, tiers = {};
+  const form = $("buyform");
+  function render() {
+    document.querySelectorAll(".tier").forEach(b => {
+      const t = tiers[b.dataset.tier];
+      if (!t) return;
+      b.disabled = !t.open;
+      b.querySelector(".bar i").style.width = Math.round((1 - t.left / t.cap) * 100) + "%";
+      b.querySelector(".left").textContent = t.left === 0 ? "Sold out"
+        : t.waiting ? "Opens after Early Bird"
+        : !t.open ? "Closed"
+        : t.left <= 20 ? "Only " + t.left + " left" : t.left + " of " + t.cap + " left";
+      if (!t.open && tier === b.dataset.tier) choose(null);
+    });
+  }
+  async function loadTiers() {
+    try {
+      const r = await fetch("/api/tickets", { cache: "no-store" });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || "x");
+      d.tiers.forEach(t => tiers[t.id] = t);
+      render();
+      if (!tier) { const first = d.tiers.find(t => t.open); if (first) choose(first.id); }
+    } catch (e) {
+      document.querySelectorAll(".tier .left").forEach(el => el.textContent = "Couldn't load. Refresh to try again.");
+    }
+  }
+  function choose(id) {
+    tier = id;
+    document.querySelectorAll(".tier").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.tier === id)));
+    form.hidden = !id;
+    $("pick").textContent = id ? NAMES[id] + " · " + money(PRICES[id]) + " each" : "Pick a ticket above";
+    update();
+  }
+  function maxQty() { return tier && tiers[tier] ? Math.min(5, tiers[tier].left) : 5; }
+  function update() {
+    qty = Math.max(1, Math.min(qty, maxQty()));
+    $("qty").textContent = qty;
+    const total = tier ? PRICES[tier] * qty : 0;
+    $("total").textContent = money(total);
+    $("paybtn").disabled = !tier;
+    $("paybtn").textContent = tier ? "Pay " + money(total) : "Pick a ticket";
+  }
+  document.querySelectorAll(".tier").forEach(b => b.addEventListener("click", () => {
+    choose(b.dataset.tier);
+    if (matchMedia("(max-width:860px)").matches) form.scrollIntoView({ behavior: "smooth", block: "start" });
+  }));
+  $("minus").onclick = () => { qty--; update(); };
+  $("plus").onclick = () => { qty++; update(); };
+
+  // Payment
+  function loadPaystack() {
+    return new Promise((res, rej) => {
+      if (window.PaystackPop) return res();
+      const sc = document.createElement("script"); sc.src = "https://js.paystack.co/v1/inline.js";
+      sc.onload = () => res(); sc.onerror = () => rej(new Error("Couldn't load the payment window. Check your connection."));
+      document.head.appendChild(sc);
+    });
+  }
+  function payWithPaystack(o) {
+    return loadPaystack().then(() => new Promise((res, rej) => {
+      const cf = (n, v) => ({ display_name: n, variable_name: n.toLowerCase().replace(/\W+/g, "_"), value: String(v) });
+      const h = PaystackPop.setup({ key: PAYSTACK_PUBLIC_KEY, email: o.email, amount: o.amount * 100, currency: "KES", ref: o.ref, phone: o.phone,
+        metadata: { custom_fields: [cf("Event", "Act 1 · 17 Apr 2027"), cf("Ticket", NAMES[o.tier] + " x" + o.qty), cf("Name", o.name), cf("Phone", o.phone)] },
+        callback: r => res(r), onClose: () => rej(new Error("closed")) });
+      h.openIframe();
+    }));
+  }
+  function newRef() {
+    const a = new Uint8Array(6); crypto.getRandomValues(a);
+    return "ACT1-" + Date.now().toString(36).toUpperCase() + "-" + Array.from(a, x => (x % 36).toString(36)).join("").toUpperCase();
+  }
+  const msg = (t, err) => { $("msg").textContent = t || ""; $("msg").className = "msg full" + (err ? " err" : ""); };
+
+  // Retry only when the request never got an answer or the server failed; a clear "no" is shown as is.
+  async function claim(body, tries = 3) {
+    let last;
+    for (let i = 0; i < tries; i++) {
+      if (i) await new Promise(r => setTimeout(r, 1500 * i));
+      let r;
+      try { r = await fetch("/api/tickets", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }); }
+      catch (e) { last = new Error("No connection."); continue; }
+      const d = await r.json().catch(() => ({}));
+      if (r.ok) return d;
+      last = new Error(d.error || "Something went wrong.");
+      if (r.status < 500) break;
+    }
+    throw last;
+  }
+
+  form.addEventListener("submit", async e => {
+    e.preventDefault();
+    if (!tier) return;
+    const name = $("name").value.trim(), email = $("email").value.trim();
+    const phone = $("phone").value.replace(/[\s-]/g, "");
+    if (name.length < 2) return msg("Please enter your name.", true);
+    if (!/^(\+?254|0)[17]\d{8}$/.test(phone)) return msg("Please enter a valid Kenyan phone number, e.g. 0712 345 678.", true);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return msg("Please enter a valid email address.", true);
+    const o = { tier, qty, name, email, phone, amount: PRICES[tier] * qty, ref: newRef() };
+    $("paybtn").disabled = true; msg("Opening payment…");
+    try {
+      await payWithPaystack(o);
+    } catch (err) {
+      $("paybtn").disabled = false;
+      return msg(err.message === "closed" ? "Payment cancelled. Nothing was charged." : err.message, err.message !== "closed");
+    }
+    msg("Payment received. Creating your tickets…");
+    try {
+      const d = await claim({ action: "buy", tier: o.tier, qty: o.qty, name: o.name, email: o.email, phone: o.phone, ref: o.ref, testMode: PAYSTACK_TEST });
+      const saved = d.tickets.map(code => ({ code, tier: d.tier, name: d.name, test: d.test, at: Date.now() }));
+      store(saved.concat(stored()));
+      showMine(d.tickets);
+      msg("Done. Your " + (d.qty > 1 ? d.qty + " tickets are" : "ticket is") + " below and on the way to " + o.email + ".");
+      emailTickets(o, d);
+      form.reset(); qty = 1; loadTiers();
+      $("mine").scrollIntoView({ behavior: "smooth" });
+    } catch (err) {
+      msg(err.message + " Your payment reference is " + o.ref + ". Keep it and email noctranbo@gmail.com.", true);
+    } finally { $("paybtn").disabled = false; update(); }
+  });
+
+  function emailTickets(o, d) {
+    const lines = d.tickets.map(c => c + (d.test ? " (TEST)" : "")).join("\n");
+    const html = d.tickets.map(c => "<p style=\"font:700 20px monospace;letter-spacing:2px\">" + c + (d.test ? " (TEST)" : "") + "</p>").join("");
+    const message = "Your NOCTRA Act 1 tickets (" + d.tierName + " x" + d.qty + "):\n\n" + lines +
+      "\n\nSaturday 17 April 2027, Nairobi. We'll email the venue and time to ticket holders first.\nShow each code at the door. One code lets one person in once.";
+    fetch("https://api.emailjs.com/api/v1.0/email/send", { method: "POST", headers: { "Content-Type": "application/json" }, keepalive: true,
+      body: JSON.stringify(Object.assign({}, EMAILJS, { template_params: {
+        email: o.email, to_email: o.email, user_email: o.email, reply_to: "noctranbo@gmail.com",
+        to_name: o.name, name: o.name, subject: "Your NOCTRA Act 1 tickets", order_ref: o.ref, order_id: o.ref,
+        total: money(d.total), message, order_html: html } })) }).catch(() => {});
+  }
+
+  // My tickets (kept on this device)
+  function stored() { try { return JSON.parse(localStorage.getItem(STORE) || "[]"); } catch { return []; } }
+  function store(list) { try { localStorage.setItem(STORE, JSON.stringify(list.slice(0, 50))); } catch {} }
+  function ticketEl(t, usedAt) {
+    const el = document.createElement("div"); el.className = "ticket";
+    el.innerHTML = '<div class="l"><div class="k">NOCTRA · Act 1</div><div class="t"></div><div class="k" style="margin-top:8px">Sat 17 April 2027 · Nairobi</div><div class="k nm" style="margin-top:4px"></div></div>' +
+      '<div class="r"><div class="k">Code</div><div class="code"></div><div class="flag"></div></div>';
+    el.querySelector(".t").textContent = NAMES[t.tier] || t.tierName || "";
+    el.querySelector(".nm").textContent = t.name || "";
+    el.querySelector(".code").textContent = t.code;
+    const f = el.querySelector(".flag");
+    if (usedAt) { f.className = "used"; f.textContent = "Used " + new Date(usedAt).toLocaleString("en-KE", { dateStyle: "medium", timeStyle: "short" }); }
+    else if (t.test) { f.className = "tst"; f.textContent = "TEST TICKET"; }
+    return el;
+  }
+  function showMine(fresh) {
+    const list = stored(), box = $("mylist");
+    box.textContent = "";
+    list.forEach(t => box.appendChild(ticketEl(t)));
+    $("minesub").textContent = list.length ? "Show the code at the door. Screenshot this if you like." : "Tickets you buy on this phone show up here. Show the code at the door.";
+  }
+  showMine();
+
+  $("lookup").addEventListener("submit", async e => {
+    e.preventDefault();
+    const code = $("lcode").value.trim().toUpperCase();
+    $("lmsg").className = "msg"; $("lmsg").textContent = "Checking…";
+    try {
+      const r = await fetch("/api/tickets?code=" + encodeURIComponent(code), { cache: "no-store" });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || "Not found.");
+      $("lmsg").textContent = d.usedAt ? "This ticket has already been used." : d.test ? "Test ticket. It won't get anyone in." : "Valid " + d.tierName + " ticket.";
+      const old = document.querySelector(".lookup-result"); if (old) old.remove();
+      const el = ticketEl({ code: d.code, tier: d.tier, name: d.name, test: d.test }, d.usedAt); el.classList.add("lookup-result");
+      $("lmsg").after(el);
+    } catch (err) { $("lmsg").className = "msg err"; $("lmsg").textContent = err.message; }
+  });
+
+  loadTiers();
+})();
+</script>
+</body>
+</html>

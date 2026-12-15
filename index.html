@@ -268,6 +268,9 @@
   .cd-night { margin: clamp(18px, 2.4vw, 28px) 0 0; color: var(--steel); font-size: clamp(.86rem, 1.1vw, 1rem); letter-spacing: .01em; }
   .cd-night strong { color: var(--bone); font-weight: 600; }
   /* The live sky line: says out loud that the glow and stars behind the countdown follow real Nairobi time */
+  .act1-cta { position: relative; z-index: 2; display: inline-flex; align-items: center; gap: 6px; margin-top: 18px; padding: 11px 18px; border: 1px solid var(--brass); border-radius: 99px; color: var(--bone); text-decoration: none; font-size: .86rem; letter-spacing: .06em; background: color-mix(in srgb, var(--brass) 12%, transparent); cursor: pointer; transition: background .2s; }
+  .act1-cta:hover { background: color-mix(in srgb, var(--brass) 28%, transparent); }
+  .act1-cta b { color: #fff; }
   .cd-live { margin: 8px 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; font-size: clamp(.74rem, .9vw, .84rem); color: var(--steel); }
   .cd-live .live { display: inline-flex; align-items: center; gap: 8px; color: var(--brass); font-weight: 600; font-size: .9em; letter-spacing: .16em; text-transform: uppercase; }
   .cd-live .live i { width: 6px; height: 6px; border-radius: 50%; background: var(--brass); box-shadow: 0 0 8px var(--brass); animation: livepulse 2s ease-in-out infinite; }
@@ -603,6 +606,7 @@
       <a href="#story">Story</a>
       <a href="#join">Newsletter</a>
       <a href="#trackorder" role="button">Track order</a>
+      <a href="/act1/">Act 1 tickets</a>
     </nav>
     <div class="tools">
       <button id="cart" type="button" aria-live="polite">Bag (0)</button>
@@ -649,6 +653,7 @@
       </div>
       <p class="cd-night" id="cdNight"></p>
       <p class="cd-live"><span class="live"><i></i>Live sky over Nairobi</span><span id="nightClock"></span></p>
+      <a class="act1-cta" href="/act1/">Act 1 · 17 April 2027 · <b>Get tickets</b> <span aria-hidden="true">→</span></a>
     </div>
   </section>
 
@@ -1929,7 +1934,7 @@
 
   if (hasGsap) {
     gsap.to("#progress", { scaleX: 1, ease: "none", scrollTrigger: { start: 0, end: "max", scrub: .3 } });
-    document.querySelectorAll("nav.main a").forEach(a => {
+    document.querySelectorAll('nav.main a[href^="#"]').forEach(a => {
       const t = document.querySelector(a.getAttribute("href")); if (!t || a.getAttribute("href") === "#top") return;
       ScrollTrigger.create({ trigger: t, start: "top 55%", end: "bottom 55%", onToggle: self => a.classList.toggle("active", self.isActive) });
     });

@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>NOCTRA · Act 1 · Door</title>
+<meta name="theme-color" content="#14161C">
+<link rel="icon" type="image/png" href="/icon-256.png">
+<style>
+  :root { --night:#14161C; --coal:#1D2028; --bone:#E7E2D9; --steel:#8C95A6; --red:#E5484D; --line:#3a3f4b; }
+  * { box-sizing:border-box; margin:0; }
+  html { background:var(--night); color:var(--bone); font-family:"Helvetica Neue", Arial, sans-serif; -webkit-text-size-adjust:100%; }
+  .wrap { width:min(560px, 100% - 32px); margin:0 auto; padding:24px 0 60px; }
+  h1 { font-size:18px; letter-spacing:.2em; text-transform:uppercase; margin-bottom:18px; }
+  h1 span { color:var(--red); }
+  .card { background:var(--coal); border:1px solid var(--line); border-radius:14px; padding:18px; margin-bottom:16px; }
+  label { display:block; font-size:12px; letter-spacing:.14em; text-transform:uppercase; color:var(--steel); margin-bottom:6px; }
+  input { width:100%; font:inherit; font-size:22px; color:var(--bone); background:var(--night); border:1px solid var(--line); border-radius:10px; padding:14px; }
+  input#code { font-family:ui-monospace, Menlo, Consolas, monospace; letter-spacing:.08em; text-transform:uppercase; }
+  input:focus { outline:none; border-color:var(--red); }
+  .row { display:flex; gap:10px; margin-top:12px; }
+  button { flex:1; font:inherit; font-weight:700; font-size:16px; letter-spacing:.08em; text-transform:uppercase; border:0; border-radius:10px; padding:16px; cursor:pointer; background:var(--red); color:#fff; }
+  button.ghost { background:transparent; color:var(--bone); border:1px solid var(--line); }
+  .res { border-radius:14px; padding:22px; margin-bottom:16px; text-align:center; }
+  .res b { display:block; font-size:30px; letter-spacing:.06em; margin-bottom:6px; }
+  .ok { background:#14361f; border:2px solid #34c759; }
+  .bad { background:#3d1517; border:2px solid var(--red); }
+  .warn { background:#3a2e12; border:2px solid #d9a441; }
+  .stats { display:grid; grid-template-columns:repeat(2, 1fr); gap:10px; font-size:14px; color:var(--steel); }
+  .stats b { display:block; color:var(--bone); font-size:22px; }
+  .msg { font-size:14px; color:#ff8f92; margin-top:8px; min-height:1em; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>NOCTRA <span>Act 1</span> · Door</h1>
+
+  <form class="card" id="login">
+    <label for="key">Admin key</label>
+    <input id="key" type="password" autocomplete="current-password" required>
+    <div class="row"><button type="submit">Open the door</button></div>
+    <p class="msg" id="lmsg"></p>
+  </form>
+
+  <div id="app" hidden>
+    <div id="res" class="res" hidden></div>
+    <form class="card" id="check">
+      <label for="code">Ticket code</label>
+      <input id="code" placeholder="EB-ABCD-2345" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="14">
+      <div class="row"><button type="button" class="ghost" id="look">Look up</button><button type="submit">Let in</button></div>
+    </form>
+    <div class="card">
+      <div class="stats" id="stats"></div>
+      <div class="row"><button type="button" class="ghost" id="refresh">Refresh</button><button type="button" class="ghost" id="out">Lock</button></div>
+    </div>
+  </div>
+</div>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const KEY = "noctra-door-key";
+  let key = sessionStorage.getItem(KEY) || "";
+  const money = n => "KSh " + Number(n).toLocaleString("en-KE");
+
+  async function api(url, opt = {}) {
+    opt.headers = Object.assign({ "x-admin-key": key, "content-type": "application/json" }, opt.headers || {});
+    opt.cache = "no-store";
+    const r = await fetch(url, opt);
+    const d = await r.json().catch(() => ({}));
+    return { r, d };
+  }
+  async function loadStats() {
+    const { r, d } = await api("/api/tickets?admin=1");
+    if (r.status === 401) { lock("Wrong key."); return false; }
+    if (!r.ok) { $("stats").textContent = d.error || "Couldn't load."; return true; }
+    const s = $("stats"); s.textContent = "";
+    const add = (k, v) => { const div = document.createElement("div"); const b = document.createElement("b"); b.textContent = v; div.append(b, k); s.appendChild(div); };
+    const sold = Object.values(d.sold).reduce((a, n) => a + n, 0);
+    add("Inside", d.used + " / " + sold);
+    add("Revenue", money(d.revenue));
+    d.tiers.forEach(t => add(t.name + " sold", (t.cap - t.left) + " / " + t.cap));
+    return true;
+  }
+  function show(kind, title, lines) {
+    const el = $("res"); el.hidden = false; el.className = "res " + kind; el.textContent = "";
+    const b = document.createElement("b"); b.textContent = title; el.appendChild(b);
+    lines.filter(Boolean).forEach(l => { const p = document.createElement("div"); p.textContent = l; el.appendChild(p); });
+  }
+  const when = t => t ? new Date(t).toLocaleString("en-KE", { dateStyle: "medium", timeStyle: "short" }) : "";
+  function lock(m) { key = ""; sessionStorage.removeItem(KEY); $("app").hidden = true; $("login").hidden = false; $("lmsg").textContent = m || ""; }
+
+  $("login").addEventListener("submit", async e => {
+    e.preventDefault(); key = $("key").value; $("lmsg").textContent = "";
+    if (await loadStats()) { sessionStorage.setItem(KEY, key); $("login").hidden = true; $("app").hidden = false; $("code").focus(); }
+  });
+  $("check").addEventListener("submit", async e => {
+    e.preventDefault();
+    const code = $("code").value.trim().toUpperCase(); if (!code) return;
+    const { r, d } = await api("/api/tickets", { method: "POST", body: JSON.stringify({ action: "checkin", code }) });
+    if (r.status === 401) return lock("Wrong key.");
+    if (d.ok) show(d.test ? "warn" : "ok", d.test ? "TEST TICKET" : "LET IN", [d.tierName + " · " + d.name, d.test ? "Bought in test mode. Not a paid ticket." : (!d.verified ? "Payment not checked by the server." : ""), code]);
+    else if (d.already) show("bad", "ALREADY USED", [d.tierName + " · " + d.name, d.usedAt ? "Scanned " + when(d.usedAt) : "", code]);
+    else show("bad", "NOT VALID", [d.error || "Ticket not found.", code]);
+    $("code").value = ""; $("code").focus(); loadStats();
+  });
+  $("look").onclick = async () => {
+    const code = $("code").value.trim().toUpperCase(); if (!code) return;
+    const { r, d } = await api("/api/tickets?code=" + encodeURIComponent(code));
+    if (!r.ok) return show("bad", "NOT FOUND", [d.error, code]);
+    show(d.usedAt ? "bad" : d.test ? "warn" : "ok", d.usedAt ? "ALREADY USED" : d.test ? "TEST TICKET" : "VALID", [d.tierName + " · " + d.name, d.phone, d.email, d.usedAt ? "Scanned " + when(d.usedAt) : "Not scanned yet", code]);
+  };
+  $("refresh").onclick = loadStats;
+  $("out").onclick = () => lock("");
+  if (key) loadStats().then(ok => { if (ok && key) { $("login").hidden = true; $("app").hidden = false; } });
+})();
+</script>
+</body>
+</html>
