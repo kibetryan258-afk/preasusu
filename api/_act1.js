@@ -71,16 +71,24 @@ export async function stats() {
   return { tiers, sold };
 }
 
-// The Paystack secret key from Vercel, without spaces, line breaks or quote marks pasted around it.
-export const secretKey = () => String(process.env.PAYSTACK_SECRET_KEY || "").trim().replace(/^["']+|["']+$/g, "").trim();
+// The Paystack secret key from Vercel. Finds the key even when more was pasted around it
+// (spaces, quote marks, "PAYSTACK_SECRET_KEY=" or "Bearer " in front).
+const rawKey = () => String(process.env.PAYSTACK_SECRET_KEY || "");
+export const secretKey = () => {
+  const m = /sk_(live|test)_[A-Za-z0-9]+/.exec(rawKey());
+  return m ? m[0] : "";
+};
 
 // Which kind of key is set, without revealing any of it.
 export function paymentsMode() {
   const sk = secretKey();
-  if (!sk) return "off";
   if (sk.startsWith("sk_live_")) return "live";
   if (sk.startsWith("sk_test_")) return "test";
-  if (sk.startsWith("pk_")) return "public-key";
+  const raw = rawKey().trim();
+  if (!raw) return "off";
+  if (/pk_(live|test)_/.test(raw)) return "public-key";
+  if (/rk_(live|test)_/.test(raw)) return "stripe-key";
+  if (/whsec_/.test(raw)) return "webhook-secret";
   return "unknown";
 }
 
