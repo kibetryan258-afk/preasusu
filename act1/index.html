@@ -98,6 +98,15 @@
   .ticket .code { font-family:ui-monospace, Menlo, Consolas, monospace; font-size:20px; font-weight:700; letter-spacing:.08em; color:#fff; }
   .ticket .tst { color:#f1cf86; font-weight:700; font-size:12px; letter-spacing:.2em; }
   .ticket .used { color:#ff8f92; font-weight:700; }
+  .ticket .qr { width:132px; height:132px; background:#fff; border-radius:10px; padding:6px; display:block; image-rendering:pixelated; cursor:zoom-in; }
+  .ticket.is-used .qr { opacity:.25; filter:grayscale(1); cursor:default; }
+  .ticket .tap { font-size:11px; color:var(--steel); letter-spacing:.06em; }
+  .qrfull { position:fixed; inset:0; z-index:50; background:#fff; color:#111; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; padding:24px; text-align:center; }
+  .qrfull img { width:min(82vw, 62vh); height:auto; image-rendering:pixelated; }
+  .qrfull .c { font:700 26px ui-monospace, Menlo, Consolas, monospace; letter-spacing:.1em; }
+  .qrfull .n { font-size:15px; letter-spacing:.12em; text-transform:uppercase; }
+  .qrfull .h { font-size:13px; color:#555; }
+  .qrfull button { margin-top:6px; background:#111; color:#fff; }
   .mine h2 { margin-bottom:4px; }
   .lookup { display:flex; gap:10px; margin-top:12px; max-width:460px; }
   .lookup button { font:inherit; font-weight:700; background:transparent; color:var(--bone); border:1px solid var(--line); border-radius:10px; padding:0 18px; cursor:pointer; }
@@ -116,7 +125,8 @@
     .tiers, .info { grid-template-columns:1fr; }
     form.buy { grid-template-columns:1fr; padding:18px; }
     .ticket { grid-template-columns:1fr; }
-    .ticket .r { border-left:0; border-top:2px dashed var(--line); align-items:flex-start; }
+    .ticket .r { border-left:0; border-top:2px dashed var(--line); align-items:center; }
+    .ticket .qr { width:180px; height:180px; }
   }
   @media (prefers-reduced-motion:reduce) { .star .ln, .star .sp { animation:none; stroke-dashoffset:0; opacity:1; } }
   [hidden] { display:none !important; }
@@ -194,7 +204,7 @@
 
   <section id="mine" class="mine">
     <h2>My tickets</h2>
-    <p class="sub" id="minesub">Tickets you buy on this phone show up here. Show the code at the door.</p>
+    <p class="sub" id="minesub">Tickets you buy on this phone show up here, each with a QR code for the door.</p>
     <div id="mylist"></div>
     <form class="lookup" id="lookup">
       <input id="lcode" placeholder="Check a code, e.g. EB-ABCD-2345" autocapitalize="characters" maxlength="14" aria-label="Ticket code">
@@ -224,6 +234,7 @@
   <footer>NOCTRA · Discipline in the Dark · <a href="/">Back to the site</a></footer>
 </div>
 
+<script src="/act1/lib/qrcode.min.js"></script>
 <script>
 (() => {
   const PAYSTACK_PUBLIC_KEY = "pk_live_b2ddd012d87ec887dc2918b10543ff64462d42d8";
@@ -378,9 +389,12 @@
 
   function emailTickets(o, d) {
     const lines = d.tickets.map(c => c + (d.test ? " (TEST)" : "")).join("\n");
-    const html = d.tickets.map(c => "<p style=\"font:700 20px monospace;letter-spacing:2px\">" + c + (d.test ? " (TEST)" : "") + "</p>").join("");
+    const html = d.tickets.map(c => "<p style=\"font:700 20px monospace;letter-spacing:2px\">" + c + (d.test ? " (TEST)" : "") + "</p>").join("") +
+      "<p><a href=\"" + location.origin + "/act1/?ref=" + encodeURIComponent(o.ref) + "&amp;email=" + encodeURIComponent(o.email) + "#mine\">Open your tickets with QR codes</a></p>";
+    const link = location.origin + "/act1/?ref=" + encodeURIComponent(o.ref) + "&email=" + encodeURIComponent(o.email) + "#mine";
     const message = "Your NOCTRA Act 1 tickets (" + d.tierName + " x" + d.qty + "):\n\n" + lines +
-      "\n\nSaturday 17 April 2027, Nairobi. We'll email the venue and time to ticket holders first.\nShow each code at the door. One code lets one person in once.";
+      "\n\nOpen your tickets with their QR codes: " + link +
+      "\n\nSaturday 17 April 2027, Nairobi. We'll email the venue and time to ticket holders first.\nShow each QR code at the door. One code lets one person in once.";
     fetch("https://api.emailjs.com/api/v1.0/email/send", { method: "POST", headers: { "Content-Type": "application/json" }, keepalive: true,
       body: JSON.stringify(Object.assign({}, EMAILJS, { template_params: {
         email: o.email, to_email: o.email, user_email: o.email, reply_to: "noctranbo@gmail.com",
@@ -394,20 +408,44 @@
   function ticketEl(t, usedAt) {
     const el = document.createElement("div"); el.className = "ticket";
     el.innerHTML = '<div class="l"><div class="k">NOCTRA · Act 1</div><div class="t"></div><div class="k" style="margin-top:8px">Sat 17 April 2027 · Nairobi</div><div class="k nm" style="margin-top:4px"></div></div>' +
-      '<div class="r"><div class="k">Code</div><div class="code"></div><div class="flag"></div></div>';
+      '<div class="r"><img class="qr" alt="" width="132" height="132"><div class="code"></div><div class="flag"></div><div class="tap"></div></div>';
     el.querySelector(".t").textContent = NAMES[t.tier] || t.tierName || "";
     el.querySelector(".nm").textContent = t.name || "";
     el.querySelector(".code").textContent = t.code;
+    const img = el.querySelector(".qr"), src = qrSrc(t.code);
+    if (src) { img.src = src; img.alt = "QR code for ticket " + t.code; } else img.remove();
     const f = el.querySelector(".flag");
-    if (usedAt) { f.className = "used"; f.textContent = "Used " + new Date(usedAt).toLocaleString("en-KE", { dateStyle: "medium", timeStyle: "short" }); }
-    else if (t.test) { f.className = "tst"; f.textContent = "TEST TICKET"; }
+    if (usedAt) { el.classList.add("is-used"); f.className = "used"; f.textContent = "Used " + new Date(usedAt).toLocaleString("en-KE", { timeZone: "Africa/Nairobi", dateStyle: "medium", timeStyle: "short" }); }
+    else {
+      if (t.test) { f.className = "tst"; f.textContent = "TEST TICKET"; }
+      if (src) { el.querySelector(".tap").textContent = "Tap to show at the door"; img.addEventListener("click", () => showQr(t)); }
+    }
     return el;
+  }
+
+  // QR codes hold just the ticket code. The door scans it once; after that it says "already used".
+  function qrSrc(code) {
+    if (typeof qrcode !== "function") return "";
+    try { const q = qrcode(0, "M"); q.addData(code); q.make(); return q.createDataURL(8, 16); } catch { return ""; }
+  }
+  function showQr(t) {
+    const box = document.createElement("div"); box.className = "qrfull"; box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "Ticket QR code");
+    const img = document.createElement("img"); img.src = qrSrc(t.code); img.alt = "QR code for ticket " + t.code;
+    const c = document.createElement("div"); c.className = "c"; c.textContent = t.code;
+    const n = document.createElement("div"); n.className = "n"; n.textContent = (NAMES[t.tier] || t.tierName || "") + (t.name ? " · " + t.name : "");
+    const h = document.createElement("div"); h.className = "h"; h.textContent = "Turn your screen brightness up. One scan lets one person in.";
+    const b = document.createElement("button"); b.type = "button"; b.textContent = "Close";
+    const close = () => { box.remove(); document.removeEventListener("keydown", esc); };
+    const esc = e => { if (e.key === "Escape") close(); };
+    b.onclick = close; box.onclick = e => { if (e.target === box) close(); };
+    document.addEventListener("keydown", esc);
+    box.append(img, c, n, h, b); document.body.appendChild(box); b.focus();
   }
   function showMine(fresh) {
     const list = stored(), box = $("mylist");
     box.textContent = "";
     list.forEach(t => box.appendChild(ticketEl(t)));
-    $("minesub").textContent = list.length ? "Show the code at the door. Screenshot this if you like." : "Tickets you buy on this phone show up here. Show the code at the door.";
+    $("minesub").textContent = list.length ? "Show the QR code at the door. Each one lets one person in once. Screenshot it if you like." : "Tickets you buy on this phone show up here, each with a QR code for the door.";
   }
   showMine();
 
@@ -426,11 +464,11 @@
     } catch (err) { $("lmsg").className = "msg err"; $("lmsg").textContent = err.message; }
   });
 
-  $("recover").addEventListener("submit", async e => {
-    e.preventDefault();
+  $("recover").addEventListener("submit", e => { e.preventDefault(); recover($("rref").value, $("remail").value); });
+  async function recover(ref, email) {
     const m = $("rmsg"); m.className = "msg"; m.textContent = "Looking…";
     try {
-      const q = "ref=" + encodeURIComponent($("rref").value.trim().toUpperCase()) + "&email=" + encodeURIComponent($("remail").value.trim());
+      const q = "ref=" + encodeURIComponent(String(ref).trim().toUpperCase()) + "&email=" + encodeURIComponent(String(email).trim());
       const r = await fetch("/api/tickets?" + q, { cache: "no-store" });
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || "Not found.");
@@ -438,8 +476,19 @@
       const add = d.tickets.filter(c => !have.has(c)).map(code => ({ code, tier: d.tier, name: d.name, test: d.test, at: Date.now() }));
       store(add.concat(stored())); showMine();
       m.textContent = "Found " + d.tickets.length + " ticket" + (d.tickets.length > 1 ? "s" : "") + ". They're above now.";
-    } catch (err) { m.className = "msg err"; m.textContent = err.message; }
-  });
+      return true;
+    } catch (err) { m.className = "msg err"; m.textContent = err.message; return false; }
+  }
+
+  // The link in the ticket email opens this page with ?ref=…&email=… and fills in "My tickets".
+  (async () => {
+    const u = new URL(location.href), ref = u.searchParams.get("ref"), email = u.searchParams.get("email");
+    if (!ref || !email) return;
+    history.replaceState(null, "", location.pathname + "#mine");
+    const ok = await recover(ref, email);
+    if (!ok) { $("rref").value = ref; $("remail").value = email; document.querySelector(".lost").open = true; }
+    $("mine").scrollIntoView({ behavior: "smooth", block: "start" });
+  })();
 
   loadTiers();
 })();
