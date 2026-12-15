@@ -1341,7 +1341,7 @@
 
   // ---- Checkout: details, Nairobi-only delivery map, order email ----
   const co = document.getElementById("co"), coForm = document.getElementById("coform"), comsg = document.getElementById("comsg");
-  const PAYSTACK_PUBLIC_KEY = "pk_test_fe310053ec2a67ddc56f44bdec064c20aee32a11"; // paste your Paystack PUBLIC key (pk_test_... or pk_live_...) here. Never put your secret key in this file.
+  const PAYSTACK_PUBLIC_KEY = "pk_live_b2ddd012d87ec887dc2918b10543ff64462d42d8"; // paste your Paystack PUBLIC key (pk_test_... or pk_live_...) here. Never put your secret key in this file.
   const PAYSTACK_TEST = /^pk_test_/.test(PAYSTACK_PUBLIC_KEY); // test keys: payments are simulated and orders are labelled TEST
   const NAI_POLY = [[-1.1600,36.7250],[-1.1650,36.8900],[-1.2100,36.9550],[-1.2900,37.0350],[-1.3900,37.1000],[-1.4400,36.9800],[-1.4450,36.8300],[-1.3500,36.6650],[-1.2600,36.6550],[-1.1900,36.6900]]; // approximate Nairobi outline
   function inNairobi(la, ln) {

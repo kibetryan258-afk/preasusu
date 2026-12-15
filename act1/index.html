@@ -102,6 +102,11 @@
   .lookup { display:flex; gap:10px; margin-top:12px; max-width:460px; }
   .lookup button { font:inherit; font-weight:700; background:transparent; color:var(--bone); border:1px solid var(--line); border-radius:10px; padding:0 18px; cursor:pointer; }
 
+  .lost { margin-top:26px; }
+  .lost summary { cursor:pointer; color:var(--steel); font-size:14px; }
+  .lost .fine { margin-top:10px; }
+  #recover { flex-wrap:wrap; max-width:640px; }
+  #recover input { flex:1 1 200px; }
   .info { display:grid; grid-template-columns:repeat(3, 1fr); gap:16px; }
   .info div { border-top:1px solid var(--line); padding-top:14px; font-size:15px; line-height:1.55; color:#c9c4bb; }
   .info b { display:block; color:var(--bone); font-size:13px; letter-spacing:.18em; text-transform:uppercase; margin-bottom:6px; }
@@ -195,6 +200,16 @@
       <button type="submit">Check</button>
     </form>
     <p class="msg" id="lmsg" role="status"></p>
+    <details class="lost">
+      <summary>Paid but lost your tickets?</summary>
+      <p class="fine">Use the email you paid with and the reference from your Paystack receipt (it starts with ACT1-).</p>
+      <form class="lookup" id="recover">
+        <input id="remail" type="email" placeholder="Email you paid with" aria-label="Email" maxlength="120">
+        <input id="rref" placeholder="ACT1-…" aria-label="Payment reference" maxlength="64" autocapitalize="characters">
+        <button type="submit">Find</button>
+      </form>
+      <p class="msg" id="rmsg" role="status"></p>
+    </details>
   </section>
 
   <section>
@@ -210,7 +225,7 @@
 
 <script>
 (() => {
-  const PAYSTACK_PUBLIC_KEY = "pk_test_fe310053ec2a67ddc56f44bdec064c20aee32a11";
+  const PAYSTACK_PUBLIC_KEY = "pk_live_b2ddd012d87ec887dc2918b10543ff64462d42d8";
   const PAYSTACK_TEST = PAYSTACK_PUBLIC_KEY.indexOf("pk_test_") === 0;
   const EMAILJS = { service_id: "service_mpqcaof", template_id: "template_3bs7mzr", user_id: "OqswkUe3C76QUq_Ks" };
   const EVENT = new Date("2027-04-17T18:00:00+03:00");
@@ -298,7 +313,7 @@
     return loadPaystack().then(() => new Promise((res, rej) => {
       const cf = (n, v) => ({ display_name: n, variable_name: n.toLowerCase().replace(/\W+/g, "_"), value: String(v) });
       const h = PaystackPop.setup({ key: PAYSTACK_PUBLIC_KEY, email: o.email, amount: o.amount * 100, currency: "KES", ref: o.ref, phone: o.phone,
-        metadata: { custom_fields: [cf("Event", "Act 1 · 17 Apr 2027"), cf("Ticket", NAMES[o.tier] + " x" + o.qty), cf("Name", o.name), cf("Phone", o.phone)] },
+        metadata: { act1: { tier: o.tier, qty: o.qty, name: o.name, phone: o.phone, email: o.email }, custom_fields: [cf("Event", "Act 1 · 17 Apr 2027"), cf("Ticket", NAMES[o.tier] + " x" + o.qty), cf("Name", o.name), cf("Phone", o.phone)] },
         callback: r => res(r), onClose: () => rej(new Error("closed")) });
       h.openIframe();
     }));
@@ -404,6 +419,21 @@
       const el = ticketEl({ code: d.code, tier: d.tier, name: d.name, test: d.test }, d.usedAt); el.classList.add("lookup-result");
       $("lmsg").after(el);
     } catch (err) { $("lmsg").className = "msg err"; $("lmsg").textContent = err.message; }
+  });
+
+  $("recover").addEventListener("submit", async e => {
+    e.preventDefault();
+    const m = $("rmsg"); m.className = "msg"; m.textContent = "Looking…";
+    try {
+      const q = "ref=" + encodeURIComponent($("rref").value.trim().toUpperCase()) + "&email=" + encodeURIComponent($("remail").value.trim());
+      const r = await fetch("/api/tickets?" + q, { cache: "no-store" });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || "Not found.");
+      const have = new Set(stored().map(t => t.code));
+      const add = d.tickets.filter(c => !have.has(c)).map(code => ({ code, tier: d.tier, name: d.name, test: d.test, at: Date.now() }));
+      store(add.concat(stored())); showMine();
+      m.textContent = "Found " + d.tickets.length + " ticket" + (d.tickets.length > 1 ? "s" : "") + ". They're above now.";
+    } catch (err) { m.className = "msg err"; m.textContent = err.message; }
   });
 
   loadTiers();
