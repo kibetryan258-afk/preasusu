@@ -1,6 +1,6 @@
 // NOCTRA Act 1 tickets (17 April 2027): the page's API. Logic lives in _act1.js.
 // Prices and caps live on the server; the browser never decides what a ticket costs.
-import { TIERS, json, readJson, save, tierOfCode, stats, countUsed, paymentsMode, checkOrder, issue, findByRef, adminOk } from "./_act1.js";
+import { TIERS, MAX_QTY, json, readJson, save, tierOfCode, isCrewCode, readCrew, crewScan, stats, countUsed, paymentsMode, checkOrder, issue, findByRef, adminOk } from "./_act1.js";
 
 export async function GET(req) {
   const u = new URL(req.url);
@@ -9,13 +9,19 @@ export async function GET(req) {
     if (u.searchParams.has("admin")) {
       if (!adminOk(req)) return json({ error: "Wrong key." }, 401);
       const s = await stats();
-      const revenue = Object.entries(s.sold).reduce((a, [k, n]) => a + n * TIERS[k].price, 0);
+      const revenue = s.tiers.reduce((a, t) => a + t.sold * t.price, 0);
       return json({ ...s, used: await countUsed(), revenue, payments: paymentsMode() });
     }
     if (u.searchParams.has("ref")) {
       const found = await findByRef(u.searchParams.get("ref"), u.searchParams.get("email"));
       if (!found) return json({ error: "No tickets found for that reference and email." }, 404);
       return json(found);
+    }
+    if (code && isCrewCode(code)) {
+      if (!adminOk(req)) return json({ error: "Wrong key." }, 401);
+      const r = await readCrew(code);
+      if (!r) return json({ error: "Crew pass not found." }, 404);
+      return json({ crew: true, code: r.code, tierName: "Crew", name: r.name, role: r.role || "", email: r.email || "", phone: r.phone || "", lastScan: r.lastScan || null, scans: r.scans || 0, voidAt: r.revokedAt || null });
     }
     if (code) {
       const tier = tierOfCode(code);
@@ -28,8 +34,10 @@ export async function GET(req) {
       if (adminOk(req)) Object.assign(view, { name: t.name, email: t.email, phone: t.phone, ref: t.ref, boughtAt: t.at });
       return json(view);
     }
+    // The public page sees prices and whether each type is on sale, not how many are left.
     const s = await stats();
-    return json({ tiers: s.tiers, payments: paymentsMode() });
+    const tiers = s.tiers.map(t => ({ id: t.id, name: t.name, price: t.price, open: t.open, waiting: t.waiting, soldOut: t.left === 0, until: t.until, max: Math.min(MAX_QTY, t.left) }));
+    return json({ tiers, payments: paymentsMode() });
   } catch (e) {
     return json({ error: "Tickets are unavailable right now. Try again in a minute." }, 503);
   }
@@ -41,6 +49,7 @@ export async function POST(req) {
   try {
     if (body.action === "checkin") {
       if (!adminOk(req)) return json({ error: "Wrong key." }, 401);
+      if (isCrewCode(body.code)) return json(...await crewScan(body.code));
       const tier = tierOfCode(body.code);
       if (!tier) return json({ error: "Not a valid ticket code." }, 400);
       const c = String(body.code).toUpperCase().trim();

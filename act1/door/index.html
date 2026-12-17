@@ -27,6 +27,7 @@
   .ok { background:#14361f; border:2px solid #34c759; }
   .bad { background:#3d1517; border:2px solid var(--red); }
   .warn { background:#3a2e12; border:2px solid #d9a441; }
+  .crew { background:#13284a; border:2px solid #6ea8fe; }
   .stats { display:grid; grid-template-columns:repeat(2, 1fr); gap:10px; font-size:14px; color:var(--steel); }
   .stats b { display:block; color:var(--bone); font-size:22px; }
   .msg { font-size:14px; color:#ff8f92; margin-top:8px; min-height:1em; }
@@ -43,6 +44,7 @@
   .scan .flash.ok { background:rgba(20,110,50,.94); border:0; }
   .scan .flash.bad { background:rgba(170,25,32,.94); border:0; }
   .scan .flash.warn { background:rgba(150,105,20,.95); border:0; }
+  .scan .flash.crew { background:rgba(25,70,160,.95); border:0; }
 </style>
 </head>
 <body>
@@ -121,7 +123,9 @@
     const code = $("code").value.trim().toUpperCase(); if (!code) return;
     const { r, d } = await api("/api/tickets", { method: "POST", body: JSON.stringify({ action: "checkin", code }) });
     if (r.status === 401) return lock("Wrong key.");
-    if (d.ok) show(d.test ? "warn" : "ok", d.test ? "TEST TICKET" : "LET IN", [d.tierName + " · " + d.name, d.test ? "Bought in test mode. Not a paid ticket." : d.comp ? "Guest list" : (!d.verified ? "Payment not checked by the server." : ""), code]);
+    if (d.ok && d.crew) show("crew", "CREW", [(d.role ? d.role + " · " : "") + d.name, d.scans > 1 ? "Back in · scan " + d.scans : "First time in tonight", code]);
+    else if (d.crew && d.void) show("bad", "REVOKED", [(d.role ? d.role + " · " : "") + d.name, "This crew pass was revoked.", code]);
+    else if (d.ok) show(d.test ? "warn" : "ok", d.test ? "TEST TICKET" : "LET IN", [d.tierName + " · " + d.name, d.test ? "Bought in test mode. Not a paid ticket." : d.comp ? "Guest list" : (!d.verified ? "Payment not checked by the server." : ""), code]);
     else if (d.void) show("bad", "CANCELLED", [d.tierName + " · " + d.name, "This ticket was cancelled or refunded.", code]);
     else if (d.already) show("bad", "ALREADY USED", [d.tierName + " · " + d.name, d.usedAt ? "Scanned " + when(d.usedAt) : "", code]);
     else if (!r.status) show("warn", "NO CONNECTION", ["Nothing was recorded. Try again.", code]);
@@ -132,6 +136,7 @@
     const code = $("code").value.trim().toUpperCase(); if (!code) return;
     const { r, d } = await api("/api/tickets?code=" + encodeURIComponent(code));
     if (!r.ok) return show("bad", "NOT FOUND", [d.error, code]);
+    if (d.crew) return show(d.voidAt ? "bad" : "crew", d.voidAt ? "REVOKED" : "CREW PASS", [(d.role ? d.role + " · " : "") + d.name, d.phone, d.lastScan ? "Last scanned " + when(d.lastScan) + " · " + d.scans + " scan" + (d.scans === 1 ? "" : "s") : "Not scanned yet", code]);
     if (d.voidAt) return show("bad", "CANCELLED", [d.tierName + " · " + d.name, "Cancelled " + when(d.voidAt), code]);
     show(d.usedAt ? "bad" : d.test ? "warn" : "ok", d.usedAt ? "ALREADY USED" : d.test ? "TEST TICKET" : "VALID", [d.tierName + " · " + d.name, d.comp ? "Guest list" : "", d.phone, d.email, d.usedAt ? "Scanned " + when(d.usedAt) : "Not scanned yet", code]);
   };
@@ -140,7 +145,7 @@
 
   // ---------- QR scanner ----------
   // Each QR holds a ticket code. The server lets a code in once; any later scan says ALREADY USED.
-  const CODE_RE = /(EB|RG|VP)-[A-Z2-9]{4}-[A-Z2-9]{4}/i;
+  const CODE_RE = /(EB|RG|VP|CR)-[A-Z2-9]{4}-[A-Z2-9]{4}/i;
   let stream = null, detector = null, busy = false, running = false, last = { code: "", at: 0 }, admitted = 0, torchOn = false;
   const canvas = document.createElement("canvas"), ctx = canvas.getContext("2d", { willReadFrequently: true });
 
@@ -218,7 +223,13 @@
     if (!code) { beep(false); await flash("bad", "NOT A TICKET", ["This QR code isn't a NOCTRA Act 1 ticket."], 1800); busy = false; return; }
     const { r, d } = await api("/api/tickets", { method: "POST", body: JSON.stringify({ action: "checkin", code }) });
     if (r.status === 401) { stopScan(); return lock("Wrong key."); }
-    if (d.ok) {
+    if (d.ok && d.crew) {
+      beep(true);
+      await flash("crew", "CREW", [(d.role ? d.role + " · " : "") + d.name, d.scans > 1 ? "Back in · scan " + d.scans : "First time in tonight", code], 1600);
+    } else if (d.crew && d.void) {
+      beep(false);
+      await flash("bad", "REVOKED", [(d.role ? d.role + " · " : "") + d.name, "This crew pass was revoked.", code], 2600);
+    } else if (d.ok) {
       admitted++; $("scount").textContent = admitted + " let in";
       beep(!d.test);
       await flash(d.test ? "warn" : "ok", d.test ? "TEST TICKET" : "LET IN", [d.tierName + " · " + d.name, d.test ? "Bought in test mode. Not a paid ticket." : d.comp ? "Guest list" : "", code], 1600);

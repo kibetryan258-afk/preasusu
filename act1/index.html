@@ -70,7 +70,7 @@
   .tier ul { list-style:none; padding:0; font-size:14px; line-height:1.6; color:#c9c4bb; }
   .tier ul li::before { content:"✦ "; color:var(--red); font-size:10px; vertical-align:2px; }
   .tier .left { margin-top:auto; font-size:13px; color:var(--bone); }
-  .tier .bar { height:4px; border-radius:4px; background:#2b2f39; overflow:hidden; }
+  .tier .bar { display:none; }
   .tier .bar i { display:block; height:100%; background:var(--red); width:0; transition:width .8s ease; }
   .badge { position:absolute; top:-10px; right:16px; background:var(--red); color:#fff; font-size:11px; font-weight:700; letter-spacing:.14em; text-transform:uppercase; padding:5px 10px; border-radius:99px; }
 
@@ -165,13 +165,13 @@
 
   <section id="buy">
     <h2>Tickets</h2>
-    <p class="sub">Early Bird first. When it sells out or ends on 28 February, Regular opens.</p>
+    <p class="sub">Early Bird first. When it sells out or ends<span id="ebends"> on 28 February</span>, Regular opens.</p>
     <div class="tiers" id="tiers">
       <button type="button" class="tier" data-tier="early" aria-pressed="false">
         <span class="badge">Early Bird</span>
         <span class="nm">Early Bird</span>
         <span class="pr"><small>KSh</small>1,000</span>
-        <ul><li>Entry to Act 1</li><li>First 100 only, until 28 Feb 2027</li></ul>
+        <ul><li>Entry to Act 1</li><li id="ebuntil">Limited, until 28 Feb 2027</li></ul>
         <span class="bar"><i></i></span><span class="left">&nbsp;</span>
       </button>
       <button type="button" class="tier" data-tier="regular" aria-pressed="false">
@@ -241,7 +241,7 @@
   const PAYSTACK_TEST = PAYSTACK_PUBLIC_KEY.indexOf("pk_test_") === 0;
   const EMAILJS = { service_id: "service_mpqcaof", template_id: "template_3bs7mzr", user_id: "OqswkUe3C76QUq_Ks" };
   const EVENT = new Date("2027-04-17T18:00:00+03:00");
-  const PRICES = { early: 1000, regular: 1500, vip: 3000 };
+  const PRICES = { early: 1000, regular: 1500, vip: 3000 }; // replaced by the server's prices on load
   const NAMES = { early: "Early Bird", regular: "Regular", vip: "VIP" };
   const STORE = "noctra-act1-tickets";
   const $ = id => document.getElementById(id);
@@ -271,20 +271,28 @@
       const t = tiers[b.dataset.tier];
       if (!t) return;
       b.disabled = !t.open;
-      b.querySelector(".bar i").style.width = Math.round((1 - t.left / t.cap) * 100) + "%";
-      b.querySelector(".left").textContent = t.left === 0 ? "Sold out"
+      PRICES[t.id] = t.price;
+      const pr = b.querySelector(".pr"); pr.textContent = ""; const sm = document.createElement("small"); sm.textContent = "KSh"; pr.append(sm, Number(t.price).toLocaleString("en-KE"));
+      // How many are left stays private: the page only says whether a type can be bought.
+      b.querySelector(".left").textContent = t.soldOut ? "Sold out"
         : t.waiting ? "Opens after Early Bird"
-        : !t.open ? "Closed"
-        : t.left <= 20 ? "Only " + t.left + " left" : t.left + " of " + t.cap + " left";
+        : !t.open ? "Not on sale"
+        : t.until && t.id !== "early" ? "On sale until " + day(t.until) : "On sale";
       if (!t.open && tier === b.dataset.tier) choose(null);
     });
   }
+  const day = d => new Date(d).toLocaleDateString("en-KE", { timeZone: "Africa/Nairobi", day: "numeric", month: "short", year: "numeric" });
   async function loadTiers() {
     try {
       const r = await fetch("/api/tickets", { cache: "no-store" });
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || "x");
       d.tiers.forEach(t => tiers[t.id] = t);
+      const eb = tiers.early;
+      if (eb) {
+        $("ebuntil").textContent = eb.until ? "Limited, until " + day(eb.until) : "Limited numbers";
+        $("ebends").textContent = eb.until ? " on " + new Date(eb.until).toLocaleDateString("en-KE", { timeZone: "Africa/Nairobi", day: "numeric", month: "long" }) : "";
+      }
       salesOpen = PAYSTACK_TEST || d.payments === "live";
       $("paused").hidden = salesOpen;
       render();
@@ -300,7 +308,7 @@
     $("pick").textContent = id ? NAMES[id] + " · " + money(PRICES[id]) + " each" : "Pick a ticket above";
     update();
   }
-  function maxQty() { return tier && tiers[tier] ? Math.min(5, tiers[tier].left) : 5; }
+  function maxQty() { return tier && tiers[tier] ? Math.max(1, Math.min(5, tiers[tier].max)) : 5; }
   function update() {
     qty = Math.max(1, Math.min(qty, maxQty()));
     $("qty").textContent = qty;

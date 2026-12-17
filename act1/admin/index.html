@@ -78,7 +78,25 @@
   .codes { font:700 16px ui-monospace, Menlo, Consolas, monospace; letter-spacing:.08em; background:var(--night); border-radius:10px; padding:12px; margin-top:10px; white-space:pre-wrap; }
   #toast { position:fixed; left:50%; bottom:22px; transform:translateX(-50%); background:var(--bone); color:var(--night); font-weight:600; font-size:14px; padding:11px 16px; border-radius:10px; box-shadow:0 8px 30px rgba(0,0,0,.4); z-index:9; max-width:calc(100% - 30px); }
 
+  .sett { display:grid; gap:10px; }
+  .srow { display:grid; grid-template-columns:130px 1fr 1fr 1.4fr auto; gap:10px; align-items:end; background:var(--coal2); border-radius:10px; padding:10px 12px; }
+  .srow > * { min-width:0; }
+  .srow input { min-width:0; }
+  .srow .nm b { display:block; font-size:14px; letter-spacing:.06em; text-transform:uppercase; }
+  .srow .nm small { color:var(--steel); font-size:12px; }
+  .onsw { display:flex; align-items:center; gap:8px; font-size:12px; color:var(--steel); text-transform:uppercase; letter-spacing:.1em; white-space:nowrap; padding-bottom:10px; }
+  .onsw input { width:20px; height:20px; accent-color:var(--red); }
+  .sfoot { display:flex; gap:12px; align-items:end; flex-wrap:wrap; margin-top:12px; }
+  .sfoot > div { width:170px; }
+  .sfoot .info { flex:1; font-size:13px; color:var(--steel); min-width:180px; padding-bottom:10px; }
+  .crewtools { display:flex; gap:10px; align-items:end; }
+  .crewtools > div { flex:1; }
+  .p-crew { color:var(--blue); }
+  .qrbig { display:block; width:240px; height:240px; margin:6px auto 10px; background:#fff; border-radius:10px; }
   @media (max-width:820px) {
+    .srow { grid-template-columns:1fr 1fr; }
+    .srow .nm, .srow > div:nth-child(4) { grid-column:1 / -1; }
+    .onsw { padding-bottom:0; }
     .kpis { grid-template-columns:repeat(2, 1fr); }
     .kpi b { font-size:21px; white-space:nowrap; }
     .tiers { grid-template-columns:1fr; }
@@ -110,6 +128,26 @@
       <div class="card kpi"><b id="k-orders">–</b><span>Orders</span><small id="k-orders2"></small></div>
     </div>
     <div class="tiers" id="tiers"></div>
+
+    <h2>Ticket settings</h2>
+    <form class="card" id="setform" novalidate>
+      <div class="sett" id="setrows"></div>
+      <div class="sfoot">
+        <div><label for="s-total">Event total (all types)</label><input id="s-total" type="number" min="1" max="100000" step="1" required></div>
+        <div class="info" id="s-info"></div>
+        <button type="button" class="ghost" id="s-undo">Undo changes</button>
+        <button type="submit" id="s-save">Save settings</button>
+      </div>
+      <p class="msg" id="smsg"></p>
+    </form>
+
+    <h2>Crew passes</h2>
+    <div class="crewtools">
+      <div><label for="cq">Search crew</label><input id="cq" type="search" placeholder="Name, role or code" autocomplete="off"></div>
+      <button type="button" id="addcrew">+ Crew pass</button>
+    </div>
+    <p class="count" id="crewcount"></p>
+    <div class="orders" id="crewlist"></div>
 
     <h2>Orders</h2>
     <div class="tools">
@@ -180,6 +218,33 @@
   </form>
 </dialog>
 
+<dialog id="crewdlg">
+  <form id="crewform" method="dialog">
+    <h3>Crew pass</h3>
+    <div class="grid2">
+      <div class="full"><label for="w-name">Name</label><input id="w-name" required maxlength="80"></div>
+      <div><label for="w-role">Role</label><input id="w-role" list="roles" maxlength="40" placeholder="Security"></div>
+      <div><label for="w-qty">How many passes</label><input id="w-qty" type="number" min="1" max="50" value="1"></div>
+      <div><label for="w-email">Email (optional)</label><input id="w-email" type="email" maxlength="120"></div>
+      <div><label for="w-phone">Phone (optional)</label><input id="w-phone" type="tel" maxlength="20"></div>
+      <div class="full"><label for="w-note">Note (optional)</label><input id="w-note" maxlength="200"></div>
+    </div>
+    <datalist id="roles"><option>Security</option><option>Bar</option><option>DJ</option><option>Artist</option><option>Sound</option><option>Lights</option><option>Photo / video</option><option>Production</option><option>Medic</option><option>Runner</option><option>Door</option></datalist>
+    <p class="count">A crew pass gets its holder in and out all night and doesn't use a ticket place. Several passes get numbered names (Security 1, Security 2…).</p>
+    <p class="msg" id="wmsg"></p>
+    <div id="wdone" hidden><label>Crew codes</label><div class="codes" id="wcodes"></div></div>
+    <div class="drow"><button type="button" class="ghost" id="wclose">Close</button><button type="submit" id="wgo">Make passes</button></div>
+  </form>
+</dialog>
+
+<dialog id="qrdlg">
+  <h3 id="q-title">Crew pass</h3>
+  <img class="qrbig" id="q-img" alt="">
+  <div class="codes" id="q-code" style="text-align:center"></div>
+  <p class="count" id="q-who" style="text-align:center"></p>
+  <div class="drow"><button type="button" id="qclose">Close</button></div>
+</dialog>
+
 <div id="toast" hidden></div>
 
 <script>
@@ -233,10 +298,10 @@
 
     const box = $("tiers"); box.textContent = "";
     s.tiers.forEach(t => {
-      const sold = t.cap - t.left, c = el("div", "card tier");
+      const sold = t.sold, c = el("div", "card tier");
       const top = el("div", "top"); top.append(el("b", null, t.name), el("span", "n", sold + " / " + t.cap));
       const bar = el("div", "bar"), fill = el("i"); fill.style.width = Math.min(100, 100 * sold / t.cap) + "%"; bar.appendChild(fill);
-      const st = t.left === 0 ? "Sold out" : t.open ? "On sale · " + t.left + " left" : t.waiting ? "Opens after Early Bird" : "Closed";
+      const st = !t.on ? "Switched off" : t.left === 0 ? "Sold out" : t.open ? "On sale · " + t.left + " left" : t.waiting ? "Opens after Early Bird" : "Closed";
       c.append(top, bar, el("div", "st", money(t.price) + " · " + st + (t.until && t.open ? " · ends " + when(t.until) : "")));
       box.appendChild(c);
     });
@@ -456,8 +521,129 @@
     load();
   });
 
+  // ---------- ticket settings ----------
+  // Prices, how many of each type are on sale, on/off and end dates. Auto-refresh leaves the form alone while it's being edited.
+  let setDirty = false;
+  const toLocal = iso => iso ? new Date(Date.parse(iso) + 3 * 3600e3).toISOString().slice(0, 16) : ""; // Nairobi is UTC+3 all year
+  const fromLocal = v => v ? v + ":00+03:00" : "";
+  function renderSettings(force) {
+    if (setDirty && !force) return;
+    const s = data.summary, box = $("setrows");
+    box.textContent = "";
+    s.tiers.forEach(t => {
+      const row = el("div", "srow"); row.dataset.id = t.id;
+      const nm = el("div", "nm"); nm.append(el("b", null, t.name), el("small", null, t.sold + " sold · " + t.left + " left"));
+      const f = (lab, inp) => { const d = el("div"); const l = el("label", null, lab); l.htmlFor = inp.id; d.append(l, inp); return d; };
+      const price = el("input"); price.type = "number"; price.min = 10; price.step = 1; price.value = t.price; price.id = "s-price-" + t.id; price.dataset.k = "price";
+      const cap = el("input"); cap.type = "number"; cap.min = 0; cap.step = 1; cap.value = t.cap; cap.id = "s-cap-" + t.id; cap.dataset.k = "cap";
+      const until = el("input"); until.type = "datetime-local"; until.value = toLocal(t.until); until.id = "s-until-" + t.id; until.dataset.k = "until";
+      const sw = el("label", "onsw"); const on = el("input"); on.type = "checkbox"; on.checked = t.on; on.dataset.k = "on"; sw.append(on, "On sale");
+      row.append(nm, f("Price (KSh)", price), f("Tickets on sale", cap), f("Sales end (Nairobi, optional)", until), sw);
+      box.appendChild(row);
+    });
+    $("s-total").value = s.total;
+    $("s-info").textContent = s.totalSold + " of " + s.total.toLocaleString("en-KE") + " places taken across all types. The public page shows prices and Sold out, never how many are left.";
+    $("smsg").textContent = ""; setDirty = false;
+  }
+  $("setform").addEventListener("input", () => { setDirty = true; $("smsg").textContent = ""; });
+  $("s-undo").onclick = () => { setDirty = false; renderSettings(true); };
+  $("setform").addEventListener("submit", async e => {
+    e.preventDefault();
+    const tiers = {};
+    document.querySelectorAll("#setrows .srow").forEach(r => {
+      const g = k => r.querySelector("[data-k=" + k + "]");
+      tiers[r.dataset.id] = { price: g("price").value, cap: g("cap").value, until: fromLocal(g("until").value), on: g("on").checked };
+    });
+    const lower = data.summary.tiers.filter(t => Number(tiers[t.id].cap) < t.sold);
+    if (lower.length && !confirm(lower.map(t => t.name).join(", ") + ": fewer on sale than already sold. No tickets are taken back; it just stops selling. Save?")) return;
+    $("s-save").disabled = true;
+    const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify({ action: "settings", total: $("s-total").value, tiers }) });
+    $("s-save").disabled = false;
+    if (!r.ok) { $("smsg").textContent = d.error || "Didn't save."; return; }
+    setDirty = false; toast("Settings saved. The ticket page uses them now.");
+    await load();
+  });
+
+  // ---------- crew passes ----------
+  function renderCrew() {
+    const all = data.crew || [], q = $("cq").value.trim().toLowerCase(), box = $("crewlist");
+    const list = all.filter(c => !q || [c.name, c.role, c.code, c.email, c.note].some(v => String(v || "").toLowerCase().includes(q)));
+    const active = all.filter(c => !c.revokedAt);
+    $("crewcount").textContent = active.length + " active pass" + (active.length === 1 ? "" : "es") + " · " + active.filter(c => c.scans).length + " scanned in" + (all.length > active.length ? " · " + (all.length - active.length) + " revoked" : "");
+    box.textContent = "";
+    if (!list.length) { box.appendChild(el("div", "card empty", all.length ? "Nothing matches." : "No crew passes yet. Make one for each person working the night.")); return; }
+    list.forEach(c => {
+      const card = el("div", "order"), head = el("div", "head"), who = el("div", "who"), meta = el("div", "meta");
+      const nm = el("b", null, c.name + " ");
+      nm.appendChild(el("span", "pill " + (c.revokedAt ? "p-void" : "p-crew"), c.revokedAt ? "Revoked" : (c.role || "Crew")));
+      who.append(nm);
+      if (c.email) who.appendChild(el("div", null, c.email));
+      if (c.phone) who.appendChild(el("div", null, c.phone));
+      if (c.note) who.appendChild(el("div", null, "“" + c.note + "”"));
+      meta.append(el("b", null, c.code), el("div", null, c.revokedAt ? "Revoked " + when(c.revokedAt) + (c.revokeReason ? " · " + c.revokeReason : "") : c.scans ? "Last in " + when(c.lastScan) + " · " + c.scans + " scan" + (c.scans === 1 ? "" : "s") : "Not scanned yet"), el("div", null, "Made " + when(c.at)));
+      head.append(who, meta); card.appendChild(head);
+      const foot = el("div", "ofoot");
+      if (!c.revokedAt) {
+        foot.appendChild(btn("Show QR", "ghost sm", () => showQr(c)));
+        if (c.email) foot.appendChild(btn("Email pass", "ghost sm", b => emailCrew(c, b)));
+        foot.appendChild(btn("Copy code", "ghost sm", () => copy(c.code)));
+        foot.appendChild(btn("Revoke", "ghost sm", () => {
+          const reason = prompt("Revoke " + c.name + "'s crew pass (" + c.code + ")?\nThe door will refuse it.\n\nReason (optional):", "");
+          if (reason === null) return;
+          crewAct("crew_revoke", c.code, c.name + "'s pass revoked", { reason });
+        }));
+      } else foot.appendChild(btn("Restore", "ghost sm", () => crewAct("crew_restore", c.code, c.name + "'s pass works again")));
+      card.appendChild(foot);
+      box.appendChild(card);
+    });
+  }
+  async function crewAct(action, code, okMsg, extra = {}) {
+    const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify(Object.assign({ action, code }, extra)) });
+    if (r.ok) toast(okMsg); else if (r.status !== 401) toast(d.error || "Didn't work.");
+    await load();
+  }
+  function showQr(c) {
+    $("q-title").textContent = "Crew pass"; $("q-img").src = "/api/qr?c=" + encodeURIComponent(c.code); $("q-img").alt = "QR code for crew pass " + c.code;
+    $("q-code").textContent = c.code; $("q-who").textContent = (c.role ? c.role + " · " : "") + c.name;
+    $("qrdlg").showModal();
+  }
+  $("qclose").onclick = () => $("qrdlg").close();
+  async function emailCrew(c, b) {
+    if (!confirm("Email the crew pass to " + c.email + "?")) return;
+    b.disabled = true;
+    const html = '<div style="margin:0 0 18px;padding:18px;border:2px solid #2b5cc8;border-radius:12px;text-align:center;font-family:Arial,sans-serif">' +
+      '<div style="font:700 13px Arial,sans-serif;letter-spacing:3px;color:#2b5cc8;margin-bottom:8px">CREW' + (c.role ? " · " + c.role.toUpperCase().replace(/[<>&"]/g, "") : "") + '</div>' +
+      '<img src="' + location.origin + '/api/qr?c=' + encodeURIComponent(c.code) + '" width="220" height="220" alt="QR code for crew pass ' + c.code + '" style="display:block;margin:0 auto 10px;width:220px;height:220px;border:0">' +
+      '<div style="font:700 20px monospace;letter-spacing:2px;color:#111111">' + c.code + '</div>' +
+      '<div style="font-size:12px;color:#666666;margin-top:6px">Show this at the door. It gets you in and out all night. Don\'t share it.</div></div>';
+    const message = "Your NOCTRA Act 1 crew pass" + (c.role ? " (" + c.role + ")" : "") + ": " + c.code +
+      "\n\nSaturday 17 April 2027, Nairobi. Show the QR code at the door; it gets you in and out all night. Don't share it.";
+    try {
+      const r = await fetch("https://api.emailjs.com/api/v1.0/email/send", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(Object.assign({}, EMAILJS, { template_params: {
+          email: c.email, to_email: c.email, user_email: c.email, reply_to: "noctranbo@gmail.com",
+          to_name: c.name, name: c.name, subject: "Your NOCTRA Act 1 crew pass", order_ref: c.code, order_id: c.code,
+          total: "Crew", message, order_html: html } })) });
+      toast(r.ok ? "Sent to " + c.email : "Email didn't send. Try again.");
+    } catch { toast("Email didn't send. Try again."); }
+    b.disabled = false;
+  }
+  $("cq").addEventListener("input", () => data && renderCrew());
+  $("addcrew").onclick = () => { $("crewform").reset(); $("wmsg").textContent = ""; $("wdone").hidden = true; $("wgo").hidden = false; $("crewdlg").showModal(); $("w-name").focus(); };
+  $("wclose").onclick = () => $("crewdlg").close();
+  $("crewform").addEventListener("submit", async e => {
+    e.preventDefault(); $("wmsg").textContent = ""; $("wgo").disabled = true;
+    const body = { action: "crew_add", name: $("w-name").value, role: $("w-role").value, qty: $("w-qty").value, email: $("w-email").value, phone: $("w-phone").value, note: $("w-note").value };
+    const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify(body) });
+    $("wgo").disabled = false;
+    if (!r.ok) { $("wmsg").textContent = d.error || "Didn't work."; return; }
+    $("wcodes").textContent = d.codes.join("\n"); $("wdone").hidden = false; $("wgo").hidden = true;
+    toast(d.codes.length + " crew pass" + (d.codes.length > 1 ? "es" : "") + " made");
+    load();
+  });
+
   // ---------- login ----------
-  function render() { renderSummary(); renderOrders(); }
+  function render() { renderSummary(); renderSettings(); renderCrew(); renderOrders(); }
   function lock(m) {
     key = ""; data = null; sessionStorage.removeItem(KEY); clearInterval(timer);
     $("app").hidden = true; $("links").hidden = true; $("login").hidden = false; $("lmsg").textContent = m || "";

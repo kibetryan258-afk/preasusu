@@ -5,9 +5,12 @@
 //   act1/refs/<paystack ref>.json    one per payment: {status:"issuing"|"done"|"problem", tickets?}
 //   act1/used/<code>.json            written at the door when a ticket is scanned in
 //   act1/void/<tier>/<code>.json     a cancelled ticket (refunded): frees its place, the door refuses it
+//   act1/crew/<code>.json            a crew pass (CR- code): lets its holder in and out, uses no ticket place
+//   act1/settings.json               prices, how many of each type are on sale, on/off, end dates, event total
 import { put, get, list, del } from "@vercel/blob";
 import crypto from "node:crypto";
 
+// Starting values. Staff change prices, numbers on sale and dates on the admin page (act1/settings.json).
 export const TIERS = {
   early:   { prefix: "EB", name: "Early Bird", price: 1000, cap: 100, until: "2027-02-28T23:59:59+03:00" },
   regular: { prefix: "RG", name: "Regular",    price: 1500, cap: 250 },
@@ -15,6 +18,7 @@ export const TIERS = {
 };
 const EVENT_END = Date.parse("2027-04-18T06:00:00+03:00");
 export const MAX_QTY = 5;
+export const DEFAULT_TOTAL = 5000; // the most tickets the event can hold, across all types
 const ALPHA = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
 export const json = (data, status = 200) =>
@@ -36,6 +40,7 @@ export function newCode(prefix) {
   for (let i = 0; i < 8; i++) s += ALPHA[b[i] % 32];
   return prefix + "-" + s.slice(0, 4) + "-" + s.slice(4);
 }
+export const isCrewCode = code => /^CR-[A-Z2-9]{4}-[A-Z2-9]{4}$/.test(String(code || "").toUpperCase().trim());
 export const tierOfCode = code => {
   const m = /^(EB|RG|VP)-[A-Z2-9]{4}-[A-Z2-9]{4}$/.exec(String(code || "").toUpperCase().trim());
   if (!m) return null;
@@ -64,27 +69,85 @@ export function adminOk(req) {
 }
 export const countUsed = () => countPrefix("act1/used/");
 
+// ---------- settings (set by staff on the admin page) ----------
+const SETTINGS = "act1/settings.json";
+const int = (v, d) => (v === null || v === undefined || v === "" || !Number.isFinite(Number(v))) ? d : Math.floor(Number(v));
+export async function loadSettings() {
+  const s = (await readJson(SETTINGS)) || {};
+  const tiers = {};
+  for (const [id, T] of Object.entries(TIERS)) {
+    const o = (s.tiers && s.tiers[id]) || {};
+    tiers[id] = { ...T, price: int(o.price, T.price), cap: int(o.cap, T.cap), on: o.on !== false, until: o.until === undefined ? (T.until || null) : o.until };
+  }
+  return { tiers, total: int(s.total, DEFAULT_TOTAL), updatedAt: s.updatedAt || null };
+}
+// Checks staff input and saves it. Returns an error message, or null.
+export async function saveSettings(b) {
+  const cur = await loadSettings(), out = { tiers: {}, total: cur.total, updatedAt: new Date().toISOString() };
+  if (b.total !== undefined) {
+    const t = int(b.total, NaN);
+    if (!(t >= 1 && t <= 100000)) return "The event total must be between 1 and 100,000.";
+    out.total = t;
+  }
+  for (const id of Object.keys(TIERS)) {
+    const c = cur.tiers[id], o = (b.tiers && b.tiers[id]) || {};
+    const price = o.price === undefined ? c.price : int(o.price, NaN);
+    const cap = o.cap === undefined ? c.cap : int(o.cap, NaN);
+    if (!(price >= 10 && price <= 1000000)) return `${c.name}: the price must be between KSh 10 and KSh 1,000,000.`;
+    if (!(cap >= 0 && cap <= 100000)) return `${c.name}: the number on sale must be between 0 and 100,000.`;
+    let until = o.until === undefined ? c.until : o.until;
+    if (until === "" || until === null) until = null;
+    else if (!Number.isFinite(Date.parse(until))) return `${c.name}: the end date isn't a valid date.`;
+    else until = new Date(Date.parse(until)).toISOString();
+    out.tiers[id] = { price, cap, on: o.on === undefined ? c.on : !!o.on, until };
+  }
+  await save(SETTINGS, out, true);
+  return null;
+}
+
 function tierOpen(t, now = Date.now()) {
   if (now > EVENT_END) return false;
   return !(t.until && now > Date.parse(t.until));
 }
 
-export async function stats() {
+// Places sold and left for each type. A type is limited by its own number on sale and by the
+// event total (DEFAULT_TOTAL unless staff change it). Cancelled tickets give their place back.
+export async function stats(cfg) {
+  cfg = cfg || await loadSettings();
   const sold = {};
-  // Cancelled tickets give their place back.
   await Promise.all(Object.keys(TIERS).map(async k => {
     const [made, voided] = await Promise.all([countPrefix(`act1/tickets/${k}/`), countPrefix(`act1/void/${k}/`)]);
     sold[k] = Math.max(0, made - voided);
   }));
-  const earlyOpen = tierOpen(TIERS.early) && sold.early < TIERS.early.cap;
-  const tiers = Object.entries(TIERS).map(([id, t]) => {
-    let open = tierOpen(t) && sold[id] < t.cap;
-    // Regular opens once Early Bird sells out or ends.
+  const totalSold = Object.values(sold).reduce((a, n) => a + n, 0);
+  const room = Math.max(0, cfg.total - totalSold);
+  const left = id => Math.max(0, Math.min(cfg.tiers[id].cap - sold[id], room));
+  const early = cfg.tiers.early;
+  const earlyOpen = early.on && tierOpen(early) && left("early") > 0;
+  const tiers = Object.entries(cfg.tiers).map(([id, t]) => {
+    let open = t.on && tierOpen(t) && left(id) > 0;
+    // Regular opens once Early Bird sells out, ends or is switched off.
     let waiting = false;
     if (id === "regular" && earlyOpen) { open = false; waiting = true; }
-    return { id, name: t.name, price: t.price, cap: t.cap, left: Math.max(0, t.cap - sold[id]), open, waiting, until: t.until || null };
+    return { id, name: t.name, price: t.price, cap: t.cap, sold: sold[id], left: left(id), on: t.on, open, waiting, until: t.until || null };
   });
-  return { tiers, sold };
+  return { tiers, sold, total: cfg.total, totalSold };
+}
+
+// ---------- crew passes ----------
+const crewPath = c => `act1/crew/${c}.json`;
+export const readCrew = code => readJson(crewPath(String(code).toUpperCase().trim()));
+export const saveCrew = (rec, overwrite = true) => save(crewPath(rec.code), rec, overwrite);
+// A crew pass gets its holder in as often as needed, until staff revoke it.
+export async function crewScan(code) {
+  const c = String(code).toUpperCase().trim();
+  const r = await readJson(crewPath(c));
+  if (!r) return [{ ok: false, error: "Crew pass not found." }, 404];
+  const who = { crew: true, code: c, name: r.name, role: r.role || "", tierName: "Crew" };
+  if (r.revokedAt) return [{ ok: false, void: true, error: "This crew pass was revoked.", ...who }, 409];
+  const at = new Date().toISOString(), scans = (r.scans || 0) + 1;
+  await save(crewPath(c), { ...r, lastScan: at, scans }, true);
+  return [{ ok: true, ...who, scans, prevScan: r.lastScan || null, usedAt: at }, 200];
 }
 
 // The Paystack secret key from Vercel. Finds the key even when more was pasted around it
@@ -146,8 +209,10 @@ const emailOk = (rec, email) => sameEmail(rec.email, email) || (!!rec.payEmail &
 // Returns { status, body } for the HTTP reply.
 export async function issue(o, { paid = null, testMode = true } = {}) {
   const T = TIERS[o.tier];
+  const cfg = await loadSettings();
+  const price = cfg.tiers[o.tier].price;
   const refPath = `act1/refs/${o.ref}.json`;
-  const answer = rec => ({ status: 200, body: { ok: true, tier: o.tier, tierName: T.name, price: T.price, qty: rec.tickets.length, total: T.price * rec.tickets.length, name: rec.name, tickets: rec.tickets, verified: !!rec.verified, test: !!rec.test } });
+  const answer = rec => { const each = rec.each || price; return { status: 200, body: { ok: true, tier: o.tier, tierName: T.name, price: each, qty: rec.tickets.length, total: each * rec.tickets.length, name: rec.name, tickets: rec.tickets, verified: !!rec.verified, test: !!rec.test } }; };
 
   const prev = await readJson(refPath);
   if (prev) {
@@ -164,7 +229,7 @@ export async function issue(o, { paid = null, testMode = true } = {}) {
     catch (e) { return { status: 402, body: { error: e.message + ` Reference: ${o.ref}.` } }; }
   }
   const verified = !!tx;
-  if (tx && (tx.currency !== "KES" || Number(tx.amount) < T.price * o.qty * 100)) {
+  if (tx && (tx.currency !== "KES" || Number(tx.amount) < price * o.qty * 100)) {
     return { status: 402, body: { error: `Payment amount does not match. Reference: ${o.ref}.` } };
   }
   const mode = paymentsMode();
@@ -172,15 +237,16 @@ export async function issue(o, { paid = null, testMode = true } = {}) {
   const at = new Date().toISOString();
 
   // Claim the payment reference first, so the same payment can't make tickets twice.
-  try { await save(refPath, { status: "issuing", tier: o.tier, qty: o.qty, name: o.name, email: o.email, phone: o.phone, at, verified, test }); }
+  try { await save(refPath, { status: "issuing", tier: o.tier, qty: o.qty, each: price, name: o.name, email: o.email, phone: o.phone, at, verified, test }); }
   catch { return { status: 503, body: { error: "Finishing your tickets…" } }; }
 
-  const s = await stats();
+  const s = await stats(cfg);
   const st = s.tiers.find(x => x.id === o.tier);
   if (!st.open || st.left < o.qty) {
     // Paid but sold out or closed: keep it on record so it can be refunded or honoured.
-    const message = `Sorry, ${T.name} has only ${st.left} left. You were not given tickets; email noctranbo@gmail.com with reference ${o.ref} for a refund.`;
-    await save(refPath, { status: "problem", message, tier: o.tier, qty: o.qty, name: o.name, email: o.email, phone: o.phone, at, verified, test }, true).catch(() => {});
+    const why = st.left < o.qty ? `${T.name} doesn't have ${o.qty} ticket${o.qty > 1 ? "s" : ""} left` : `${T.name} isn't on sale right now`;
+    const message = `Sorry, ${why}. You were not given tickets; email noctranbo@gmail.com with reference ${o.ref} for a refund.`;
+    await save(refPath, { status: "problem", message, tier: o.tier, qty: o.qty, each: price, name: o.name, email: o.email, phone: o.phone, at, verified, test }, true).catch(() => {});
     return { status: 409, body: { error: message } };
   }
 
@@ -189,12 +255,12 @@ export async function issue(o, { paid = null, testMode = true } = {}) {
     let code, tries = 0;
     for (;;) {
       code = newCode(T.prefix);
-      try { await save(`act1/tickets/${o.tier}/${code}.json`, { code, tier: o.tier, name: o.name, email: o.email, phone: o.phone, ref: o.ref, at, verified, test }); break; }
+      try { await save(`act1/tickets/${o.tier}/${code}.json`, { code, tier: o.tier, each: price, name: o.name, email: o.email, phone: o.phone, ref: o.ref, at, verified, test }); break; }
       catch (e) { if (++tries > 4) throw e; }
     }
     tickets.push(code);
   }
-  const rec = { status: "done", tier: o.tier, qty: o.qty, name: o.name, email: o.email, phone: o.phone, at, verified, test, tickets };
+  const rec = { status: "done", tier: o.tier, qty: o.qty, each: price, name: o.name, email: o.email, phone: o.phone, at, verified, test, tickets };
   await save(refPath, rec, true);
   return answer(rec);
 }

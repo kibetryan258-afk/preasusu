@@ -1,8 +1,9 @@
 // NOCTRA Act 1 ticket admin (staff only, needs the ADMIN_KEY in the x-admin-key header).
 // GET  -> every order with its tickets, check-ins and cancellations, plus totals.
-// POST -> { action: "uncheckin" | "void" | "unvoid" | "comp" | "edit" | "retier", ... }
+// POST -> { action: "uncheckin" | "void" | "unvoid" | "comp" | "edit" | "retier"
+//            | "settings" | "crew_add" | "crew_revoke" | "crew_restore", ... }
 import crypto from "node:crypto";
-import { TIERS, MAX_QTY, json, readJson, save, remove, listAll, stats, paymentsMode, tierOfCode, newCode, adminOk } from "./_act1.js";
+import { TIERS, MAX_QTY, json, readJson, save, remove, listAll, stats, paymentsMode, tierOfCode, newCode, adminOk, loadSettings, saveSettings, isCrewCode, readCrew, saveCrew } from "./_act1.js";
 
 const codeOf = pathname => pathname.split("/").pop().replace(/\.json$/, "");
 const iso = d => (d ? new Date(d).toISOString() : null);
@@ -20,7 +21,11 @@ async function readMany(paths, n = 16) {
 export async function GET(req) {
   if (!adminOk(req)) return json({ error: "Wrong key." }, 401);
   try {
-    const [refBlobs, usedBlobs, voidBlobs, s] = await Promise.all([listAll("act1/refs/"), listAll("act1/used/"), listAll("act1/void/"), stats()]);
+    const [refBlobs, usedBlobs, voidBlobs, crewBlobs, s] = await Promise.all([listAll("act1/refs/"), listAll("act1/used/"), listAll("act1/void/"), listAll("act1/crew/"), stats()]);
+    const nowPrice = Object.fromEntries(s.tiers.map(t => [t.id, t.price]));
+    const crew = (await readMany(crewBlobs.map(b => b.pathname))).filter(Boolean)
+      .map(c => ({ code: c.code, name: c.name, role: c.role || "", email: c.email || "", phone: c.phone || "", note: c.note || "", at: c.at, lastScan: c.lastScan || null, scans: c.scans || 0, revokedAt: c.revokedAt || null, revokeReason: c.revokeReason || "" }))
+      .sort((a, b) => String(b.at).localeCompare(String(a.at)));
     const used = new Map(usedBlobs.map(b => [codeOf(b.pathname), iso(b.uploadedAt)]));
     const voidRecs = await readMany(voidBlobs.map(b => b.pathname));
     const voided = new Map(voidBlobs.map((b, i) => [codeOf(b.pathname), { at: (voidRecs[i] && voidRecs[i].at) || iso(b.uploadedAt), reason: (voidRecs[i] && voidRecs[i].reason) || "", movedTo: (voidRecs[i] && voidRecs[i].movedTo) || null }]));
@@ -29,7 +34,7 @@ export async function GET(req) {
     let revenue = 0, comps = 0, test = 0, inside = 0, tickets = 0;
     const orders = recs.map((r, i) => {
       if (!r) return null;
-      const T = TIERS[r.tier] || { name: r.tier, price: 0 };
+      const T = { ...(TIERS[r.tier] || { name: r.tier }), price: r.each || nowPrice[r.tier] || 0 }; // the price they paid
       const list = (r.tickets || []).map(code => {
         const v = voided.get(code);
         const tier = tierOfCode(code) || r.tier;
@@ -49,7 +54,8 @@ export async function GET(req) {
       };
     }).filter(Boolean).sort((a, b) => String(b.at).localeCompare(String(a.at)));
 
-    return json({ summary: { tiers: s.tiers, revenue, tickets, inside, comps, test, payments: paymentsMode(), now: new Date().toISOString() }, orders });
+    const crewIn = crew.filter(c => c.scans && !c.revokedAt).length;
+    return json({ summary: { tiers: s.tiers, total: s.total, totalSold: s.totalSold, revenue, tickets, inside, comps, test, crew: crew.filter(c => !c.revokedAt).length, crewIn, payments: paymentsMode(), now: new Date().toISOString() }, orders, crew });
   } catch {
     return json({ error: "Couldn't load the orders. Try again in a minute." }, 503);
   }
@@ -65,6 +71,26 @@ export async function POST(req) {
     if (b.action === "comp") return json(...await comp(b));
     if (b.action === "edit") return json(...await edit(b));
     if (b.action === "retier") return json(...await retier(b));
+    if (b.action === "settings") {
+      const err = await saveSettings(b);
+      if (err) return json({ error: err }, 400);
+      return json({ ok: true, summary: await stats() });
+    }
+    if (b.action === "crew_add") return json(...await crewAdd(b));
+    if (b.action === "crew_revoke" || b.action === "crew_restore") {
+      if (!isCrewCode(b.code)) return json({ error: "Not a crew pass code." }, 400);
+      const c = await readCrew(b.code);
+      if (!c) return json({ error: "Crew pass not found." }, 404);
+      if (b.action === "crew_revoke") {
+        if (c.revokedAt) return json({ error: "Already revoked." }, 409);
+        await saveCrew({ ...c, revokedAt: new Date().toISOString(), revokeReason: clean(b.reason, 200) });
+      } else {
+        if (!c.revokedAt) return json({ error: "This pass isn't revoked." }, 409);
+        const { revokedAt, revokeReason, ...rest } = c;
+        await saveCrew(rest);
+      }
+      return json({ ok: true, code: c.code });
+    }
 
     const tier = tierOfCode(b.code);
     if (!tier) return json({ error: "Not a valid ticket code." }, 400);
@@ -183,4 +209,24 @@ async function retier(b) {
   await save(refPath, { ...rec, tickets: [...(rec.tickets || []), code] }, true);
   await save(`act1/void/${from}/${c}.json`, { at: new Date().toISOString(), reason: `Changed to ${T.name}: ${code}`, movedTo: code });
   return [{ ok: true, from: c, code, tier: to, tierName: T.name }, 200];
+}
+
+// Crew passes: one CR- code per person. They get crew in and out all night and use no ticket place.
+async function crewAdd(b) {
+  const qty = b.qty === undefined || b.qty === "" ? 1 : Math.floor(Number(b.qty));
+  const name = clean(b.name, 80), role = clean(b.role, 40), email = clean(b.email, 120), phone = clean(b.phone, 20), note = clean(b.note, 200);
+  if (name.length < 2) return [{ error: "Enter the crew member's name." }, 400];
+  if (!(qty >= 1 && qty <= 50)) return [{ error: "Make 1 to 50 passes at a time." }, 400];
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return [{ error: "That email doesn't look right." }, 400];
+  const at = new Date().toISOString(), codes = [];
+  for (let i = 0; i < qty; i++) {
+    let code, tries = 0;
+    for (;;) {
+      code = newCode("CR");
+      try { await saveCrew({ code, name: qty > 1 ? `${name} ${i + 1}` : name, role, email, phone, note, at, scans: 0 }, false); break; }
+      catch (e) { if (++tries > 4) throw e; }
+    }
+    codes.push(code);
+  }
+  return [{ ok: true, codes, name, role, email }, 200];
 }

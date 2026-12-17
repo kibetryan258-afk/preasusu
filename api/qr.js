@@ -3,7 +3,7 @@
 // The image holds only the code; the door still decides whether it gets in (once).
 import qrcode from "./_qrcode.js";
 
-const CODE = /^(EB|RG|VP)-[A-Z2-9]{4}-[A-Z2-9]{4}$/;
+const CODE = /^(EB|RG|VP|CR)-[A-Z2-9]{4}-[A-Z2-9]{4}$/;
 
 export function GET(req) {
   const c = String(new URL(req.url).searchParams.get("c") || "").toUpperCase().trim();
