@@ -144,6 +144,7 @@
     <h2>Crew passes</h2>
     <div class="crewtools">
       <div><label for="cq">Search crew</label><input id="cq" type="search" placeholder="Name, role or code" autocomplete="off"></div>
+      <button type="button" class="ghost" id="printtags">Print crew tags</button>
       <button type="button" id="addcrew">+ Crew pass</button>
     </div>
     <p class="count" id="crewcount"></p>
@@ -584,6 +585,7 @@
       head.append(who, meta); card.appendChild(head);
       const foot = el("div", "ofoot");
       if (!c.revokedAt) {
+        foot.appendChild(btn("Crew tag", "ghost sm", () => window.open("/act1/admin/tags/?c=" + encodeURIComponent(c.code), "_blank", "noopener")));
         foot.appendChild(btn("Show QR", "ghost sm", () => showQr(c)));
         if (c.email) foot.appendChild(btn("Email pass", "ghost sm", b => emailCrew(c, b)));
         foot.appendChild(btn("Copy code", "ghost sm", () => copy(c.code)));
@@ -611,11 +613,21 @@
   async function emailCrew(c, b) {
     if (!confirm("Email the crew pass to " + c.email + "?")) return;
     b.disabled = true;
-    const html = '<div style="margin:0 0 18px;padding:18px;border:2px solid #2b5cc8;border-radius:12px;text-align:center;font-family:Arial,sans-serif">' +
-      '<div style="font:700 13px Arial,sans-serif;letter-spacing:3px;color:#2b5cc8;margin-bottom:8px">CREW' + (c.role ? " · " + c.role.toUpperCase().replace(/[<>&"]/g, "") : "") + '</div>' +
-      '<img src="' + location.origin + '/api/qr?c=' + encodeURIComponent(c.code) + '" width="220" height="220" alt="QR code for crew pass ' + c.code + '" style="display:block;margin:0 auto 10px;width:220px;height:220px;border:0">' +
-      '<div style="font:700 20px monospace;letter-spacing:2px;color:#111111">' + c.code + '</div>' +
-      '<div style="font-size:12px;color:#666666;margin-top:6px">Show this at the door. It gets you in and out all night. Don\'t share it.</div></div>';
+    const esc = v => String(v || "").replace(/[<>&"]/g, "");
+    // Looks like the printed crew tag: dark card, name in italic serif, gold line, ACT ONE.
+    const html = '<table role="presentation" cellpadding="0" cellspacing="0" width="320" align="center" style="width:320px;margin:0 auto 18px;background:#181b22;border:1px solid #2b2f39;border-radius:18px;font-family:Arial,Helvetica,sans-serif">' +
+      '<tr><td style="padding:22px 24px 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>' +
+      '<td style="font-size:10px;letter-spacing:3px;color:#b9b4ab">NOCTRA&reg;</td><td align="right" style="font-size:10px;letter-spacing:3px;color:#b9b4ab">17 &middot; 04 &middot; 27</td></tr></table>' +
+      '<div style="height:1px;background:#8a7350;margin:10px 0 18px"></div></td></tr>' +
+      '<tr><td align="center" style="padding:0 24px"><div style="font-family:Georgia,\'Times New Roman\',serif;font-style:italic;font-size:40px;line-height:1.1;color:#efe9df">' + esc(c.name) + '</div>' +
+      '<div style="font-size:10px;letter-spacing:4px;color:#b8955a;margin:10px 0 18px">DISCIPLINE IN THE DARK</div>' +
+      '<img src="' + location.origin + '/api/qr?c=' + encodeURIComponent(c.code) + '" width="200" height="200" alt="QR code for crew pass ' + c.code + '" style="display:block;margin:0 auto;width:200px;height:200px;border:8px solid #ffffff;border-radius:10px;background:#ffffff">' +
+      '<div style="font-size:11px;letter-spacing:3px;color:#8f97a6;margin:10px 0 0">' + c.code + '</div></td></tr>' +
+      '<tr><td style="padding:16px 24px 22px"><div style="height:1px;background:#8a7350;margin:0 0 12px"></div>' +
+      '<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td><div style="font-size:24px;font-weight:800;letter-spacing:1px;color:#ece6dc">ACT ONE</div>' +
+      '<div style="font-size:9px;letter-spacing:3px;color:#8f97a6;margin-top:4px">CREW' + (c.role ? " &middot; " + esc(c.role).toUpperCase() : "") + '</div></td>' +
+      '<td align="right" style="font-size:9px;letter-spacing:3px;color:#8f97a6;line-height:1.7">NAIROBI<br>KENYA</td></tr></table></td></tr></table>' +
+      '<p style="text-align:center;font-family:Arial,sans-serif;font-size:12px;color:#666666">Show the QR code at the door. It gets you in and out all night. Don&#39;t share it.</p>';
     const message = "Your NOCTRA Act 1 crew pass" + (c.role ? " (" + c.role + ")" : "") + ": " + c.code +
       "\n\nSaturday 17 April 2027, Nairobi. Show the QR code at the door; it gets you in and out all night. Don't share it.";
     try {
@@ -629,6 +641,13 @@
     b.disabled = false;
   }
   $("cq").addEventListener("input", () => data && renderCrew());
+  // Prints the crew in the list right now (all active passes, or the ones the search found).
+  $("printtags").onclick = () => {
+    const q = $("cq").value.trim().toLowerCase();
+    const list = (data.crew || []).filter(c => !c.revokedAt && (!q || [c.name, c.role, c.code, c.email, c.note].some(v => String(v || "").toLowerCase().includes(q))));
+    if (!list.length) return toast("No active crew passes to print.");
+    window.open("/act1/admin/tags/" + (q ? "?c=" + encodeURIComponent(list.map(c => c.code).join(",")) : ""), "_blank", "noopener");
+  };
   $("addcrew").onclick = () => { $("crewform").reset(); $("wmsg").textContent = ""; $("wdone").hidden = true; $("wgo").hidden = false; $("crewdlg").showModal(); $("w-name").focus(); };
   $("wclose").onclick = () => $("crewdlg").close();
   $("crewform").addEventListener("submit", async e => {
