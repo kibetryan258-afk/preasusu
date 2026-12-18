@@ -83,7 +83,7 @@ export async function staffOf(req) {
   try {
     const u = await currentUser(req);
     return u ? { role: u.role, via: "login", id: u.id, name: u.name, email: u.email } : null;
-  } catch { return null; }
+  } catch (e) { console.error("staff login check failed:", e && e.code, String((e && e.message) || e).slice(0, 200)); return null; }
 }
 export const countUsed = () => countPrefix("act1/used/");
 

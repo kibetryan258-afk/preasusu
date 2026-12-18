@@ -15,12 +15,22 @@ const ipOf = req => String(req.headers.get("x-forwarded-for") || req.headers.get
 const MIN = 60e3;
 const view = u => ({ name: u.name, email: u.email, role: u.role });
 
+// The error's code and a short reason, for logs and the health check. Never the URL or token.
+const why = e => [e && e.code, (e && e.message) || String(e), e && e.cause && (e.cause.code || e.cause.message)]
+  .filter(Boolean).join(": ").replace(/(libsql|https?|wss?):\/\/\S+/g, "[url]").slice(0, 240);
+
 export async function GET(req) {
   if (!dbConfigured()) return reply({ user: null, enabled: false });
+  // ?check=1 -> can the site reach the database? Says only ok, or the error code.
+  if (new URL(req.url).searchParams.has("check")) {
+    try { await sql(); return reply({ db: "ok" }); }
+    catch (e) { console.error("staff db check failed:", why(e)); return reply({ db: "error", why: why(e) }, 503); }
+  }
   try {
     const user = await currentUser(req);
     return reply({ user: user ? view(user) : null, enabled: true });
-  } catch {
+  } catch (e) {
+    console.error("staff GET failed:", why(e));
     return reply({ error: "Couldn't check your login. Try again in a minute." }, 503);
   }
 }
@@ -67,7 +77,8 @@ export async function POST(req) {
       return reply({ ok: true }, 200, sessionCookie(await newSession(user.id)));
     }
     return reply({ error: "Unknown action." }, 400);
-  } catch {
+  } catch (e) {
+    console.error("staff " + String(b.action).slice(0, 20) + " failed:", why(e));
     return reply({ error: "Something went wrong. Try again in a minute." }, 500);
   }
 }

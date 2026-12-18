@@ -69,7 +69,7 @@ export async function GET(req) {
 
     const crewIn = crew.filter(c => c.scans && !c.revokedAt).length;
     let staff = null;
-    if (dbConfigured()) { try { staff = await listStaff(); } catch { staff = null; } }
+    if (dbConfigured()) { try { staff = await listStaff(); } catch (e) { console.error("staff list failed:", e && e.code, String((e && e.message) || e).slice(0, 200)); staff = null; } }
     return json({ me: meView(me), logins: dbConfigured(), staff, summary: { tiers: s.tiers, total: s.total, totalSold: s.totalSold, revenue, tickets, inside, comps, test, crew: crew.filter(c => !c.revokedAt).length, crewIn, payments: paymentsMode(), now: new Date().toISOString() }, orders, crew });
   } catch {
     return json({ error: "Couldn't load the orders. Try again in a minute." }, 503);
@@ -144,7 +144,8 @@ export async function POST(req) {
       return json({ ok: true, code: c });
     }
     return json({ error: "Unknown action." }, 400);
-  } catch {
+  } catch (e) {
+    console.error("admin " + String(b && b.action).slice(0, 20) + " failed:", e && e.code, String((e && e.message) || e).slice(0, 200));
     return json({ error: "Something went wrong. Try again." }, 500);
   }
 }
