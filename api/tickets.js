@@ -73,6 +73,14 @@ export async function POST(req) {
     const { error, order } = await checkOrder(body);
     if (error) return json({ error }, 400);
     const r = await issue(order, { testMode: body.testMode });
+    // Logged in? Keep these tickets in the account too. Never let this get in the way of a sale.
+    if (r.status === 200 && /noctra_session=/.test(req.headers.get("cookie") || "")) {
+      try {
+        const { currentUser, linkOrder } = await import("./_db.js");
+        const user = await currentUser(req);
+        if (user) { await linkOrder(user.id, order.ref); r.body.savedToAccount = true; }
+      } catch {}
+    }
     return json(r.body, r.status);
   } catch (e) {
     return json({ error: "Something went wrong on our side. If you were charged, email noctranbo@gmail.com with your payment reference." }, 500);
