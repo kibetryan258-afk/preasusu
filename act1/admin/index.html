@@ -89,7 +89,7 @@
   .empty { color:var(--steel); text-align:center; padding:30px; }
   .count { font-size:13px; color:var(--steel); margin:12px 2px; }
 
-  dialog { background:var(--coal); color:var(--bone); border:1px solid var(--line); border-radius:16px; padding:20px; width:min(460px, 100% - 24px); }
+  dialog { margin:auto; max-height:calc(100% - 24px); overflow:auto; background:var(--coal); color:var(--bone); border:1px solid var(--line); border-radius:16px; padding:20px; width:min(460px, 100% - 24px); }
   dialog::backdrop { background:rgba(0,0,0,.6); }
   dialog h3 { font-size:15px; letter-spacing:.14em; text-transform:uppercase; margin-bottom:14px; }
   .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
@@ -101,6 +101,14 @@
   .sett { display:grid; gap:10px; }
   .srow { display:grid; grid-template-columns:130px 1fr 1fr 1.4fr auto; gap:10px; align-items:end; background:var(--coal2); border-radius:10px; padding:10px 12px; }
   .srow > * { min-width:0; }
+  .sethead { display:flex; gap:14px; align-items:flex-start; justify-content:space-between; margin-bottom:12px; }
+  .sethead .count { margin:0; max-width:620px; }
+  .srow .xtra { grid-column:1 / -1; display:grid; grid-template-columns:1fr 2fr auto; gap:10px; align-items:end; border-top:1px solid var(--line); padding-top:10px; }
+  .srow .xtra > * { min-width:0; }
+  .srow .tag { display:inline-block; font-size:10px; letter-spacing:.12em; padding:2px 6px; border-radius:5px; background:var(--night); color:var(--blue); margin-left:6px; vertical-align:2px; }
+  .srow.off .nm b { color:var(--steel); }
+  .hint { font-size:12px; color:var(--steel); line-height:1.5; margin-top:12px; }
+  button.danger { color:#ff8f92; border-color:#5a2a2d; }
   .srow input { min-width:0; }
   .srow .nm b { display:block; font-size:14px; letter-spacing:.06em; text-transform:uppercase; }
   .srow .nm small { color:var(--steel); font-size:12px; }
@@ -116,6 +124,8 @@
   @media (max-width:820px) {
     .srow { grid-template-columns:1fr 1fr; }
     .srow .nm, .srow > div:nth-child(4) { grid-column:1 / -1; }
+    .srow .xtra { grid-template-columns:1fr; }
+    .sethead { flex-direction:column; }
     .onsw { padding-bottom:0; }
     .kpis { grid-template-columns:repeat(2, 1fr); }
     .kpi b { font-size:21px; white-space:nowrap; }
@@ -178,7 +188,10 @@
    </section>
 
    <section class="pane" data-pane="settings" role="tabpanel" hidden>
-    <p class="count">Prices, how many of each type to sell, when each type stops, and the total for the whole event. Changes apply to the ticket page as soon as you save.</p>
+    <div class="sethead">
+      <p class="count">Prices, how many of each type to sell, when each type stops, and the total for the whole event. Changes apply to the ticket page as soon as you save.</p>
+      <button type="button" id="addtype">+ New ticket type</button>
+    </div>
     <form class="card" id="setform" novalidate>
       <div class="sett" id="setrows"></div>
       <div class="sfoot">
@@ -239,6 +252,23 @@
     <p class="msg" id="cmsg"></p>
     <div id="cdone" hidden><label>Codes</label><div class="codes" id="ccodes"></div></div>
     <div class="drow"><button type="button" class="ghost" id="cclose">Close</button><button type="submit" id="cgo">Make tickets</button></div>
+  </form>
+</dialog>
+
+<dialog id="typedlg">
+  <form id="typeform" method="dialog">
+    <h3>New ticket type</h3>
+    <div class="grid2">
+      <div class="full"><label for="y-name">Name</label><input id="y-name" required maxlength="30" placeholder="Late Night, VVIP Table, Group of 4…"></div>
+      <div><label for="y-price">Price (KSh)</label><input id="y-price" type="number" min="10" max="1000000" step="1" required></div>
+      <div><label for="y-cap">Tickets on sale</label><input id="y-cap" type="number" min="0" max="100000" step="1" required></div>
+      <div class="full"><label for="y-perks">What it includes (optional)</label><input id="y-perks" maxlength="160" placeholder="Table for 4, bottle service, fast-lane entry"></div>
+      <div class="full"><label for="y-until">Sales end (Nairobi, optional)</label><input id="y-until" type="datetime-local"></div>
+      <label class="onsw full" style="padding:0"><input type="checkbox" id="y-on" checked> On sale now</label>
+    </div>
+    <p class="hint">Separate what it includes with commas: each part is a line on the ticket card. Untick "On sale now" to set it up first: the ticket page won't show it until you switch it on in Settings. It counts toward the event total like the other types.</p>
+    <p class="msg" id="ymsg"></p>
+    <div class="drow"><button type="button" class="ghost" id="yclose">Cancel</button><button type="submit" id="ygo">Add ticket type</button></div>
   </form>
 </dialog>
 
@@ -359,12 +389,15 @@
       box.appendChild(c);
     });
 
-    const ft = $("ft"), cur = ft.value;
-    if (ft.options.length === 1) s.tiers.forEach(t => ft.add(new Option(t.name, t.id)));
-    ft.value = cur;
-    const ct = $("c-tier");
-    if (!ct.options.length) s.tiers.forEach(t => ct.add(new Option(t.name + " (" + t.left + " left)", t.id)));
-    else s.tiers.forEach((t, i) => ct.options[i].text = t.name + " (" + t.left + " left)");
+    // Type lists follow the ticket types, including ones staff add or delete.
+    const fill = (sel, keepFirst, label) => {
+      const cur = sel.value;
+      while (sel.options.length > keepFirst) sel.remove(keepFirst);
+      s.tiers.forEach(t => sel.add(new Option(label(t), t.id)));
+      if ([...sel.options].some(o => o.value === cur)) sel.value = cur;
+    };
+    fill($("ft"), 1, t => t.name);
+    fill($("c-tier"), 0, t => t.name + " (" + t.left + " left)" + (t.on ? "" : " · off"));
   }
 
   // ---------- orders ----------
@@ -584,14 +617,24 @@
     const s = data.summary, box = $("setrows");
     box.textContent = "";
     s.tiers.forEach(t => {
-      const row = el("div", "srow"); row.dataset.id = t.id;
-      const nm = el("div", "nm"); nm.append(el("b", null, t.name), el("small", null, t.sold + " sold · " + t.left + " left"));
+      const row = el("div", "srow" + (t.on ? "" : " off")); row.dataset.id = t.id;
+      const nm = el("div", "nm"), b = el("b", null, t.name);
+      if (t.custom) b.appendChild(el("span", "tag", t.prefix + " codes"));
+      nm.append(b, el("small", null, t.sold + " sold · " + t.left + " left" + (t.custom && !t.on ? " · hidden from the ticket page" : "")));
       const f = (lab, inp) => { const d = el("div"); const l = el("label", null, lab); l.htmlFor = inp.id; d.append(l, inp); return d; };
       const price = el("input"); price.type = "number"; price.min = 10; price.step = 1; price.value = t.price; price.id = "s-price-" + t.id; price.dataset.k = "price";
       const cap = el("input"); cap.type = "number"; cap.min = 0; cap.step = 1; cap.value = t.cap; cap.id = "s-cap-" + t.id; cap.dataset.k = "cap";
       const until = el("input"); until.type = "datetime-local"; until.value = toLocal(t.until); until.id = "s-until-" + t.id; until.dataset.k = "until";
       const sw = el("label", "onsw"); const on = el("input"); on.type = "checkbox"; on.checked = t.on; on.dataset.k = "on"; sw.append(on, "On sale");
       row.append(nm, f("Price (KSh)", price), f("Tickets on sale", cap), f("Sales end (Nairobi, optional)", until), sw);
+      if (t.custom) {
+        const x = el("div", "xtra");
+        const name = el("input"); name.maxLength = 30; name.value = t.name; name.id = "s-name-" + t.id; name.dataset.k = "name";
+        const perks = el("input"); perks.maxLength = 160; perks.value = t.perks || ""; perks.id = "s-perks-" + t.id; perks.dataset.k = "perks"; perks.placeholder = "What it includes, separated by commas";
+        const del = btn("Delete type", "ghost sm danger", () => deleteType(t));
+        x.append(f("Name", name), f("What it includes", perks), del);
+        row.appendChild(x);
+      }
       box.appendChild(row);
     });
     $("s-total").value = s.total;
@@ -600,12 +643,35 @@
   }
   $("setform").addEventListener("input", () => { setDirty = true; $("smsg").textContent = ""; badges(); });
   $("s-undo").onclick = () => { setDirty = false; renderSettings(true); badges(); };
+  $("addtype").onclick = () => {
+    if (setDirty && !confirm("You have unsaved changes in Settings. Adding a type reloads them, so those changes will be lost. Go on?")) return;
+    $("typeform").reset(); $("y-on").checked = true; $("ymsg").textContent = ""; $("typedlg").showModal(); $("y-name").focus();
+  };
+  $("yclose").onclick = () => $("typedlg").close();
+  $("typeform").addEventListener("submit", async e => {
+    e.preventDefault(); $("ymsg").textContent = ""; $("ygo").disabled = true;
+    const body = { action: "type_add", name: $("y-name").value, price: $("y-price").value, cap: $("y-cap").value, perks: $("y-perks").value, until: fromLocal($("y-until").value), on: $("y-on").checked };
+    const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify(body) });
+    $("ygo").disabled = false;
+    if (!r.ok) { $("ymsg").textContent = d.error || "Didn't work."; return; }
+    $("typedlg").close();
+    toast(d.tier.name + " added. Its codes start with " + d.tier.prefix + "." + (d.tier.on ? " It's on the ticket page now." : ""));
+    setDirty = false; await load(); renderSettings(true); badges();
+  });
+  async function deleteType(t) {
+    if (!confirm("Delete the ticket type " + t.name + "? This only works while none have been sold or given out.")) return;
+    const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify({ action: "type_delete", id: t.id }) });
+    if (!r.ok) return toast(d.error || "Didn't work.");
+    toast(t.name + " deleted.");
+    setDirty = false; await load(); renderSettings(true); badges();
+  }
   $("setform").addEventListener("submit", async e => {
     e.preventDefault();
     const tiers = {};
     document.querySelectorAll("#setrows .srow").forEach(r => {
       const g = k => r.querySelector("[data-k=" + k + "]");
       tiers[r.dataset.id] = { price: g("price").value, cap: g("cap").value, until: fromLocal(g("until").value), on: g("on").checked };
+      if (g("name")) Object.assign(tiers[r.dataset.id], { name: g("name").value, perks: g("perks").value });
     });
     const lower = data.summary.tiers.filter(t => Number(tiers[t.id].cap) < t.sold);
     if (lower.length && !confirm(lower.map(t => t.name).join(", ") + ": fewer on sale than already sold. No tickets are taken back; it just stops selling. Save?")) return;

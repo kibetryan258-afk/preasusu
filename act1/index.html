@@ -281,13 +281,28 @@
       if (!t.open && tier === b.dataset.tier) choose(null);
     });
   }
+  // Ticket types staff added on the admin page get a card like the built-in ones.
+  function cardFor(t) {
+    let b = document.querySelector('.tier[data-tier="' + CSS.escape(t.id) + '"]');
+    if (!b) {
+      b = document.createElement("button"); b.type = "button"; b.className = "tier"; b.dataset.tier = t.id; b.setAttribute("aria-pressed", "false");
+      b.innerHTML = '<span class="nm"></span><span class="pr"></span><ul></ul><span class="bar"><i></i></span><span class="left">&nbsp;</span>';
+      b.addEventListener("click", () => { choose(t.id); if (matchMedia("(max-width:860px)").matches) $("buyform").scrollIntoView({ behavior: "smooth", block: "start" }); });
+      $("tiers").appendChild(b);
+    }
+    b.querySelector(".nm").textContent = t.name;
+    const ul = b.querySelector("ul"); ul.textContent = "";
+    const perks = String(t.perks || "").split(/\s*[,;·\n]\s*/).filter(Boolean).slice(0, 4);
+    (perks.length ? perks : ["Entry to Act 1"]).forEach(x => { const li = document.createElement("li"); li.textContent = x; ul.appendChild(li); });
+    return b;
+  }
   const day = d => new Date(d).toLocaleDateString("en-KE", { timeZone: "Africa/Nairobi", day: "numeric", month: "short", year: "numeric" });
   async function loadTiers() {
     try {
       const r = await fetch("/api/tickets", { cache: "no-store" });
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || "x");
-      d.tiers.forEach(t => tiers[t.id] = t);
+      d.tiers.forEach(t => { tiers[t.id] = t; NAMES[t.id] = t.name; if (t.custom) cardFor(t); });
       const eb = tiers.early;
       if (eb) {
         $("ebuntil").textContent = eb.until ? "Limited, until " + day(eb.until) : "Limited numbers";
@@ -383,7 +398,7 @@
     msg("Payment received. Creating your tickets…");
     try {
       const d = await claim({ action: "buy", tier: o.tier, qty: o.qty, name: o.name, email: o.email, phone: o.phone, ref: o.ref, testMode: PAYSTACK_TEST });
-      const saved = d.tickets.map(code => ({ code, tier: d.tier, name: d.name, test: d.test, at: Date.now() }));
+      const saved = d.tickets.map(code => ({ code, tier: d.tier, tierName: d.tierName, name: d.name, test: d.test, at: Date.now() }));
       store(saved.concat(stored()));
       showMine(d.tickets);
       msg("Done. Your " + (d.qty > 1 ? d.qty + " tickets are" : "ticket is") + " below and on the way to " + o.email + ".");
@@ -473,7 +488,7 @@
       if (!r.ok) throw new Error(d.error || "Not found.");
       $("lmsg").textContent = d.usedAt ? "This ticket has already been used." : d.test ? "Test ticket. It won't get anyone in." : "Valid " + d.tierName + " ticket.";
       const old = document.querySelector(".lookup-result"); if (old) old.remove();
-      const el = ticketEl({ code: d.code, tier: d.tier, name: d.name, test: d.test }, d.usedAt); el.classList.add("lookup-result");
+      const el = ticketEl({ code: d.code, tier: d.tier, tierName: d.tierName, name: d.name, test: d.test }, d.usedAt); el.classList.add("lookup-result");
       $("lmsg").after(el);
     } catch (err) { $("lmsg").className = "msg err"; $("lmsg").textContent = err.message; }
   });
@@ -488,8 +503,8 @@
       if (!r.ok) throw new Error(d.error || "Not found.");
       const have = new Set(stored().map(t => t.code));
       if (!d.tickets.length) throw new Error("The tickets on this order were cancelled. Email noctranbo@gmail.com if that's wrong.");
-      const TIER_OF = { EB: "early", RG: "regular", VP: "vip" };
-      const add = d.tickets.filter(c => !have.has(c)).map(code => ({ code, tier: TIER_OF[code.slice(0, 2)] || d.tier, name: d.name, test: d.test, at: Date.now() }));
+      const ty = c => (d.types && d.types[c]) || { tier: d.tier, tierName: d.tierName };
+      const add = d.tickets.filter(c => !have.has(c)).map(code => ({ code, tier: ty(code).tier, tierName: ty(code).tierName, name: d.name, test: d.test, at: Date.now() }));
       store(add.concat(stored())); showMine();
       m.textContent = "Found " + d.tickets.length + " ticket" + (d.tickets.length > 1 ? "s" : "") + ". They're above now.";
       return true;

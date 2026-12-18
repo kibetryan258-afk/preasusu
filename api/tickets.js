@@ -1,6 +1,8 @@
 // NOCTRA Act 1 tickets (17 April 2027): the page's API. Logic lives in _act1.js.
 // Prices and caps live on the server; the browser never decides what a ticket costs.
-import { TIERS, MAX_QTY, json, readJson, save, tierOfCode, isCrewCode, readCrew, crewScan, stats, countUsed, paymentsMode, checkOrder, issue, findByRef, adminOk } from "./_act1.js";
+import { MAX_QTY, json, readJson, save, tierOfCode, isCrewCode, readCrew, crewScan, stats, loadSettings, countUsed, paymentsMode, checkOrder, issue, findByRef, adminOk } from "./_act1.js";
+
+const nameOf = (cfg, tier) => (cfg.tiers[tier] || {}).name || tier;
 
 export async function GET(req) {
   const u = new URL(req.url);
@@ -24,19 +26,21 @@ export async function GET(req) {
       return json({ crew: true, code: r.code, tierName: "Crew", name: r.name, role: r.role || "", email: r.email || "", phone: r.phone || "", lastScan: r.lastScan || null, scans: r.scans || 0, voidAt: r.revokedAt || null });
     }
     if (code) {
-      const tier = tierOfCode(code);
+      const cfg = await loadSettings();
+      const tier = tierOfCode(code, cfg);
       if (!tier) return json({ error: "That doesn't look like a ticket code." }, 400);
       const c = code.toUpperCase().trim();
       const t = await readJson(`act1/tickets/${tier}/${c}.json`);
       if (!t) return json({ error: "Ticket not found." }, 404);
       const [used, voided] = await Promise.all([readJson(`act1/used/${c}.json`), readJson(`act1/void/${tier}/${c}.json`)]);
-      const view = { code: c, tier, tierName: TIERS[tier].name, name: String(t.name || "").split(" ")[0], verified: !!t.verified, test: !!t.test, comp: !!t.comp, usedAt: used ? used.at : null, voidAt: voided ? voided.at : null };
+      const view = { code: c, tier, tierName: nameOf(cfg, tier), name: String(t.name || "").split(" ")[0], verified: !!t.verified, test: !!t.test, comp: !!t.comp, usedAt: used ? used.at : null, voidAt: voided ? voided.at : null };
       if (adminOk(req)) Object.assign(view, { name: t.name, email: t.email, phone: t.phone, ref: t.ref, boughtAt: t.at });
       return json(view);
     }
     // The public page sees prices and whether each type is on sale, not how many are left.
+    // Types staff added and switched off stay hidden, so they can be set up before launch.
     const s = await stats();
-    const tiers = s.tiers.map(t => ({ id: t.id, name: t.name, price: t.price, open: t.open, waiting: t.waiting, soldOut: t.left === 0, until: t.until, max: Math.min(MAX_QTY, t.left) }));
+    const tiers = s.tiers.filter(t => !t.custom || t.on).map(t => ({ id: t.id, name: t.name, prefix: t.prefix, custom: t.custom, perks: t.perks, price: t.price, open: t.open, waiting: t.waiting, soldOut: t.left === 0, until: t.until, max: Math.min(MAX_QTY, t.left) }));
     return json({ tiers, payments: paymentsMode() });
   } catch (e) {
     return json({ error: "Tickets are unavailable right now. Try again in a minute." }, 503);
@@ -50,22 +54,23 @@ export async function POST(req) {
     if (body.action === "checkin") {
       if (!adminOk(req)) return json({ error: "Wrong key." }, 401);
       if (isCrewCode(body.code)) return json(...await crewScan(body.code));
-      const tier = tierOfCode(body.code);
+      const cfg = await loadSettings();
+      const tier = tierOfCode(body.code, cfg);
       if (!tier) return json({ error: "Not a valid ticket code." }, 400);
       const c = String(body.code).toUpperCase().trim();
       const t = await readJson(`act1/tickets/${tier}/${c}.json`);
       if (!t) return json({ ok: false, error: "Ticket not found." }, 404);
-      if (await readJson(`act1/void/${tier}/${c}.json`)) return json({ ok: false, void: true, error: "This ticket was cancelled.", name: t.name, tierName: TIERS[tier].name }, 409);
+      if (await readJson(`act1/void/${tier}/${c}.json`)) return json({ ok: false, void: true, error: "This ticket was cancelled.", name: t.name, tierName: nameOf(cfg, tier) }, 409);
       const prev = await readJson(`act1/used/${c}.json`);
-      if (prev) return json({ ok: false, already: true, usedAt: prev.at, name: t.name, tierName: TIERS[tier].name }, 409);
+      if (prev) return json({ ok: false, already: true, usedAt: prev.at, name: t.name, tierName: nameOf(cfg, tier) }, 409);
       const at = new Date().toISOString();
       try { await save(`act1/used/${c}.json`, { at }); }
-      catch { return json({ ok: false, already: true, name: t.name, tierName: TIERS[tier].name }, 409); }
-      return json({ ok: true, code: c, name: t.name, tierName: TIERS[tier].name, verified: !!t.verified, test: !!t.test, comp: !!t.comp, usedAt: at });
+      catch { return json({ ok: false, already: true, name: t.name, tierName: nameOf(cfg, tier) }, 409); }
+      return json({ ok: true, code: c, name: t.name, tierName: nameOf(cfg, tier), verified: !!t.verified, test: !!t.test, comp: !!t.comp, usedAt: at });
     }
 
     if (body.action !== "buy") return json({ error: "Unknown action." }, 400);
-    const { error, order } = checkOrder(body);
+    const { error, order } = await checkOrder(body);
     if (error) return json({ error }, 400);
     const r = await issue(order, { testMode: body.testMode });
     return json(r.body, r.status);

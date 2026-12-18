@@ -145,7 +145,7 @@
 
   // ---------- QR scanner ----------
   // Each QR holds a ticket code. The server lets a code in once; any later scan says ALREADY USED.
-  const CODE_RE = /(EB|RG|VP|CR)-[A-Z2-9]{4}-[A-Z2-9]{4}/i;
+  const CODE_RE = /\b[A-Z]{2}-[A-Z2-9]{4}-[A-Z2-9]{4}\b/i; // two letters = ticket type (or CR for crew)
   let stream = null, detector = null, busy = false, running = false, last = { code: "", at: 0 }, admitted = 0, torchOn = false;
   const canvas = document.createElement("canvas"), ctx = canvas.getContext("2d", { willReadFrequently: true });
 

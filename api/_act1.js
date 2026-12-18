@@ -6,7 +6,8 @@
 //   act1/used/<code>.json            written at the door when a ticket is scanned in
 //   act1/void/<tier>/<code>.json     a cancelled ticket (refunded): frees its place, the door refuses it
 //   act1/crew/<code>.json            a crew pass (CR- code): lets its holder in and out, uses no ticket place
-//   act1/settings.json               prices, how many of each type are on sale, on/off, end dates, event total
+//   act1/settings.json               prices, how many of each type are on sale, on/off, end dates, event total,
+//                                    and any extra ticket types staff made ({custom:true, name, prefix, perks})
 import { put, get, list, del } from "@vercel/blob";
 import crypto from "node:crypto";
 
@@ -19,6 +20,8 @@ export const TIERS = {
 const EVENT_END = Date.parse("2027-04-18T06:00:00+03:00");
 export const MAX_QTY = 5;
 export const DEFAULT_TOTAL = 5000; // the most tickets the event can hold, across all types
+export const MAX_CUSTOM = 12;      // extra ticket types staff can add
+const RESERVED = new Set(["EB", "RG", "VP", "CR"]);
 const ALPHA = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
 export const json = (data, status = 200) =>
@@ -41,10 +44,13 @@ export function newCode(prefix) {
   return prefix + "-" + s.slice(0, 4) + "-" + s.slice(4);
 }
 export const isCrewCode = code => /^CR-[A-Z2-9]{4}-[A-Z2-9]{4}$/.test(String(code || "").toUpperCase().trim());
-export const tierOfCode = code => {
-  const m = /^(EB|RG|VP)-[A-Z2-9]{4}-[A-Z2-9]{4}$/.exec(String(code || "").toUpperCase().trim());
-  if (!m) return null;
-  return Object.keys(TIERS).find(k => TIERS[k].prefix === m[1]);
+// Which ticket type a code belongs to, from its two letters. Pass the settings (loadSettings) so
+// types staff added are known; without them only the three built-in types are.
+export const tierOfCode = (code, cfg) => {
+  const m = /^([A-Z]{2})-[A-Z2-9]{4}-[A-Z2-9]{4}$/.exec(String(code || "").toUpperCase().trim());
+  if (!m || m[1] === "CR") return null;
+  const all = (cfg && cfg.tiers) || TIERS;
+  return Object.keys(all).find(k => all[k].prefix === m[1]) || null;
 };
 
 // Every blob under a prefix: [{ pathname, uploadedAt }].
@@ -79,30 +85,97 @@ export async function loadSettings() {
     const o = (s.tiers && s.tiers[id]) || {};
     tiers[id] = { ...T, price: int(o.price, T.price), cap: int(o.cap, T.cap), on: o.on !== false, until: o.until === undefined ? (T.until || null) : o.until };
   }
+  // Types staff added, in the order they were made.
+  Object.entries(s.tiers || {}).filter(([id, o]) => o && o.custom && !TIERS[id] && /^[A-Z]{2}$/.test(o.prefix || ""))
+    .sort((a, b) => String(a[1].createdAt).localeCompare(String(b[1].createdAt)))
+    .forEach(([id, o]) => {
+      tiers[id] = { custom: true, prefix: o.prefix, name: String(o.name || id), perks: String(o.perks || ""), createdAt: o.createdAt || null,
+        price: int(o.price, 1000), cap: int(o.cap, 0), on: o.on !== false, until: o.until || null };
+    });
   return { tiers, total: int(s.total, DEFAULT_TOTAL), updatedAt: s.updatedAt || null };
+}
+const plain = (s, n) => String(s || "").replace(/[\u0000-\u001f<>]/g, "").replace(/\s+/g, " ").trim().slice(0, n);
+// The stored form of the settings, ready to write back.
+function stored(cfg) {
+  const tiers = {};
+  for (const [id, t] of Object.entries(cfg.tiers)) {
+    tiers[id] = { price: t.price, cap: t.cap, on: t.on, until: t.until || null };
+    if (t.custom) Object.assign(tiers[id], { custom: true, name: t.name, prefix: t.prefix, perks: t.perks || "", createdAt: t.createdAt });
+  }
+  return { tiers, total: cfg.total, updatedAt: new Date().toISOString() };
+}
+// Two letters for a new type's codes, from its name ("Late Night" -> LN), never one in use.
+function pickPrefix(name, used) {
+  const L = plain(name, 60).toUpperCase().replace(/[^A-Z ]/g, "");
+  const words = L.split(" ").filter(Boolean), letters = L.replace(/ /g, "");
+  const tries = [];
+  if (words.length > 1) tries.push(words[0][0] + words[1][0]);
+  if (letters.length > 1) { tries.push(letters.slice(0, 2)); for (let i = 1; i < letters.length; i++) tries.push(letters[0] + letters[i]); }
+  const A = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  for (const a of (letters[0] || "X") + A) for (const b of A) tries.push(a + b);
+  return tries.find(p => /^[A-Z]{2}$/.test(p) && !RESERVED.has(p) && !used.has(p));
+}
+// Checks one type's price, number, end date and (for added types) name and perks.
+function checkType(o, c, cfg, id) {
+  const label = (c && c.name) || plain(o.name, 30) || "New type";
+  const price = o.price === undefined ? c.price : int(o.price, NaN);
+  const cap = o.cap === undefined ? c.cap : int(o.cap, NaN);
+  if (!(price >= 10 && price <= 1000000)) return { error: `${label}: the price must be between KSh 10 and KSh 1,000,000.` };
+  if (!(cap >= 0 && cap <= 100000)) return { error: `${label}: the number on sale must be between 0 and 100,000.` };
+  let until = o.until === undefined ? (c ? c.until : null) : o.until;
+  if (until === "" || until === null || until === undefined) until = null;
+  else if (!Number.isFinite(Date.parse(until))) return { error: `${label}: the end date isn't a valid date.` };
+  else until = new Date(Date.parse(until)).toISOString();
+  const t = { price, cap, until, on: o.on === undefined ? (c ? c.on : true) : !!o.on };
+  if (!c || c.custom) {
+    const name = o.name === undefined ? c.name : plain(o.name, 30);
+    if (name.length < 2) return { error: "Give the ticket type a name (2 to 30 letters)." };
+    const clash = Object.entries(cfg.tiers).find(([k, x]) => k !== id && x.name.toLowerCase() === name.toLowerCase());
+    if (clash) return { error: `There's already a ticket type called ${clash[1].name}.` };
+    t.name = name;
+    t.perks = o.perks === undefined ? (c ? c.perks : "") : plain(o.perks, 160);
+  }
+  return { t };
 }
 // Checks staff input and saves it. Returns an error message, or null.
 export async function saveSettings(b) {
-  const cur = await loadSettings(), out = { tiers: {}, total: cur.total, updatedAt: new Date().toISOString() };
+  const cur = await loadSettings();
   if (b.total !== undefined) {
     const t = int(b.total, NaN);
     if (!(t >= 1 && t <= 100000)) return "The event total must be between 1 and 100,000.";
-    out.total = t;
+    cur.total = t;
   }
-  for (const id of Object.keys(TIERS)) {
-    const c = cur.tiers[id], o = (b.tiers && b.tiers[id]) || {};
-    const price = o.price === undefined ? c.price : int(o.price, NaN);
-    const cap = o.cap === undefined ? c.cap : int(o.cap, NaN);
-    if (!(price >= 10 && price <= 1000000)) return `${c.name}: the price must be between KSh 10 and KSh 1,000,000.`;
-    if (!(cap >= 0 && cap <= 100000)) return `${c.name}: the number on sale must be between 0 and 100,000.`;
-    let until = o.until === undefined ? c.until : o.until;
-    if (until === "" || until === null) until = null;
-    else if (!Number.isFinite(Date.parse(until))) return `${c.name}: the end date isn't a valid date.`;
-    else until = new Date(Date.parse(until)).toISOString();
-    out.tiers[id] = { price, cap, on: o.on === undefined ? c.on : !!o.on, until };
+  for (const id of Object.keys(cur.tiers)) {
+    const { error, t } = checkType((b.tiers && b.tiers[id]) || {}, cur.tiers[id], cur, id);
+    if (error) return error;
+    Object.assign(cur.tiers[id], t);
   }
-  await save(SETTINGS, out, true);
+  await save(SETTINGS, stored(cur), true);
   return null;
+}
+
+// A new ticket type made by staff. Returns { error } or { id, tier }.
+export async function addType(b) {
+  const cur = await loadSettings();
+  const custom = Object.values(cur.tiers).filter(t => t.custom);
+  if (custom.length >= MAX_CUSTOM) return { error: `You can have up to ${MAX_CUSTOM} extra ticket types. Delete one you don't need first.` };
+  const { error, t } = checkType(b, null, cur, null);
+  if (error) return { error };
+  const prefix = pickPrefix(t.name, new Set(Object.values(cur.tiers).map(x => x.prefix)));
+  const id = "t" + crypto.randomBytes(4).toString("hex");
+  cur.tiers[id] = { ...t, custom: true, prefix, createdAt: new Date().toISOString() };
+  await save(SETTINGS, stored(cur), true);
+  return { id, tier: { id, ...cur.tiers[id] } };
+}
+// Deletes a type staff added, only while no ticket of it was ever made.
+export async function deleteType(id) {
+  const cur = await loadSettings(), t = cur.tiers[id];
+  if (!t) return { error: "Ticket type not found.", status: 404 };
+  if (!t.custom) return { error: `${t.name} is a main ticket type. Switch it off instead.`, status: 400 };
+  if (await countPrefix(`act1/tickets/${id}/`)) return { error: `${t.name} already has tickets, so it can't be deleted. Untick On sale to stop selling it.`, status: 409 };
+  delete cur.tiers[id];
+  await save(SETTINGS, stored(cur), true);
+  return { ok: true };
 }
 
 function tierOpen(t, now = Date.now()) {
@@ -115,7 +188,7 @@ function tierOpen(t, now = Date.now()) {
 export async function stats(cfg) {
   cfg = cfg || await loadSettings();
   const sold = {};
-  await Promise.all(Object.keys(TIERS).map(async k => {
+  await Promise.all(Object.keys(cfg.tiers).map(async k => {
     const [made, voided] = await Promise.all([countPrefix(`act1/tickets/${k}/`), countPrefix(`act1/void/${k}/`)]);
     sold[k] = Math.max(0, made - voided);
   }));
@@ -129,7 +202,7 @@ export async function stats(cfg) {
     // Regular opens once Early Bird sells out, ends or is switched off.
     let waiting = false;
     if (id === "regular" && earlyOpen) { open = false; waiting = true; }
-    return { id, name: t.name, price: t.price, cap: t.cap, sold: sold[id], left: left(id), on: t.on, open, waiting, until: t.until || null };
+    return { id, name: t.name, prefix: t.prefix, custom: !!t.custom, perks: t.perks || "", price: t.price, cap: t.cap, sold: sold[id], left: left(id), on: t.on, open, waiting, until: t.until || null };
   });
   return { tiers, sold, total: cfg.total, totalSold };
 }
@@ -186,9 +259,10 @@ export async function verifyPaystack(ref) {
 const clean = (s, n) => String(s || "").replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, n);
 
 // Checks a buyer's details. Returns an error message, or the cleaned order.
-export function checkOrder(b) {
+export async function checkOrder(b, cfg) {
+  cfg = cfg || await loadSettings();
   const tier = String(b.tier || "");
-  const T = TIERS[tier];
+  const T = Object.prototype.hasOwnProperty.call(cfg.tiers, tier) ? cfg.tiers[tier] : null;
   const qty = Math.floor(Number(b.qty));
   const name = clean(b.name, 80), email = clean(b.email, 120), phone = clean(b.phone, 20), ref = clean(b.ref, 64);
   if (!T) return { error: "Pick a ticket type." };
@@ -208,9 +282,10 @@ const emailOk = (rec, email) => sameEmail(rec.email, email) || (!!rec.payEmail &
 // Paystack's webhook may both call it): the second call gets the same tickets back.
 // Returns { status, body } for the HTTP reply.
 export async function issue(o, { paid = null, testMode = true } = {}) {
-  const T = TIERS[o.tier];
   const cfg = await loadSettings();
-  const price = cfg.tiers[o.tier].price;
+  const T = cfg.tiers[o.tier];
+  if (!T) return { status: 400, body: { error: "That ticket type no longer exists." } };
+  const price = T.price;
   const refPath = `act1/refs/${o.ref}.json`;
   const answer = rec => { const each = rec.each || price; return { status: 200, body: { ok: true, tier: o.tier, tierName: T.name, price: each, qty: rec.tickets.length, total: each * rec.tickets.length, name: rec.name, tickets: rec.tickets, verified: !!rec.verified, test: !!rec.test } }; };
 
@@ -271,10 +346,11 @@ export async function findByRef(ref, email) {
   const rec = await readJson(`act1/refs/${ref}.json`);
   if (!rec || rec.status !== "done" || !emailOk(rec, email)) return null;
   // Leave out cancelled tickets (refunds, or old codes from a change of ticket type).
-  const tickets = [];
+  const cfg = await loadSettings();
+  const tickets = [], types = {};
   for (const c of rec.tickets || []) {
-    const tier = tierOfCode(c) || rec.tier;
-    if (!(await readJson(`act1/void/${tier}/${c}.json`))) tickets.push(c);
+    const tier = tierOfCode(c, cfg) || rec.tier;
+    if (!(await readJson(`act1/void/${tier}/${c}.json`))) { tickets.push(c); types[c] = { tier, tierName: (cfg.tiers[tier] || {}).name || tier }; }
   }
-  return { tier: rec.tier, tierName: TIERS[rec.tier].name, name: rec.name, tickets, test: !!rec.test };
+  return { tier: rec.tier, tierName: (cfg.tiers[rec.tier] || {}).name || rec.tier, name: rec.name, tickets, types, test: !!rec.test };
 }

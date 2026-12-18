@@ -1,9 +1,9 @@
 // NOCTRA Act 1 ticket admin (staff only, needs the ADMIN_KEY in the x-admin-key header).
 // GET  -> every order with its tickets, check-ins and cancellations, plus totals.
 // POST -> { action: "uncheckin" | "void" | "unvoid" | "comp" | "edit" | "retier"
-//            | "settings" | "crew_add" | "crew_revoke" | "crew_restore", ... }
+//            | "settings" | "type_add" | "type_delete" | "crew_add" | "crew_revoke" | "crew_restore", ... }
 import crypto from "node:crypto";
-import { TIERS, MAX_QTY, json, readJson, save, remove, listAll, stats, paymentsMode, tierOfCode, newCode, adminOk, loadSettings, saveSettings, isCrewCode, readCrew, saveCrew } from "./_act1.js";
+import { MAX_QTY, json, readJson, save, remove, listAll, stats, paymentsMode, tierOfCode, newCode, adminOk, loadSettings, saveSettings, addType, deleteType, isCrewCode, readCrew, saveCrew } from "./_act1.js";
 
 const codeOf = pathname => pathname.split("/").pop().replace(/\.json$/, "");
 const iso = d => (d ? new Date(d).toISOString() : null);
@@ -21,7 +21,8 @@ async function readMany(paths, n = 16) {
 export async function GET(req) {
   if (!adminOk(req)) return json({ error: "Wrong key." }, 401);
   try {
-    const [refBlobs, usedBlobs, voidBlobs, crewBlobs, s] = await Promise.all([listAll("act1/refs/"), listAll("act1/used/"), listAll("act1/void/"), listAll("act1/crew/"), stats()]);
+    const cfg = await loadSettings();
+    const [refBlobs, usedBlobs, voidBlobs, crewBlobs, s] = await Promise.all([listAll("act1/refs/"), listAll("act1/used/"), listAll("act1/void/"), listAll("act1/crew/"), stats(cfg)]);
     const nowPrice = Object.fromEntries(s.tiers.map(t => [t.id, t.price]));
     const crew = (await readMany(crewBlobs.map(b => b.pathname))).filter(Boolean)
       .map(c => ({ code: c.code, name: c.name, role: c.role || "", email: c.email || "", phone: c.phone || "", note: c.note || "", at: c.at, lastScan: c.lastScan || null, scans: c.scans || 0, revokedAt: c.revokedAt || null, revokeReason: c.revokeReason || "" }))
@@ -34,11 +35,11 @@ export async function GET(req) {
     let revenue = 0, comps = 0, test = 0, inside = 0, tickets = 0;
     const orders = recs.map((r, i) => {
       if (!r) return null;
-      const T = { ...(TIERS[r.tier] || { name: r.tier }), price: r.each || nowPrice[r.tier] || 0 }; // the price they paid
+      const T = { name: (cfg.tiers[r.tier] || {}).name || r.tier, price: r.each || nowPrice[r.tier] || 0 }; // the price they paid
       const list = (r.tickets || []).map(code => {
         const v = voided.get(code);
-        const tier = tierOfCode(code) || r.tier;
-        return { code, tier, tierName: (TIERS[tier] || T).name, usedAt: used.get(code) || null, voidAt: v ? v.at : null, voidReason: v ? v.reason : "", movedTo: v ? v.movedTo : null };
+        const tier = tierOfCode(code, cfg) || r.tier;
+        return { code, tier, tierName: (cfg.tiers[tier] || T).name, usedAt: used.get(code) || null, voidAt: v ? v.at : null, voidReason: v ? v.reason : "", movedTo: v ? v.movedTo : null };
       });
       const live = list.filter(t => !t.voidAt);
       if (r.status === "done") {
@@ -76,6 +77,16 @@ export async function POST(req) {
       if (err) return json({ error: err }, 400);
       return json({ ok: true, summary: await stats() });
     }
+    if (b.action === "type_add") {
+      const r = await addType(b);
+      if (r.error) return json({ error: r.error }, 400);
+      return json({ ok: true, id: r.id, tier: r.tier, summary: await stats() });
+    }
+    if (b.action === "type_delete") {
+      const r = await deleteType(String(b.id || ""));
+      if (r.error) return json({ error: r.error }, r.status || 400);
+      return json({ ok: true, summary: await stats() });
+    }
     if (b.action === "crew_add") return json(...await crewAdd(b));
     if (b.action === "crew_revoke" || b.action === "crew_restore") {
       if (!isCrewCode(b.code)) return json({ error: "Not a crew pass code." }, 400);
@@ -92,7 +103,7 @@ export async function POST(req) {
       return json({ ok: true, code: c.code });
     }
 
-    const tier = tierOfCode(b.code);
+    const tier = tierOfCode(b.code, await loadSettings());
     if (!tier) return json({ error: "Not a valid ticket code." }, 400);
     const c = String(b.code).toUpperCase().trim();
     if (!(await readJson(`act1/tickets/${tier}/${c}.json`))) return json({ error: "Ticket not found." }, 404);
@@ -124,14 +135,15 @@ export async function POST(req) {
 
 // Free guest-list tickets. They take a place in the tier (even before it opens) but earn nothing.
 async function comp(b) {
-  const tier = String(b.tier || ""), T = TIERS[tier];
+  const cfg = await loadSettings();
+  const tier = String(b.tier || ""), T = Object.prototype.hasOwnProperty.call(cfg.tiers, tier) ? cfg.tiers[tier] : null;
   const qty = Math.floor(Number(b.qty));
   const name = clean(b.name, 80), email = clean(b.email, 120), phone = clean(b.phone, 20), note = clean(b.note, 200);
   if (!T) return [{ error: "Pick a ticket type." }, 400];
   if (!(qty >= 1 && qty <= MAX_QTY * 2)) return [{ error: `Give 1 to ${MAX_QTY * 2} tickets at a time.` }, 400];
   if (name.length < 2) return [{ error: "Enter the guest's name." }, 400];
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return [{ error: "That email doesn't look right." }, 400];
-  const st = (await stats()).tiers.find(t => t.id === tier);
+  const st = (await stats(cfg)).tiers.find(t => t.id === tier);
   if (st.left < qty) return [{ error: `${T.name} has only ${st.left} places left.` }, 409];
 
   const ref = "COMP-" + crypto.randomBytes(5).toString("hex").toUpperCase();
@@ -173,8 +185,9 @@ async function edit(b) {
   const next = { ...rec, ...changes, editedAt: new Date().toISOString() };
   if (payEmail) next.payEmail = payEmail;
 
+  const cfg = await loadSettings();
   for (const code of rec.tickets || []) {
-    const p = `act1/tickets/${rec.tier}/${code}.json`;
+    const p = `act1/tickets/${tierOfCode(code, cfg) || rec.tier}/${code}.json`;
     const t = await readJson(p);
     if (t) await save(p, { ...t, ...changes }, true);
   }
@@ -185,7 +198,8 @@ async function edit(b) {
 // Moves one ticket to another type: a new code of the new type joins the same order and the old
 // code is cancelled. The order keeps the price that was paid; any difference is settled by staff.
 async function retier(b) {
-  const from = tierOfCode(b.code), to = String(b.tier || ""), T = TIERS[to];
+  const cfg = await loadSettings();
+  const from = tierOfCode(b.code, cfg), to = String(b.tier || ""), T = Object.prototype.hasOwnProperty.call(cfg.tiers, to) ? cfg.tiers[to] : null;
   if (!from) return [{ error: "Not a valid ticket code." }, 400];
   if (!T) return [{ error: "Pick a ticket type." }, 400];
   if (from === to) return [{ error: `It's already ${T.name}.` }, 400];
@@ -197,7 +211,7 @@ async function retier(b) {
   const refPath = `act1/refs/${t.ref}.json`;
   const rec = t.ref && await readJson(refPath);
   if (!rec || rec.status !== "done") return [{ error: "Couldn't find this ticket's order." }, 404];
-  const st = (await stats()).tiers.find(x => x.id === to);
+  const st = (await stats(cfg)).tiers.find(x => x.id === to);
   if (st.left < 1) return [{ error: `${T.name} is full.` }, 409];
 
   let code, tries = 0;

@@ -22,7 +22,7 @@ export async function POST(req) {
   let meta = tx.metadata;
   if (typeof meta === "string") { try { meta = JSON.parse(meta); } catch { meta = {}; } }
   const m = (meta && meta.act1) || {};
-  const { error, order } = checkOrder({ ...m, email: (tx.customer && tx.customer.email) || m.email, ref: tx.reference });
+  const { error, order } = await checkOrder({ ...m, email: (tx.customer && tx.customer.email) || m.email, ref: tx.reference });
   if (error) return json({ ok: true, ignored: error });
   try {
     const r = await issue(order, { paid: tx });
