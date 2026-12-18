@@ -82,6 +82,7 @@
   <input id="key" type="password" autocomplete="current-password" required>
   <button type="submit">Open</button>
   <p class="msg" id="lmsg"></p>
+  <p style="font-size:13px;margin-top:10px"><a href="/staff/?next=/act1/admin/tags/" style="color:inherit">Log in with your staff account</a></p>
 </form>
 
 <div class="sheet" id="sheet"></div>
@@ -139,11 +140,13 @@
   }
   async function load() {
     let r, d = {};
-    try { r = await fetch("/api/act1-admin", { headers: { "x-admin-key": key }, cache: "no-store" }); d = await r.json().catch(() => ({})); }
+    try { r = await fetch("/api/act1-admin", { headers: key ? { "x-admin-key": key } : {}, cache: "no-store", credentials: "same-origin" }); d = await r.json().catch(() => ({})); }
     catch { $("lmsg").textContent = "No connection."; $("login").hidden = false; return; }
+    if (r.status === 403) { $("login").hidden = false; $("lmsg").textContent = "Your login is for the door only."; return; }
     if (r.status === 401) { const had = !!key; sessionStorage.removeItem(KEY); key = ""; $("login").hidden = false; $("lmsg").textContent = had ? "Wrong key." : ""; return; }
     if (!r.ok) { $("note").textContent = d.error || "Couldn't load the crew."; return; }
-    sessionStorage.setItem(KEY, key); $("login").hidden = true;
+    if (key) sessionStorage.setItem(KEY, key);
+    $("login").hidden = true;
     let list = (d.crew || []);
     list = want.length ? list.filter(c => want.includes(c.code)) : list.filter(c => !c.revokedAt);
     list.sort((a, b) => String(a.role).localeCompare(String(b.role)) || String(a.name).localeCompare(String(b.name)));
@@ -160,7 +163,8 @@
   window.addEventListener("beforeprint", () => document.querySelectorAll(".nm span").forEach(fit));
   window.addEventListener("afterprint", () => document.querySelectorAll(".nm span").forEach(fit));
   $("login").addEventListener("submit", e => { e.preventDefault(); key = $("key").value; $("lmsg").textContent = ""; load(); });
-  if (key) load(); else $("login").hidden = false;
+  // Tries the saved key, or a staff login on this computer; asks for the key if neither works.
+  load();
 })();
 </script>
 </body>

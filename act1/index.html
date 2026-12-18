@@ -136,7 +136,7 @@
 <div class="wrap">
   <header>
     <a class="brand" href="/">NOCTRA</a>
-    <nav style="display:flex;gap:16px"><a href="#mine">My tickets</a><a href="/account/?next=/act1/" id="acct">Log in</a></nav>
+    <nav><a href="#mine">My tickets</a></nav>
   </header>
 
   <div class="hero">
@@ -260,12 +260,6 @@
     cdEls.m.textContent = String(m).padStart(2, "0"); cdEls.s.textContent = String(s).padStart(2, "0");
   }
   tick(); setInterval(tick, 1000);
-
-  // Account: show who's logged in (tickets bought while logged in are saved to the account).
-  fetch("/api/account", { cache: "no-store", credentials: "same-origin" }).then(r => r.json()).then(d => {
-    if (d && d.user) { $("acct").textContent = "Account · " + String(d.user.name).split(" ")[0]; $("acct").href = "/account/"; }
-    else if (d && d.enabled === false) $("acct").hidden = true;
-  }).catch(() => {});
 
   // Tiers
   let tier = null, qty = 1, tiers = {};
@@ -407,7 +401,7 @@
       const saved = d.tickets.map(code => ({ code, tier: d.tier, tierName: d.tierName, name: d.name, test: d.test, at: Date.now() }));
       store(saved.concat(stored()));
       showMine(d.tickets);
-      msg("Done. Your " + (d.qty > 1 ? d.qty + " tickets are" : "ticket is") + " below and on the way to " + o.email + "." + (d.savedToAccount ? " Also saved to your account." : ""));
+      msg("Done. Your " + (d.qty > 1 ? d.qty + " tickets are" : "ticket is") + " below and on the way to " + o.email + ".");
       emailTickets(o, d);
       form.reset(); qty = 1; loadTiers();
       $("mine").scrollIntoView({ behavior: "smooth" });

@@ -1,9 +1,11 @@
-// NOCTRA Act 1 ticket admin (staff only, needs the ADMIN_KEY in the x-admin-key header).
+// NOCTRA Act 1 ticket admin. Needs the ADMIN_KEY in the x-admin-key header, or a staff login with the admin role.
 // GET  -> every order with its tickets, check-ins and cancellations, plus totals.
 // POST -> { action: "uncheckin" | "void" | "unvoid" | "comp" | "edit" | "retier"
-//            | "settings" | "type_add" | "type_delete" | "crew_add" | "crew_revoke" | "crew_restore", ... }
+//            | "settings" | "type_add" | "type_delete" | "crew_add" | "crew_revoke" | "crew_restore"
+//            | "staff_add" | "staff_role" | "staff_off" | "staff_on" | "staff_password" | "staff_delete", ... }
 import crypto from "node:crypto";
-import { MAX_QTY, json, readJson, save, remove, listAll, stats, paymentsMode, tierOfCode, newCode, adminOk, loadSettings, saveSettings, addType, deleteType, isCrewCode, readCrew, saveCrew } from "./_act1.js";
+import { MAX_QTY, json, readJson, save, remove, listAll, stats, paymentsMode, tierOfCode, newCode, staffOf, loadSettings, saveSettings, addType, deleteType, isCrewCode, readCrew, saveCrew } from "./_act1.js";
+import { dbConfigured, ROLES, listStaff, getStaff, addStaff, setRole, setDisabled, setPassword, removeStaff } from "./_db.js";
 
 const codeOf = pathname => pathname.split("/").pop().replace(/\.json$/, "");
 const iso = d => (d ? new Date(d).toISOString() : null);
@@ -18,8 +20,18 @@ async function readMany(paths, n = 16) {
   return out;
 }
 
+// Admins only. Door staff get a 403 so the page can send them to the scanner.
+async function gate(req) {
+  const me = await staffOf(req);
+  if (!me) return { res: json({ error: "Wrong key." }, 401) };
+  if (me.role !== "admin") return { res: json({ error: "Your login is for the door scanner only.", role: me.role }, 403) };
+  return { me };
+}
+const meView = me => ({ via: me.via, name: me.name || "", email: me.email || "", id: me.id || null });
+
 export async function GET(req) {
-  if (!adminOk(req)) return json({ error: "Wrong key." }, 401);
+  const { res, me } = await gate(req);
+  if (res) return res;
   try {
     const cfg = await loadSettings();
     const [refBlobs, usedBlobs, voidBlobs, crewBlobs, s] = await Promise.all([listAll("act1/refs/"), listAll("act1/used/"), listAll("act1/void/"), listAll("act1/crew/"), stats(cfg)]);
@@ -56,7 +68,9 @@ export async function GET(req) {
     }).filter(Boolean).sort((a, b) => String(b.at).localeCompare(String(a.at)));
 
     const crewIn = crew.filter(c => c.scans && !c.revokedAt).length;
-    return json({ summary: { tiers: s.tiers, total: s.total, totalSold: s.totalSold, revenue, tickets, inside, comps, test, crew: crew.filter(c => !c.revokedAt).length, crewIn, payments: paymentsMode(), now: new Date().toISOString() }, orders, crew });
+    let staff = null;
+    if (dbConfigured()) { try { staff = await listStaff(); } catch { staff = null; } }
+    return json({ me: meView(me), logins: dbConfigured(), staff, summary: { tiers: s.tiers, total: s.total, totalSold: s.totalSold, revenue, tickets, inside, comps, test, crew: crew.filter(c => !c.revokedAt).length, crewIn, payments: paymentsMode(), now: new Date().toISOString() }, orders, crew });
   } catch {
     return json({ error: "Couldn't load the orders. Try again in a minute." }, 503);
   }
@@ -65,10 +79,12 @@ export async function GET(req) {
 const clean = (s, n) => String(s || "").replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, n);
 
 export async function POST(req) {
-  if (!adminOk(req)) return json({ error: "Wrong key." }, 401);
+  const { res, me } = await gate(req);
+  if (res) return res;
   let b;
   try { b = await req.json(); } catch { return json({ error: "Bad request." }, 400); }
   try {
+    if (String(b.action || "").startsWith("staff_")) return json(...await staffAction(b, me));
     if (b.action === "comp") return json(...await comp(b));
     if (b.action === "edit") return json(...await edit(b));
     if (b.action === "retier") return json(...await retier(b));
@@ -243,4 +259,47 @@ async function crewAdd(b) {
     codes.push(code);
   }
   return [{ ok: true, codes, name, role, email }, 200];
+}
+
+// ---------- staff logins ----------
+const emailOk = e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
+function pwErr(pw) {
+  if (pw.length < 8) return "Use at least 8 characters for the password.";
+  if (pw.length > 200) return "That password is too long.";
+  return "";
+}
+async function staffAction(b, me) {
+  if (!dbConfigured()) return [{ error: "Staff logins aren't switched on. Add TURSO_DATABASE_URL and TURSO_AUTH_TOKEN in Vercel." }, 503];
+  if (b.action === "staff_add") {
+    const name = clean(b.name, 60), email = clean(b.email, 120).toLowerCase(), pw = String(b.password || ""), role = String(b.role || "");
+    if (name.length < 2) return [{ error: "Enter their name." }, 400];
+    if (!emailOk(email)) return [{ error: "Enter a valid email." }, 400];
+    if (!ROLES.includes(role)) return [{ error: "Pick Admin or Door." }, 400];
+    const e = pwErr(pw); if (e) return [{ error: e }, 400];
+    try { await addStaff({ name, email, password: pw, role }); }
+    catch (err) {
+      if (/UNIQUE/i.test(String(err && err.message))) return [{ error: "Someone already logs in with that email." }, 409];
+      throw err;
+    }
+    return [{ ok: true, staff: await listStaff() }, 200];
+  }
+  const u = await getStaff(b.id);
+  if (!u) return [{ error: "Staff login not found." }, 404];
+  const self = me.via === "login" && me.id === String(u.id);
+  // Stops an admin locking themselves out by accident. The admin key can always do it.
+  if (self && b.action !== "staff_password") return [{ error: "You can't change your own access. Ask another admin, or use the admin key." }, 409];
+  if (b.action === "staff_role") {
+    if (!ROLES.includes(String(b.role))) return [{ error: "Pick Admin or Door." }, 400];
+    await setRole(String(u.id), String(b.role));
+  } else if (b.action === "staff_off") {
+    await setDisabled(String(u.id), true);
+  } else if (b.action === "staff_on") {
+    await setDisabled(String(u.id), false);
+  } else if (b.action === "staff_password") {
+    const pw = String(b.password || ""), e = pwErr(pw); if (e) return [{ error: e }, 400];
+    await setPassword(String(u.id), pw);
+  } else if (b.action === "staff_delete") {
+    await removeStaff(String(u.id));
+  } else return [{ error: "Unknown action." }, 400];
+  return [{ ok: true, staff: await listStaff() }, 200];
 }

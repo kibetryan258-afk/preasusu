@@ -1,6 +1,6 @@
 // NOCTRA Act 1 tickets (17 April 2027): the page's API. Logic lives in _act1.js.
 // Prices and caps live on the server; the browser never decides what a ticket costs.
-import { MAX_QTY, json, readJson, save, tierOfCode, isCrewCode, readCrew, crewScan, stats, loadSettings, countUsed, paymentsMode, checkOrder, issue, findByRef, adminOk } from "./_act1.js";
+import { MAX_QTY, json, readJson, save, tierOfCode, isCrewCode, readCrew, crewScan, stats, loadSettings, countUsed, paymentsMode, checkOrder, issue, findByRef, staffOf } from "./_act1.js";
 
 const nameOf = (cfg, tier) => (cfg.tiers[tier] || {}).name || tier;
 
@@ -9,7 +9,7 @@ export async function GET(req) {
   const code = u.searchParams.get("code");
   try {
     if (u.searchParams.has("admin")) {
-      if (!adminOk(req)) return json({ error: "Wrong key." }, 401);
+      if (!(await staffOf(req))) return json({ error: "Wrong key." }, 401);
       const s = await stats();
       const revenue = s.tiers.reduce((a, t) => a + t.sold * t.price, 0);
       return json({ ...s, used: await countUsed(), revenue, payments: paymentsMode() });
@@ -20,7 +20,7 @@ export async function GET(req) {
       return json(found);
     }
     if (code && isCrewCode(code)) {
-      if (!adminOk(req)) return json({ error: "Wrong key." }, 401);
+      if (!(await staffOf(req))) return json({ error: "Wrong key." }, 401);
       const r = await readCrew(code);
       if (!r) return json({ error: "Crew pass not found." }, 404);
       return json({ crew: true, code: r.code, tierName: "Crew", name: r.name, role: r.role || "", email: r.email || "", phone: r.phone || "", lastScan: r.lastScan || null, scans: r.scans || 0, voidAt: r.revokedAt || null });
@@ -34,7 +34,7 @@ export async function GET(req) {
       if (!t) return json({ error: "Ticket not found." }, 404);
       const [used, voided] = await Promise.all([readJson(`act1/used/${c}.json`), readJson(`act1/void/${tier}/${c}.json`)]);
       const view = { code: c, tier, tierName: nameOf(cfg, tier), name: String(t.name || "").split(" ")[0], verified: !!t.verified, test: !!t.test, comp: !!t.comp, usedAt: used ? used.at : null, voidAt: voided ? voided.at : null };
-      if (adminOk(req)) Object.assign(view, { name: t.name, email: t.email, phone: t.phone, ref: t.ref, boughtAt: t.at });
+      if (await staffOf(req)) Object.assign(view, { name: t.name, email: t.email, phone: t.phone, ref: t.ref, boughtAt: t.at });
       return json(view);
     }
     // The public page sees prices and whether each type is on sale, not how many are left.
@@ -52,7 +52,7 @@ export async function POST(req) {
   try { body = await req.json(); } catch { return json({ error: "Bad request." }, 400); }
   try {
     if (body.action === "checkin") {
-      if (!adminOk(req)) return json({ error: "Wrong key." }, 401);
+      if (!(await staffOf(req))) return json({ error: "Wrong key." }, 401);
       if (isCrewCode(body.code)) return json(...await crewScan(body.code));
       const cfg = await loadSettings();
       const tier = tierOfCode(body.code, cfg);
@@ -73,14 +73,6 @@ export async function POST(req) {
     const { error, order } = await checkOrder(body);
     if (error) return json({ error }, 400);
     const r = await issue(order, { testMode: body.testMode });
-    // Logged in? Keep these tickets in the account too. Never let this get in the way of a sale.
-    if (r.status === 200 && /noctra_session=/.test(req.headers.get("cookie") || "")) {
-      try {
-        const { currentUser, linkOrder } = await import("./_db.js");
-        const user = await currentUser(req);
-        if (user) { await linkOrder(user.id, order.ref); r.body.savedToAccount = true; }
-      } catch {}
-    }
     return json(r.body, r.status);
   } catch (e) {
     return json({ error: "Something went wrong on our side. If you were charged, email noctranbo@gmail.com with your payment reference." }, 500);

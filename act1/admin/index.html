@@ -33,7 +33,7 @@
   #login .row { margin-top:12px; display:flex; }
   #login button { flex:1; padding:14px; }
 
-  .tabs { position:sticky; top:0; z-index:5; display:grid; grid-template-columns:repeat(4, 1fr); gap:4px; padding:6px; margin:0 0 18px; background:rgba(20,22,28,.92); backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); border:1px solid var(--line); border-radius:13px; }
+  .tabs { position:sticky; top:0; z-index:5; display:grid; grid-template-columns:repeat(5, 1fr); gap:4px; padding:6px; margin:0 0 18px; background:rgba(20,22,28,.92); backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); border:1px solid var(--line); border-radius:13px; }
   .tabs button { background:transparent; color:var(--steel); padding:11px 6px; border-radius:9px; display:flex; align-items:center; justify-content:center; gap:7px; }
   .tabs button:hover { color:var(--bone); }
   .tabs button[aria-selected="true"] { background:var(--coal2); color:var(--bone); box-shadow:inset 0 -2px 0 var(--red); }
@@ -64,6 +64,7 @@
   .bar { height:8px; background:var(--night); border-radius:99px; margin:10px 0 8px; overflow:hidden; }
   .bar i { display:block; height:100%; background:var(--red); border-radius:99px; }
   .tier .st { font-size:12px; color:var(--steel); }
+  .pill + .pill { margin-left:5px; }
   .pill { display:inline-block; font-size:10px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; padding:3px 7px; border-radius:99px; border:1px solid currentColor; }
   .p-live { color:var(--green); } .p-test { color:var(--amber); } .p-off { color:var(--red); }
   .p-comp { color:var(--blue); } .p-prob { color:var(--red); } .p-void { color:var(--steel); }
@@ -131,11 +132,16 @@
     .kpi b { font-size:21px; white-space:nowrap; }
     .tiers { grid-template-columns:1fr; }
     .ovgrid { grid-template-columns:1fr; }
-    .tabs button { font-size:11px; letter-spacing:.03em; padding:10px 2px; gap:4px; }
+    .tabs button { font-size:10.5px; letter-spacing:.02em; padding:10px 1px; gap:3px; min-width:0; }
     .tabs i { min-width:16px; padding:1px 5px; font-size:10px; }
     .tools { grid-template-columns:1fr 1fr; }
     .tools .q { grid-column:1 / -1; }
     .order .meta { text-align:left; }
+  }
+  @media (max-width:360px) {
+    .tabs { gap:2px; padding:4px; }
+    .tabs button { font-size:9.5px; letter-spacing:0; }
+    .tabs i { display:none; }
   }
 </style>
 </head>
@@ -151,6 +157,7 @@
     <input id="key" type="password" autocomplete="current-password" required>
     <div class="row"><button type="submit">Open</button></div>
     <p class="msg" id="lmsg"></p>
+    <p class="count" style="margin-top:12px;text-align:center"><a href="/staff/?next=/act1/admin/" style="color:var(--bone)">Log in with your staff account</a></p>
   </form>
 
   <nav class="tabs" id="tabs" role="tablist" aria-label="Admin sections" hidden>
@@ -158,6 +165,7 @@
     <button type="button" role="tab" data-tab="orders">Orders <i id="b-orders"></i></button>
     <button type="button" role="tab" data-tab="crew">Crew <i id="b-crew"></i></button>
     <button type="button" role="tab" data-tab="settings">Settings <i id="b-settings"></i></button>
+    <button type="button" role="tab" data-tab="staff">Staff <i id="b-staff"></i></button>
   </nav>
 
   <main id="app" hidden>
@@ -212,6 +220,15 @@
     </div>
     <p class="count" id="crewcount"></p>
     <div class="orders" id="crewlist"></div>
+   </section>
+
+   <section class="pane" data-pane="staff" role="tabpanel" hidden>
+    <div class="sethead">
+      <p class="count">Staff logins. <b>Admin</b> can do everything on this page. <b>Door</b> can only use the door scanner. Staff log in at <a href="/staff/" target="_blank" rel="noopener" style="color:var(--bone)">/staff/</a>, and change their own password there.</p>
+      <button type="button" id="addstaff">+ Staff login</button>
+    </div>
+    <p class="count" id="staffcount"></p>
+    <div class="orders" id="stafflist"></div>
    </section>
 
    <section class="pane" data-pane="orders" role="tabpanel" hidden>
@@ -301,6 +318,21 @@
   </form>
 </dialog>
 
+<dialog id="staffdlg">
+  <form id="staffform" method="dialog">
+    <h3>New staff login</h3>
+    <div class="grid2">
+      <div class="full"><label for="f-name">Name</label><input id="f-name" required maxlength="60"></div>
+      <div class="full"><label for="f-email">Email (they log in with this)</label><input id="f-email" type="email" required maxlength="120" autocomplete="off"></div>
+      <div><label for="f-role">Access</label><select id="f-role"><option value="door">Door: scanner only</option><option value="admin">Admin: everything</option></select></div>
+      <div><label for="f-pass">Password</label><input id="f-pass" required minlength="8" maxlength="200" autocomplete="new-password" spellcheck="false"></div>
+    </div>
+    <p class="hint">Send them the email and password yourself. They can change the password after logging in at /staff/. <a href="#" id="f-gen" style="color:var(--bone)">Make a password for me</a></p>
+    <p class="msg" id="fmsg"></p>
+    <div class="drow"><button type="button" class="ghost" id="fclose">Cancel</button><button type="submit" id="fgo">Add login</button></div>
+  </form>
+</dialog>
+
 <dialog id="crewdlg">
   <form id="crewform" method="dialog">
     <h3>Crew pass</h3>
@@ -336,6 +368,8 @@
   const KEY = "noctra-door-key"; // same login as the door page
   let key = sessionStorage.getItem(KEY) || "";
   let data = null, timer = null;
+  let staff = null; // the staff login this page was opened with, if not the key
+  const why = () => key ? "Wrong key." : staff ? "Your login ran out. Log in again." : "";
   const EMAILJS = { service_id: "service_mpqcaof", template_id: "template_3bs7mzr", user_id: "OqswkUe3C76QUq_Ks" };
   const money = n => "KSh " + Number(n || 0).toLocaleString("en-KE");
   const when = t => t ? new Date(t).toLocaleString("en-KE", { timeZone: "Africa/Nairobi", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
@@ -349,13 +383,14 @@
     let r, d = {};
     try { r = await fetch(url, opt); d = await r.json().catch(() => ({})); }
     catch { return { r: { ok: false, status: 0 }, d: { error: "No connection." } }; }
-    if (r.status === 401) lock("Wrong key.");
+    if (r.status === 401) lock(why());
+    if (r.status === 403) { lock(""); $("lmsg").innerHTML = 'Your login is for the door only. <a href="/act1/door/" style="color:var(--bone)">Open the door scanner</a>'; }
     return { r, d };
   }
 
   async function load() {
     const { r, d } = await api("/api/act1-admin");
-    if (r.status === 401) return false;
+    if (r.status === 401 || r.status === 403) return false;
     if (!r.ok) { toast(d.error || "Couldn't load."); return !!data; }
     data = d; render(); return true;
   }
@@ -779,11 +814,73 @@
     load();
   });
 
+  // ---------- staff logins ----------
+  const ROLE = { admin: "Admin", door: "Door" };
+  function renderStaff() {
+    const box = $("stafflist"); box.textContent = "";
+    $("addstaff").disabled = !data.logins;
+    if (!data.logins) { $("staffcount").textContent = ""; box.appendChild(el("div", "card empty", "Staff logins aren't switched on. Add TURSO_DATABASE_URL and TURSO_AUTH_TOKEN in Vercel, then redeploy.")); return; }
+    if (!data.staff) { $("staffcount").textContent = ""; box.appendChild(el("div", "card empty", "Couldn't load the staff list. Press Refresh in a minute.")); return; }
+    const all = data.staff, on = all.filter(u => !u.disabledAt);
+    $("staffcount").textContent = on.filter(u => u.role === "admin").length + " admin · " + on.filter(u => u.role === "door").length + " door" + (all.length > on.length ? " · " + (all.length - on.length) + " switched off" : "");
+    if (!all.length) { box.appendChild(el("div", "card empty", "No staff logins yet. Add yourself as an Admin first, then the door crew.")); return; }
+    const meId = data.me && data.me.id;
+    all.forEach(u => {
+      const card = el("div", "order"), head = el("div", "head"), who = el("div", "who"), meta = el("div", "meta");
+      const nm = el("b", null, u.name + " ");
+      nm.appendChild(el("span", "pill " + (u.disabledAt ? "p-void" : u.role === "admin" ? "p-live" : "p-crew"), u.disabledAt ? "Switched off" : ROLE[u.role] || u.role));
+      if (u.id === meId) nm.appendChild(el("span", "pill p-test", "You"));
+      who.append(nm, el("div", null, u.email));
+      meta.append(el("div", null, u.lastLogin ? "Last login " + when(u.lastLogin) : "Never logged in"), el("div", null, "Added " + when(u.createdAt)));
+      head.append(who, meta); card.appendChild(head);
+      const foot = el("div", "ofoot");
+      if (u.id !== meId) {
+        if (!u.disabledAt) {
+          foot.appendChild(btn(u.role === "admin" ? "Make door only" : "Make admin", "ghost sm", () => {
+            const to = u.role === "admin" ? "door" : "admin";
+            if (to === "admin" && !confirm("Give " + u.name + " full admin access?")) return;
+            staffAct({ action: "staff_role", id: u.id, role: to }, u.name + " is now " + ROLE[to]);
+          }));
+          foot.appendChild(btn("New password", "ghost sm", () => {
+            const pw = prompt("New password for " + u.name + " (8 or more characters).\nThey'll be logged out everywhere.", makePass());
+            if (pw === null) return;
+            staffAct({ action: "staff_password", id: u.id, password: pw }, "Password changed. Tell " + u.name + " the new one.");
+          }));
+          foot.appendChild(btn("Switch off", "ghost sm", () => { if (confirm("Switch off " + u.name + "'s login? They're logged out straight away.")) staffAct({ action: "staff_off", id: u.id }, u.name + " can't log in now"); }));
+        } else foot.appendChild(btn("Switch on", "ghost sm", () => staffAct({ action: "staff_on", id: u.id }, u.name + " can log in again")));
+        foot.appendChild(btn("Delete", "ghost sm", () => { if (confirm("Delete " + u.name + "'s login for good?")) staffAct({ action: "staff_delete", id: u.id }, u.name + "'s login deleted"); }));
+      } else foot.appendChild(el("span", "count", "Change your own password at /staff/."));
+      card.appendChild(foot);
+      box.appendChild(card);
+    });
+  }
+  async function staffAct(body, okMsg) {
+    const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify(body) });
+    if (r.ok) { toast(okMsg); data.staff = d.staff; renderStaff(); badges(); }
+    else if (r.status !== 401 && r.status !== 403) toast(d.error || "Didn't work.");
+  }
+  function makePass() {
+    const abc = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789", a = new Uint32Array(12);
+    crypto.getRandomValues(a); return Array.from(a, n => abc[n % abc.length]).join("");
+  }
+  $("addstaff").onclick = () => { $("staffform").reset(); $("fmsg").textContent = ""; $("staffdlg").showModal(); $("f-name").focus(); };
+  $("fclose").onclick = () => $("staffdlg").close();
+  $("f-gen").onclick = e => { e.preventDefault(); $("f-pass").value = makePass(); };
+  $("staffform").addEventListener("submit", async e => {
+    e.preventDefault(); $("fmsg").textContent = ""; $("fgo").disabled = true;
+    const body = { action: "staff_add", name: $("f-name").value, email: $("f-email").value, role: $("f-role").value, password: $("f-pass").value };
+    const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify(body) });
+    $("fgo").disabled = false;
+    if (!r.ok) { $("fmsg").textContent = d.error || "Didn't work."; return; }
+    $("staffdlg").close(); toast("Login added for " + body.name + ". Send them the email and password.");
+    data.staff = d.staff; renderStaff(); badges();
+  });
+
   // ---------- login ----------
-  function render() { renderSummary(); renderSettings(); renderCrew(); renderOrders(); renderOverview(); badges(); }
+  function render() { renderSummary(); renderSettings(); renderCrew(); renderOrders(); renderOverview(); renderStaff(); badges(); }
 
   // ---------- tabs ----------
-  const TABS = ["overview", "orders", "crew", "settings"];
+  const TABS = ["overview", "orders", "crew", "settings", "staff"];
   function showTab(name, focus) {
     if (!TABS.includes(name)) name = "overview";
     document.querySelectorAll("#tabs [data-tab]").forEach(b => { const on = b.dataset.tab === name; b.setAttribute("aria-selected", on); b.tabIndex = on ? 0 : -1; });
@@ -815,6 +912,7 @@
     bo.title = probs ? probs + " need" + (probs === 1 ? "s" : "") + " a refund" : orders.length + " orders";
     const crew = (data.crew || []).filter(c => !c.revokedAt).length;
     $("b-crew").textContent = crew || "";
+    $("b-staff").textContent = (data.staff || []).filter(u => !u.disabledAt).length || "";
     const bs = $("b-settings"); bs.className = setDirty ? "dot" : ""; bs.title = setDirty ? "Unsaved changes" : "";
   }
   // Opens the Orders tab with a search already typed in.
@@ -851,21 +949,29 @@
     });
   }
   function lock(m) {
-    key = ""; data = null; sessionStorage.removeItem(KEY); clearInterval(timer);
+    key = ""; staff = null; data = null; sessionStorage.removeItem(KEY); clearInterval(timer);
     $("app").hidden = true; $("links").hidden = true; $("tabs").hidden = true; $("login").hidden = false; $("lmsg").textContent = m || "";
   }
   async function open() {
     if (!(await load())) return;
-    sessionStorage.setItem(KEY, key);
+    if (key) sessionStorage.setItem(KEY, key);
+    staff = data.me && data.me.via === "login" ? data.me : null;
+    $("out").textContent = staff ? "Log out " + String(staff.name).split(" ")[0] : "Lock";
     $("login").hidden = true; $("app").hidden = false; $("links").hidden = false; $("tabs").hidden = false;
     showTab(location.hash.slice(1));
     clearInterval(timer); timer = setInterval(() => { if (!document.hidden && !document.querySelector("dialog[open]")) load(); }, 30000);
   }
   $("login").addEventListener("submit", e => { e.preventDefault(); key = $("key").value; $("lmsg").textContent = ""; open(); });
-  $("out").onclick = e => { e.preventDefault(); lock(""); };
+  $("out").onclick = e => {
+    e.preventDefault();
+    if (staff) fetch("/api/account", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "logout" }) }).catch(() => {});
+    lock("");
+  };
   $("refresh").onclick = () => load().then(ok => ok && toast("Up to date"));
   ["q", "ft", "fs"].forEach(id => $(id).addEventListener("input", () => data && renderOrders()));
+  // Opens straight away with the saved key, or with a staff login on this computer.
   if (key) open();
+  else fetch("/api/account", { cache: "no-store", credentials: "same-origin" }).then(r => r.json()).then(d => { if (d && d.user && !key) { staff = d.user; open(); } }).catch(() => {});
 })();
 </script>
 </body>

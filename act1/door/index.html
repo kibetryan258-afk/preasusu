@@ -56,6 +56,7 @@
     <input id="key" type="password" autocomplete="current-password" required>
     <div class="row"><button type="submit">Open the door</button></div>
     <p class="msg" id="lmsg"></p>
+    <p style="margin-top:12px;font-size:13px;text-align:center"><a href="/staff/?next=/act1/door/" style="color:var(--bone)">Log in with your staff account</a></p>
   </form>
 
   <div id="app" hidden>
@@ -69,6 +70,7 @@
     <div class="card">
       <div class="stats" id="stats"></div>
       <div class="row"><button type="button" class="ghost" id="refresh">Refresh</button><button type="button" class="ghost" id="out">Lock</button></div>
+      <p style="margin-top:10px;font-size:13px;text-align:center;color:var(--steel)" id="whoami" hidden></p>
       <p style="margin-top:12px;font-size:13px;text-align:center"><a href="/act1/admin/" style="color:var(--steel)">All orders and guest list →</a> · <a href="/" style="color:var(--steel)">Main site</a></p>
     </div>
   </div>
@@ -85,6 +87,8 @@
   const $ = id => document.getElementById(id);
   const KEY = "noctra-door-key";
   let key = sessionStorage.getItem(KEY) || "";
+  let staff = null; // the staff login on this phone, if the door was opened with one
+  const why = () => key ? "Wrong key." : staff ? "Your login ran out. Log in again." : "";
   const money = n => "KSh " + Number(n).toLocaleString("en-KE");
 
   async function api(url, opt = {}) {
@@ -97,7 +101,7 @@
   }
   async function loadStats() {
     const { r, d } = await api("/api/tickets?admin=1");
-    if (r.status === 401) { lock("Wrong key."); return false; }
+    if (r.status === 401) { lock(why()); return false; }
     if (!r.ok) { $("stats").textContent = d.error || "Couldn't load."; return true; }
     const s = $("stats"); s.textContent = "";
     const add = (k, v) => { const div = document.createElement("div"); const b = document.createElement("b"); b.textContent = v; div.append(b, k); s.appendChild(div); };
@@ -112,17 +116,26 @@
     lines.filter(Boolean).forEach(l => { const p = document.createElement("div"); p.textContent = l; el.appendChild(p); });
   }
   const when = t => t ? new Date(t).toLocaleString("en-KE", { timeZone: "Africa/Nairobi", dateStyle: "medium", timeStyle: "short" }) : "";
-  function lock(m) { key = ""; sessionStorage.removeItem(KEY); $("app").hidden = true; $("login").hidden = false; $("lmsg").textContent = m || ""; }
+  function lock(m) { key = ""; staff = null; sessionStorage.removeItem(KEY); $("app").hidden = true; $("login").hidden = false; $("lmsg").textContent = m || ""; }
+  function opened() {
+    $("login").hidden = true; $("app").hidden = false;
+    $("out").textContent = staff ? "Log out" : "Lock";
+    $("whoami").hidden = !staff; $("whoami").textContent = staff ? "Logged in as " + staff.name : "";
+  }
+  async function whoIsIn() {
+    try { const d = await (await fetch("/api/account", { cache: "no-store", credentials: "same-origin" })).json(); return d && d.user ? d.user : null; }
+    catch { return null; }
+  }
 
   $("login").addEventListener("submit", async e => {
     e.preventDefault(); key = $("key").value; $("lmsg").textContent = "";
-    if (await loadStats()) { sessionStorage.setItem(KEY, key); $("login").hidden = true; $("app").hidden = false; $("code").focus(); }
+    if (await loadStats()) { sessionStorage.setItem(KEY, key); staff = null; opened(); $("code").focus(); }
   });
   $("check").addEventListener("submit", async e => {
     e.preventDefault();
     const code = $("code").value.trim().toUpperCase(); if (!code) return;
     const { r, d } = await api("/api/tickets", { method: "POST", body: JSON.stringify({ action: "checkin", code }) });
-    if (r.status === 401) return lock("Wrong key.");
+    if (r.status === 401) return lock(why());
     if (d.ok && d.crew) show("crew", "CREW", [(d.role ? d.role + " · " : "") + d.name, d.scans > 1 ? "Back in · scan " + d.scans : "First time in tonight", code]);
     else if (d.crew && d.void) show("bad", "REVOKED", [(d.role ? d.role + " · " : "") + d.name, "This crew pass was revoked.", code]);
     else if (d.ok) show(d.test ? "warn" : "ok", d.test ? "TEST TICKET" : "LET IN", [d.tierName + " · " + d.name, d.test ? "Bought in test mode. Not a paid ticket." : d.comp ? "Guest list" : (!d.verified ? "Payment not checked by the server." : ""), code]);
@@ -141,7 +154,11 @@
     show(d.usedAt ? "bad" : d.test ? "warn" : "ok", d.usedAt ? "ALREADY USED" : d.test ? "TEST TICKET" : "VALID", [d.tierName + " · " + d.name, d.comp ? "Guest list" : "", d.phone, d.email, d.usedAt ? "Scanned " + when(d.usedAt) : "Not scanned yet", code]);
   };
   $("refresh").onclick = loadStats;
-  $("out").onclick = () => { stopScan(); lock(""); };
+  $("out").onclick = () => {
+    stopScan();
+    if (staff) fetch("/api/account", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "logout" }) }).catch(() => {});
+    lock("");
+  };
 
   // ---------- QR scanner ----------
   // Each QR holds a ticket code. The server lets a code in once; any later scan says ALREADY USED.
@@ -222,7 +239,7 @@
     busy = true;
     if (!code) { beep(false); await flash("bad", "NOT A TICKET", ["This QR code isn't a NOCTRA Act 1 ticket."], 1800); busy = false; return; }
     const { r, d } = await api("/api/tickets", { method: "POST", body: JSON.stringify({ action: "checkin", code }) });
-    if (r.status === 401) { stopScan(); return lock("Wrong key."); }
+    if (r.status === 401) { stopScan(); return lock(why()); }
     if (d.ok && d.crew) {
       beep(true);
       await flash("crew", "CREW", [(d.role ? d.role + " · " : "") + d.name, d.scans > 1 ? "Back in · scan " + d.scans : "First time in tonight", code], 1600);
@@ -259,7 +276,11 @@
     $("torch").textContent = torchOn ? "Light off" : "Light";
   };
   document.addEventListener("visibilitychange", () => { if (document.hidden && running) stopScan(); });
-  if (key) loadStats().then(ok => { if (ok && key) { $("login").hidden = true; $("app").hidden = false; } });
+  // Opens straight away with the saved key, or with a staff login on this phone.
+  (async () => {
+    if (!key) { staff = await whoIsIn(); if (!staff) return; }
+    if (await loadStats()) opened();
+  })();
 })();
 </script>
 </body>

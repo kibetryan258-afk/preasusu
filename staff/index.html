@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>NOCTRA · Staff login</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#14161C">
+<link rel="icon" type="image/png" href="/icon-256.png">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<style>
+  @font-face { font-family:"Archivo"; src:url("/act1/lib/fonts/archivo-latin-wdth-normal.woff2") format("woff2"); font-weight:100 900; font-stretch:62% 125%; font-display:swap; }
+  :root { --night:#14161C; --coal:#1D2028; --coal2:#252933; --bone:#E7E2D9; --steel:#8C95A6; --red:#E5484D; --line:#3a3f4b; --green:#34c759; --amber:#d9a441; }
+  * { box-sizing:border-box; margin:0; }
+  html { background:var(--night); color:var(--bone); font-family:"Archivo","Helvetica Neue",Arial,sans-serif; -webkit-text-size-adjust:100%; }
+  body { min-height:100vh; background:radial-gradient(120% 70% at 50% 0%, #1f2330 0%, var(--night) 60%); }
+  a { color:inherit; }
+  [hidden] { display:none !important; }
+  .wrap { width:min(960px, 100% - 36px); margin:0 auto; padding-bottom:70px; }
+  header { display:flex; align-items:center; justify-content:space-between; padding:18px 0; gap:12px; }
+  .brand { font-weight:900; font-stretch:125%; letter-spacing:.18em; text-decoration:none; font-size:15px; }
+  header nav { display:flex; gap:16px; }
+  header nav a { font-size:13px; color:var(--steel); text-decoration:none; letter-spacing:.06em; }
+  header nav a:hover { color:var(--bone); }
+  h1 { font-weight:900; font-stretch:122%; text-transform:uppercase; font-size:clamp(34px, 8vw, 64px); line-height:.95; margin:26px 0 10px; }
+  h2 { font-weight:800; font-stretch:115%; text-transform:uppercase; font-size:20px; letter-spacing:.03em; margin:34px 0 8px; }
+  .sub { color:var(--steel); font-size:15px; line-height:1.5; }
+  .card { background:var(--coal); border:1px solid var(--line); border-radius:16px; padding:20px; }
+  label { display:block; font-size:11px; letter-spacing:.16em; text-transform:uppercase; color:var(--steel); margin:14px 0 6px; }
+  input { width:100%; font:inherit; font-size:16px; color:var(--bone); background:var(--night); border:1px solid var(--line); border-radius:11px; padding:13px 14px; }
+  input:focus { outline:none; border-color:var(--red); }
+  button { font:inherit; font-weight:800; font-size:14px; letter-spacing:.08em; text-transform:uppercase; border:0; border-radius:11px; padding:14px 18px; cursor:pointer; background:var(--red); color:#fff; }
+  button:disabled { opacity:.6; cursor:wait; }
+  button.ghost { background:transparent; color:var(--bone); border:1px solid var(--line); }
+  .msg { min-height:1.3em; font-size:14px; margin-top:12px; color:var(--steel); line-height:1.45; }
+  .msg.err { color:#ff8f92; }
+  .msg.ok { color:var(--green); }
+
+  .auth { max-width:440px; margin:10px auto 0; }
+  .auth form button[type=submit] { width:100%; margin-top:18px; }
+  .fine { font-size:13px; color:var(--steel); line-height:1.5; margin-top:14px; }
+
+  .me { display:flex; justify-content:space-between; align-items:flex-end; gap:16px; flex-wrap:wrap; }
+  .me .who { color:var(--steel); font-size:14px; margin-top:4px; overflow-wrap:anywhere; }
+  .go { display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:12px; margin-top:14px; }
+  .go a { display:block; text-decoration:none; background:var(--coal); border:1px solid var(--line); border-radius:16px; padding:18px; position:relative; overflow:hidden; }
+  .go a::before { content:""; position:absolute; left:0; top:0; bottom:0; width:4px; background:var(--red); }
+  .go a b { display:block; font-weight:800; font-stretch:112%; text-transform:uppercase; letter-spacing:.04em; font-size:18px; }
+  .go a span { display:block; color:var(--steel); font-size:13px; margin-top:6px; line-height:1.45; }
+  .go a:hover { border-color:var(--steel); }
+  .role { display:inline-block; font-size:11px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; padding:3px 8px; border-radius:6px; background:rgba(229,72,77,.15); color:#ff9a9d; margin-left:8px; vertical-align:2px; }
+  .pw { max-width:440px; }
+  .pw button[type=submit] { margin-top:18px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a class="brand" href="/">NOCTRA</a>
+    <nav><a href="/">Main site</a></nav>
+  </header>
+
+  <p class="msg" id="loading">Loading…</p>
+
+  <!-- logged out -->
+  <section id="out" hidden>
+    <h1>Staff login</h1>
+    <p class="sub">For the NOCTRA crew. Your login is made by an admin on the admin page.</p>
+    <div class="auth">
+      <form class="card" id="login" novalidate>
+        <label for="l-email">Email</label><input id="l-email" type="email" autocomplete="username" required maxlength="120">
+        <label for="l-pass">Password</label><input id="l-pass" type="password" autocomplete="current-password" required maxlength="200">
+        <button type="submit" id="l-go">Log in</button>
+        <p class="msg" id="l-msg" role="alert"></p>
+        <p class="fine">Forgot your password? Ask an admin to set a new one for you.</p>
+      </form>
+    </div>
+  </section>
+
+  <!-- logged in -->
+  <section id="in" hidden>
+    <div class="me">
+      <div><h1 id="hi">Hi</h1><div class="who"><span id="who"></span><span class="role" id="role"></span></div></div>
+      <button type="button" class="ghost" id="logout">Log out</button>
+    </div>
+
+    <h2>Go to</h2>
+    <div class="go">
+      <a href="/act1/door/" id="go-door"><b>Door scanner</b><span>Scan tickets and crew passes at the door.</span></a>
+      <a href="/act1/admin/" id="go-admin"><b>Admin</b><span>Orders, guest list, crew passes, prices, staff logins.</span></a>
+      <a href="/act1/admin/tags/" id="go-tags"><b>Crew tags</b><span>Print lanyard tags for the crew.</span></a>
+    </div>
+
+    <h2>Change your password</h2>
+    <form class="card pw" id="pw" novalidate>
+      <label for="p-old">Current password</label><input id="p-old" type="password" autocomplete="current-password" required maxlength="200">
+      <label for="p-new">New password (8 or more characters)</label><input id="p-new" type="password" autocomplete="new-password" required minlength="8" maxlength="200">
+      <button type="submit" id="p-go">Change password</button>
+      <p class="msg" id="p-msg" role="alert"></p>
+    </form>
+  </section>
+</div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const params = new URLSearchParams(location.search);
+  // Only go back to a page on this site after logging in.
+  const next = (p => /^\/(?!\/)[\w\-\/.#?=&%]*$/.test(p) ? p : "")(params.get("next") || "");
+  const ROLE = { admin: "Admin", door: "Door" };
+
+  async function call(method, body) {
+    const opt = { method, cache: "no-store", credentials: "same-origin", headers: {} };
+    if (body) { opt.headers["content-type"] = "application/json"; opt.body = JSON.stringify(body); }
+    try { const r = await fetch("/api/account", opt); return { r, d: await r.json().catch(() => ({})) }; }
+    catch { return { r: { ok: false, status: 0 }, d: { error: "No connection. Check your internet and try again." } }; }
+  }
+
+  function showIn(u) {
+    $("loading").hidden = true; $("out").hidden = true; $("in").hidden = false;
+    $("hi").textContent = "Hi " + String(u.name || "").split(" ")[0];
+    $("who").textContent = u.email;
+    $("role").textContent = ROLE[u.role] || u.role;
+    const admin = u.role === "admin";
+    $("go-admin").hidden = !admin; $("go-tags").hidden = !admin;
+  }
+  function showOut() { $("loading").hidden = true; $("in").hidden = true; $("out").hidden = false; }
+
+  async function load() {
+    const { r, d } = await call("GET");
+    if (!r.ok) { $("loading").textContent = d.error || "Couldn't load. Refresh to try again."; $("loading").className = "msg err"; return; }
+    if (d.enabled === false) { $("loading").innerHTML = 'Staff logins aren\'t switched on yet. Use the admin key on the <a href="/act1/admin/">admin page</a>.'; return; }
+    if (d.user) showIn(d.user); else showOut();
+  }
+
+  $("login").addEventListener("submit", async e => {
+    e.preventDefault(); const m = $("l-msg"); m.className = "msg"; m.textContent = "";
+    $("l-go").disabled = true;
+    const { r, d } = await call("POST", { action: "login", email: $("l-email").value, password: $("l-pass").value });
+    $("l-go").disabled = false;
+    if (!r.ok) { m.className = "msg err"; m.textContent = d.error || "Couldn't log in."; return; }
+    $("l-pass").value = "";
+    // Door staff only go back to the door scanner.
+    if (next && (d.user.role === "admin" || next.startsWith("/act1/door/"))) { location.href = next; return; }
+    showIn(d.user);
+  });
+  $("logout").onclick = async () => {
+    $("logout").disabled = true;
+    await call("POST", { action: "logout" });
+    $("logout").disabled = false; showOut();
+  };
+  $("pw").addEventListener("submit", async e => {
+    e.preventDefault(); const m = $("p-msg"); m.className = "msg"; m.textContent = "";
+    if ($("p-new").value.length < 8) { m.className = "msg err"; m.textContent = "Use at least 8 characters for the new password."; return; }
+    $("p-go").disabled = true;
+    const { r, d } = await call("POST", { action: "password", old: $("p-old").value, password: $("p-new").value });
+    $("p-go").disabled = false;
+    if (!r.ok) { m.className = "msg err"; m.textContent = d.error || "Couldn't change it."; if (r.status === 401) showOut(); return; }
+    $("pw").reset(); m.className = "msg ok"; m.textContent = "Password changed. Other phones and computers were logged out.";
+  });
+  load();
+})();
+</script>
+</body>
+</html>

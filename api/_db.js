@@ -1,10 +1,10 @@
-// Website accounts, stored in Turso (libSQL). Files starting with "_" are not routes on Vercel.
+// Staff logins, stored in Turso (libSQL). Files starting with "_" are not routes on Vercel.
 // Needs TURSO_DATABASE_URL (libsql://…) and TURSO_AUTH_TOKEN in Vercel's environment variables.
+// There is no public sign-up: an admin adds staff on the admin page.
 // Tables:
-//   users        one row per account (email + scrypt password hash)
+//   users        one row per staff member (email + scrypt password hash, role admin|door)
 //   sessions     logged-in browsers; only a SHA-256 of the cookie token is stored
-//   user_orders  Act 1 payment references linked to an account (the tickets stay in Blob)
-//   attempts     counters that slow down password guessing and sign-up spam
+//   attempts     counters that slow down password guessing
 import crypto from "node:crypto";
 
 let client = null, ready = null;
@@ -25,12 +25,15 @@ async function db() {
 async function setup() {
   const c = await db();
   await c.batch([
-    `CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE COLLATE NOCASE, name TEXT NOT NULL, pass TEXT NOT NULL, created_at TEXT NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE COLLATE NOCASE, name TEXT NOT NULL, pass TEXT NOT NULL, created_at TEXT NOT NULL, role TEXT, disabled_at TEXT)`,
     `CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, created_at TEXT NOT NULL, expires_at INTEGER NOT NULL)`,
     `CREATE INDEX IF NOT EXISTS sessions_user ON sessions (user_id)`,
-    `CREATE TABLE IF NOT EXISTS user_orders (user_id TEXT NOT NULL, ref TEXT NOT NULL, added_at TEXT NOT NULL, PRIMARY KEY (user_id, ref))`,
     `CREATE TABLE IF NOT EXISTS attempts (k TEXT PRIMARY KEY, n INTEGER NOT NULL, since INTEGER NOT NULL)`,
   ], "write");
+  // Databases made before staff roles existed get the two new columns. Rows without a role can't log in.
+  for (const col of ["role TEXT", "disabled_at TEXT"]) {
+    try { await c.execute(`ALTER TABLE users ADD COLUMN ${col}`); } catch {}
+  }
   return c;
 }
 // The database, with its tables made on first use.
@@ -72,14 +75,16 @@ export function cookieOf(req) {
   const m = new RegExp("(?:^|;\\s*)" + COOKIE + "=([A-Za-z0-9_-]{20,100})").exec(req.headers.get("cookie") || "");
   return m ? m[1] : "";
 }
-// The logged-in user for this request, or null.
+export const ROLES = ["admin", "door"];
+// The logged-in staff member for this request, or null. Switched-off staff and rows with no role don't count.
 export async function currentUser(req) {
   const token = cookieOf(req);
   if (!token || !dbConfigured()) return null;
   const c = await sql();
-  const r = await c.execute({ sql: "SELECT u.id, u.email, u.name, u.created_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?", args: [sha(token), Date.now()] });
+  const r = await c.execute({ sql: "SELECT u.id, u.email, u.name, u.created_at, u.role FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ? AND u.disabled_at IS NULL", args: [sha(token), Date.now()] });
   const u = r.rows[0];
-  return u ? { id: String(u.id), email: String(u.email), name: String(u.name), createdAt: String(u.created_at) } : null;
+  if (!u || !ROLES.includes(String(u.role))) return null;
+  return { id: String(u.id), email: String(u.email), name: String(u.name), createdAt: String(u.created_at), role: String(u.role) };
 }
 export async function endSession(req) {
   const token = cookieOf(req);
@@ -102,14 +107,36 @@ export async function hit(k, windowMs) {
 }
 export const clearHits = async k => (await sql()).execute({ sql: "DELETE FROM attempts WHERE k = ?", args: [k] });
 
-// ---------- linked orders ----------
-export async function linkOrder(userId, ref) {
-  await (await sql()).execute({ sql: "INSERT OR IGNORE INTO user_orders (user_id, ref, added_at) VALUES (?, ?, ?)", args: [userId, ref, new Date().toISOString()] });
+// ---------- staff list (managed on the admin page) ----------
+export async function listStaff() {
+  const r = await (await sql()).execute("SELECT id, email, name, role, created_at, disabled_at, (SELECT MAX(created_at) FROM sessions WHERE user_id = users.id) AS last_login FROM users WHERE role IS NOT NULL ORDER BY created_at");
+  return r.rows.map(u => ({ id: String(u.id), email: String(u.email), name: String(u.name), role: String(u.role), createdAt: String(u.created_at), disabledAt: u.disabled_at ? String(u.disabled_at) : null, lastLogin: u.last_login ? String(u.last_login) : null }));
 }
-export async function ordersOf(userId) {
-  const r = await (await sql()).execute({ sql: "SELECT ref, added_at FROM user_orders WHERE user_id = ? ORDER BY added_at DESC LIMIT 100", args: [userId] });
-  return r.rows.map(x => ({ ref: String(x.ref), addedAt: String(x.added_at) }));
+export async function getStaff(id) {
+  const r = await (await sql()).execute({ sql: "SELECT id, email, name, role, disabled_at FROM users WHERE id = ? AND role IS NOT NULL", args: [String(id || "")] });
+  return r.rows[0] || null;
 }
-export async function unlinkOrder(userId, ref) {
-  await (await sql()).execute({ sql: "DELETE FROM user_orders WHERE user_id = ? AND ref = ?", args: [userId, ref] });
+export async function addStaff({ name, email, password, role }) {
+  const id = "u_" + crypto.randomBytes(9).toString("base64url");
+  await (await sql()).execute({ sql: "INSERT INTO users (id, email, name, pass, created_at, role) VALUES (?, ?, ?, ?, ?, ?)", args: [id, email, name, await hashPassword(password), new Date().toISOString(), role] });
+  return id;
+}
+export async function endSessionsOf(userId) {
+  await (await sql()).execute({ sql: "DELETE FROM sessions WHERE user_id = ?", args: [userId] });
+}
+export async function setRole(id, role) {
+  await (await sql()).execute({ sql: "UPDATE users SET role = ? WHERE id = ?", args: [role, id] });
+}
+export async function setDisabled(id, off) {
+  await (await sql()).execute({ sql: "UPDATE users SET disabled_at = ? WHERE id = ?", args: [off ? new Date().toISOString() : null, id] });
+  if (off) await endSessionsOf(id);
+}
+// A new password logs the person out everywhere.
+export async function setPassword(id, password) {
+  await (await sql()).execute({ sql: "UPDATE users SET pass = ? WHERE id = ?", args: [await hashPassword(password), id] });
+  await endSessionsOf(id);
+}
+export async function removeStaff(id) {
+  await endSessionsOf(id);
+  await (await sql()).execute({ sql: "DELETE FROM users WHERE id = ?", args: [id] });
 }

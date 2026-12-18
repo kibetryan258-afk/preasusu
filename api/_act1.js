@@ -10,6 +10,7 @@
 //                                    and any extra ticket types staff made ({custom:true, name, prefix, perks})
 import { put, get, list, del } from "@vercel/blob";
 import crypto from "node:crypto";
+import { currentUser } from "./_db.js";
 
 // Starting values. Staff change prices, numbers on sale and dates on the admin page (act1/settings.json).
 export const TIERS = {
@@ -72,6 +73,17 @@ export function adminOk(req) {
   const want = process.env.ADMIN_KEY || "";
   if (!want || k.length !== want.length) return false;
   return crypto.timingSafeEqual(Buffer.from(k), Buffer.from(want));
+}
+// Who is asking: "admin" (the admin key, or a staff login with the admin role), "door"
+// (a door-staff login: scanner only), or null. Logins only count on GETs and JSON posts,
+// so a form on another site can't use someone's login.
+export async function staffOf(req) {
+  if (adminOk(req)) return { role: "admin", via: "key" };
+  if (req.method !== "GET" && !String(req.headers.get("content-type") || "").includes("application/json")) return null;
+  try {
+    const u = await currentUser(req);
+    return u ? { role: u.role, via: "login", id: u.id, name: u.name, email: u.email } : null;
+  } catch { return null; }
 }
 export const countUsed = () => countPrefix("act1/used/");
 
