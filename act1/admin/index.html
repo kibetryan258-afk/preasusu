@@ -33,6 +33,26 @@
   #login .row { margin-top:12px; display:flex; }
   #login button { flex:1; padding:14px; }
 
+  .tabs { position:sticky; top:0; z-index:5; display:grid; grid-template-columns:repeat(4, 1fr); gap:4px; padding:6px; margin:0 0 18px; background:rgba(20,22,28,.92); backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); border:1px solid var(--line); border-radius:13px; }
+  .tabs button { background:transparent; color:var(--steel); padding:11px 6px; border-radius:9px; display:flex; align-items:center; justify-content:center; gap:7px; }
+  .tabs button:hover { color:var(--bone); }
+  .tabs button[aria-selected="true"] { background:var(--coal2); color:var(--bone); box-shadow:inset 0 -2px 0 var(--red); }
+  .tabs i { font-style:normal; font-size:11px; letter-spacing:0; min-width:20px; padding:2px 6px; border-radius:99px; background:var(--night); color:var(--steel); }
+  .tabs i:empty { display:none; }
+  .tabs i.alert { background:var(--red); color:#fff; }
+  .tabs i.dot { min-width:0; width:8px; height:8px; padding:0; background:var(--amber); }
+  .pane > h2:first-child, .pane > .count:first-child { margin-top:0; }
+  .quick { display:flex; gap:10px; flex-wrap:wrap; margin-top:14px; }
+  .ovgrid { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  .ovgrid h2 { display:flex; justify-content:space-between; align-items:baseline; }
+  .ovgrid .more { color:var(--steel); font-size:11px; letter-spacing:.12em; }
+  .ovlist { padding:6px; display:grid; gap:2px; }
+  .ovlist .row { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:10px; border-radius:9px; font-size:14px; text-decoration:none; color:var(--bone); }
+  .ovlist a.row:hover { background:var(--coal2); }
+  .ovlist .row small { color:var(--steel); font-size:12px; display:block; margin-top:2px; }
+  .ovlist .row .r { text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
+  .ovlist .ok { color:var(--steel); font-size:14px; padding:12px 10px; }
+  .ovlist .bad b { color:#ff8f92; }
   .kpis { display:grid; grid-template-columns:repeat(4, 1fr); gap:12px; }
   .kpi b { display:block; font-size:26px; letter-spacing:.02em; margin-bottom:2px; font-variant-numeric:tabular-nums; }
   .kpi span { font-size:12px; color:var(--steel); letter-spacing:.08em; text-transform:uppercase; }
@@ -100,6 +120,9 @@
     .kpis { grid-template-columns:repeat(2, 1fr); }
     .kpi b { font-size:21px; white-space:nowrap; }
     .tiers { grid-template-columns:1fr; }
+    .ovgrid { grid-template-columns:1fr; }
+    .tabs button { font-size:11px; letter-spacing:.03em; padding:10px 2px; gap:4px; }
+    .tabs i { min-width:16px; padding:1px 5px; font-size:10px; }
     .tools { grid-template-columns:1fr 1fr; }
     .tools .q { grid-column:1 / -1; }
     .order .meta { text-align:left; }
@@ -120,7 +143,15 @@
     <p class="msg" id="lmsg"></p>
   </form>
 
+  <nav class="tabs" id="tabs" role="tablist" aria-label="Admin sections" hidden>
+    <button type="button" role="tab" data-tab="overview">Overview</button>
+    <button type="button" role="tab" data-tab="orders">Orders <i id="b-orders"></i></button>
+    <button type="button" role="tab" data-tab="crew">Crew <i id="b-crew"></i></button>
+    <button type="button" role="tab" data-tab="settings">Settings <i id="b-settings"></i></button>
+  </nav>
+
   <main id="app" hidden>
+   <section class="pane" data-pane="overview" role="tabpanel">
     <div class="kpis">
       <div class="card kpi"><b id="k-rev">–</b><span>Revenue</span><small id="k-rev2"></small></div>
       <div class="card kpi"><b id="k-sold">–</b><span>Tickets out</span><small id="k-sold2"></small></div>
@@ -128,8 +159,26 @@
       <div class="card kpi"><b id="k-orders">–</b><span>Orders</span><small id="k-orders2"></small></div>
     </div>
     <div class="tiers" id="tiers"></div>
+    <div class="quick">
+      <button type="button" data-do="addcomp">+ Guest ticket</button>
+      <button type="button" class="ghost" data-do="addcrew">+ Crew pass</button>
+      <button type="button" class="ghost" data-do="csv">Export CSV</button>
+      <button type="button" class="ghost" data-do="printtags">Print crew tags</button>
+    </div>
+    <div class="ovgrid">
+      <div>
+        <h2>Needs attention</h2>
+        <div class="card ovlist" id="attn"></div>
+      </div>
+      <div>
+        <h2>Latest orders <a href="#orders" class="more">See all</a></h2>
+        <div class="card ovlist" id="latest"></div>
+      </div>
+    </div>
+   </section>
 
-    <h2>Ticket settings</h2>
+   <section class="pane" data-pane="settings" role="tabpanel" hidden>
+    <p class="count">Prices, how many of each type to sell, when each type stops, and the total for the whole event. Changes apply to the ticket page as soon as you save.</p>
     <form class="card" id="setform" novalidate>
       <div class="sett" id="setrows"></div>
       <div class="sfoot">
@@ -140,8 +189,9 @@
       </div>
       <p class="msg" id="smsg"></p>
     </form>
+   </section>
 
-    <h2>Crew passes</h2>
+   <section class="pane" data-pane="crew" role="tabpanel" hidden>
     <div class="crewtools">
       <div><label for="cq">Search crew</label><input id="cq" type="search" placeholder="Name, role or code" autocomplete="off"></div>
       <button type="button" class="ghost" id="printtags">Print crew tags</button>
@@ -149,8 +199,9 @@
     </div>
     <p class="count" id="crewcount"></p>
     <div class="orders" id="crewlist"></div>
+   </section>
 
-    <h2>Orders</h2>
+   <section class="pane" data-pane="orders" role="tabpanel" hidden>
     <div class="tools">
       <div class="q"><label for="q">Search</label><input id="q" type="search" placeholder="Name, email, phone, code or reference" autocomplete="off"></div>
       <div><label for="ft">Type</label><select id="ft"><option value="">All types</option></select></div>
@@ -170,6 +221,7 @@
     </div>
     <p class="count" id="count"></p>
     <div class="orders" id="orders"></div>
+   </section>
   </main>
 </div>
 
@@ -546,8 +598,8 @@
     $("s-info").textContent = s.totalSold + " of " + s.total.toLocaleString("en-KE") + " places taken across all types. The public page shows prices and Sold out, never how many are left.";
     $("smsg").textContent = ""; setDirty = false;
   }
-  $("setform").addEventListener("input", () => { setDirty = true; $("smsg").textContent = ""; });
-  $("s-undo").onclick = () => { setDirty = false; renderSettings(true); };
+  $("setform").addEventListener("input", () => { setDirty = true; $("smsg").textContent = ""; badges(); });
+  $("s-undo").onclick = () => { setDirty = false; renderSettings(true); badges(); };
   $("setform").addEventListener("submit", async e => {
     e.preventDefault();
     const tiers = {};
@@ -561,7 +613,7 @@
     const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify({ action: "settings", total: $("s-total").value, tiers }) });
     $("s-save").disabled = false;
     if (!r.ok) { $("smsg").textContent = d.error || "Didn't save."; return; }
-    setDirty = false; toast("Settings saved. The ticket page uses them now.");
+    setDirty = false; badges(); toast("Settings saved. The ticket page uses them now.");
     await load();
   });
 
@@ -662,15 +714,85 @@
   });
 
   // ---------- login ----------
-  function render() { renderSummary(); renderSettings(); renderCrew(); renderOrders(); }
+  function render() { renderSummary(); renderSettings(); renderCrew(); renderOrders(); renderOverview(); badges(); }
+
+  // ---------- tabs ----------
+  const TABS = ["overview", "orders", "crew", "settings"];
+  function showTab(name, focus) {
+    if (!TABS.includes(name)) name = "overview";
+    document.querySelectorAll("#tabs [data-tab]").forEach(b => { const on = b.dataset.tab === name; b.setAttribute("aria-selected", on); b.tabIndex = on ? 0 : -1; });
+    document.querySelectorAll(".pane").forEach(p => p.hidden = p.dataset.pane !== name);
+    if (location.hash.slice(1) !== name) history.replaceState(null, "", "#" + name);
+    if (focus) document.querySelector('#tabs [data-tab="' + name + '"]').focus();
+    window.scrollTo({ top: 0 });
+  }
+  $("tabs").addEventListener("click", e => { const b = e.target.closest("[data-tab]"); if (b) showTab(b.dataset.tab); });
+  $("tabs").addEventListener("keydown", e => {
+    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+    const i = TABS.indexOf(location.hash.slice(1)), n = (i + (e.key === "ArrowRight" ? 1 : TABS.length - 1)) % TABS.length;
+    e.preventDefault(); showTab(TABS[n], true);
+  });
+  window.addEventListener("hashchange", () => showTab(location.hash.slice(1)));
+  // Buttons on the Overview that do the same as the ones in the other tabs.
+  document.querySelectorAll("[data-do]").forEach(b => b.onclick = () => $(b.dataset.do).click());
+  // "/" jumps to the order search.
+  document.addEventListener("keydown", e => {
+    if (e.key !== "/" || $("app").hidden || document.querySelector("dialog[open]") || /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
+    e.preventDefault(); showTab("orders"); $("q").focus();
+  });
+  window.addEventListener("beforeunload", e => { if (setDirty) { e.preventDefault(); e.returnValue = ""; } });
+
+  function badges() {
+    if (!data) return;
+    const orders = data.orders.filter(o => !o.test), probs = data.orders.filter(o => o.status === "problem").length;
+    const bo = $("b-orders"); bo.textContent = probs || orders.length || ""; bo.className = probs ? "alert" : "";
+    bo.title = probs ? probs + " need" + (probs === 1 ? "s" : "") + " a refund" : orders.length + " orders";
+    const crew = (data.crew || []).filter(c => !c.revokedAt).length;
+    $("b-crew").textContent = crew || "";
+    const bs = $("b-settings"); bs.className = setDirty ? "dot" : ""; bs.title = setDirty ? "Unsaved changes" : "";
+  }
+  // Opens the Orders tab with a search already typed in.
+  function openOrders(q, fs) {
+    $("q").value = q || ""; $("fs").value = fs || ""; $("ft").value = "";
+    renderOrders(); showTab("orders");
+  }
+
+  function renderOverview() {
+    const attn = $("attn"); attn.textContent = "";
+    const row = (title, sub, right, go, bad) => {
+      const a = el("a", "row" + (bad ? " bad" : "")); a.href = "#orders";
+      const l = el("div"); l.append(el("b", null, title)); if (sub) l.appendChild(el("small", null, sub));
+      a.append(l, el("div", "r", right));
+      a.onclick = e => { e.preventDefault(); go(); };
+      return a;
+    };
+    const probs = data.orders.filter(o => o.status === "problem");
+    const unchecked = data.orders.filter(o => o.status === "done" && !o.verified && !o.comp && !o.test);
+    const issuing = data.orders.filter(o => o.status === "issuing");
+    if (probs.length) attn.appendChild(row(probs.length + " paid but got no tickets", "Refund these in Paystack", "Open →", () => openOrders("", "problem"), true));
+    if (unchecked.length) attn.appendChild(row(unchecked.length + " payment" + (unchecked.length > 1 ? "s" : "") + " not checked with Paystack", "Confirm before the door", "Open →", () => unchecked.length === 1 ? openOrders(unchecked[0].ref) : openOrders("", "paid"), true));
+    if (issuing.length) attn.appendChild(row(issuing.length + " order" + (issuing.length > 1 ? "s" : "") + " still being made", "Usually clears in a minute", "Open →", () => openOrders(issuing[0].ref)));
+    data.summary.tiers.filter(t => t.on && t.open && t.left > 0 && t.left <= Math.max(5, Math.round(t.cap * 0.1)))
+      .forEach(t => attn.appendChild(row(t.name + ": only " + t.left + " left", "Raise the number in Settings if you want to sell more", "Settings →", () => showTab("settings"))));
+    if (!attn.children.length) attn.appendChild(el("div", "ok", "All good. Nothing needs you right now."));
+
+    const box = $("latest"); box.textContent = "";
+    const recent = data.orders.filter(o => !o.test).slice().sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 6);
+    if (!recent.length) box.appendChild(el("div", "ok", "No orders yet."));
+    recent.forEach(o => {
+      const live = o.tickets.filter(t => !t.voidAt).length;
+      box.appendChild(row(o.name, o.tierName + " × " + o.qty + " · " + when(o.at), o.comp ? "Guest" : money(o.price * (o.status === "done" ? live : o.qty)), () => openOrders(o.ref), o.status === "problem"));
+    });
+  }
   function lock(m) {
     key = ""; data = null; sessionStorage.removeItem(KEY); clearInterval(timer);
-    $("app").hidden = true; $("links").hidden = true; $("login").hidden = false; $("lmsg").textContent = m || "";
+    $("app").hidden = true; $("links").hidden = true; $("tabs").hidden = true; $("login").hidden = false; $("lmsg").textContent = m || "";
   }
   async function open() {
     if (!(await load())) return;
     sessionStorage.setItem(KEY, key);
-    $("login").hidden = true; $("app").hidden = false; $("links").hidden = false;
+    $("login").hidden = true; $("app").hidden = false; $("links").hidden = false; $("tabs").hidden = false;
+    showTab(location.hash.slice(1));
     clearInterval(timer); timer = setInterval(() => { if (!document.hidden && !document.querySelector("dialog[open]")) load(); }, 30000);
   }
   $("login").addEventListener("submit", e => { e.preventDefault(); key = $("key").value; $("lmsg").textContent = ""; open(); });
