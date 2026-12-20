@@ -8,39 +8,47 @@
 <meta name="theme-color" content="#14161C">
 <link rel="icon" type="image/png" href="/icon-256.png">
 <style>
+  @font-face { font-family:"Archivo"; src:url("/act1/lib/fonts/archivo-latin-wdth-normal.woff2") format("woff2"); font-weight:100 900; font-stretch:62% 125%; font-display:swap; }
   :root { --night:#14161C; --coal:#1D2028; --bone:#E7E2D9; --steel:#8C95A6; --red:#E5484D; --line:#3a3f4b; }
   * { box-sizing:border-box; margin:0; }
-  html { background:var(--night); color:var(--bone); font-family:"Helvetica Neue", Arial, sans-serif; -webkit-text-size-adjust:100%; }
+  html { background:var(--night); color:var(--bone); font-family:"Archivo", "Helvetica Neue", Arial, sans-serif; -webkit-text-size-adjust:100%; }
+  body { min-height:100vh; background:radial-gradient(120% 60% at 50% 0%, #1f2330 0%, var(--night) 60%); }
   .wrap { width:min(560px, 100% - 32px); margin:0 auto; padding:24px 0 60px; }
-  h1 { font-size:18px; letter-spacing:.2em; text-transform:uppercase; margin-bottom:18px; }
+  h1 { font-size:22px; font-weight:900; font-stretch:125%; letter-spacing:.08em; text-transform:uppercase; margin-bottom:20px; display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; }
+  h1::before { content:"✦"; color:var(--red); font-size:14px; text-shadow:0 0 12px rgba(229,72,77,.7); }
   h1 span { color:var(--red); }
-  .card { background:var(--coal); border:1px solid var(--line); border-radius:14px; padding:18px; margin-bottom:16px; }
+  h1 small { font-size:11px; font-weight:600; font-stretch:100%; letter-spacing:.3em; color:var(--steel); margin-left:auto; }
+  .card { background:var(--coal); border:1px solid var(--line); border-radius:16px; padding:18px; margin-bottom:16px; }
   label { display:block; font-size:12px; letter-spacing:.14em; text-transform:uppercase; color:var(--steel); margin-bottom:6px; }
   input { width:100%; font:inherit; font-size:22px; color:var(--bone); background:var(--night); border:1px solid var(--line); border-radius:10px; padding:14px; }
   input#code { font-family:ui-monospace, Menlo, Consolas, monospace; letter-spacing:.08em; text-transform:uppercase; }
   input:focus { outline:none; border-color:var(--red); }
   .row { display:flex; gap:10px; margin-top:12px; }
-  button { flex:1; font:inherit; font-weight:700; font-size:16px; letter-spacing:.08em; text-transform:uppercase; border:0; border-radius:10px; padding:16px; cursor:pointer; background:var(--red); color:#fff; }
+  button { flex:1; font:inherit; font-weight:800; font-size:15px; letter-spacing:.14em; text-transform:uppercase; border:0; border-radius:12px; padding:16px; cursor:pointer; background:var(--red); color:#fff; }
   button.ghost { background:transparent; color:var(--bone); border:1px solid var(--line); }
   .res { border-radius:14px; padding:22px; margin-bottom:16px; text-align:center; }
-  .res b { display:block; font-size:30px; letter-spacing:.06em; margin-bottom:6px; }
+  .res { border-radius:16px; }
+  .res b { display:block; font-size:30px; font-weight:900; font-stretch:125%; letter-spacing:.04em; margin-bottom:6px; }
   .ok { background:#14361f; border:2px solid #34c759; }
   .bad { background:#3d1517; border:2px solid var(--red); }
   .warn { background:#3a2e12; border:2px solid #d9a441; }
   .crew { background:#13284a; border:2px solid #6ea8fe; }
   .stats { display:grid; grid-template-columns:repeat(2, 1fr); gap:10px; font-size:14px; color:var(--steel); }
-  .stats b { display:block; color:var(--bone); font-size:22px; }
+  .stats { font-size:11px; letter-spacing:.16em; text-transform:uppercase; }
+  .stats b { display:block; color:var(--bone); font-size:26px; font-weight:800; font-stretch:115%; letter-spacing:0; margin-top:4px; font-variant-numeric:tabular-nums; }
   .msg { font-size:14px; color:#ff8f92; margin-top:8px; min-height:1em; }
   [hidden] { display:none !important; }
-  button.scanbtn { width:100%; padding:20px; font-size:18px; margin-bottom:16px; }
+  button.scanbtn { width:100%; padding:22px; font-size:18px; font-weight:900; font-stretch:125%; letter-spacing:.12em; margin-bottom:16px; border-radius:16px; box-shadow:0 14px 40px -14px rgba(229,72,77,.65); }
+  button.scanbtn::before { content:"✦ "; font-size:13px; vertical-align:2px; }
   .scan { position:fixed; inset:0; z-index:20; background:#000; display:flex; flex-direction:column; }
   .scan video { flex:1; width:100%; min-height:0; object-fit:cover; background:#000; }
-  .scan .frame { position:absolute; left:50%; top:42%; width:min(68vw, 46vh); aspect-ratio:1; transform:translate(-50%, -50%); border:3px solid rgba(255,255,255,.85); border-radius:22px; box-shadow:0 0 0 100vmax rgba(0,0,0,.35); pointer-events:none; }
-  .scan .hint { position:absolute; left:0; right:0; top:14px; text-align:center; font-size:14px; letter-spacing:.12em; text-transform:uppercase; color:#fff; text-shadow:0 1px 4px #000; }
-  .scan .bar { display:flex; gap:10px; padding:12px 14px calc(12px + env(safe-area-inset-bottom)); background:var(--night); }
+  .scan .frame { position:absolute; left:50%; top:42%; width:min(68vw, 46vh); aspect-ratio:1; transform:translate(-50%, -50%); border:3px solid rgba(231,226,217,.9); border-radius:22px; box-shadow:0 0 0 100vmax rgba(20,22,28,.45), 0 0 30px rgba(229,72,77,.45), inset 0 0 30px rgba(229,72,77,.25); pointer-events:none; }
+  .scan .hint { position:absolute; left:0; right:0; top:14px; text-align:center; font-size:13px; font-weight:700; letter-spacing:.2em; text-transform:uppercase; color:var(--bone); text-shadow:0 1px 4px #000; }
+  .scan .hint::before { content:"✦ "; color:var(--red); }
+  .scan .bar { display:flex; gap:10px; padding:12px 14px calc(12px + env(safe-area-inset-bottom)); background:var(--night); border-top:1px solid var(--line); position:relative; z-index:2; }
   .scan .bar .count { flex:1.4; align-self:center; font-size:13px; color:var(--steel); text-align:center; }
   .scan .flash { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:24px; gap:8px; font-size:18px; }
-  .scan .flash b { font-size:44px; letter-spacing:.06em; }
+  .scan .flash b { font-size:46px; font-weight:900; font-stretch:125%; letter-spacing:.03em; line-height:1; }
   .scan .flash.ok { background:rgba(20,110,50,.94); border:0; }
   .scan .flash.bad { background:rgba(170,25,32,.94); border:0; }
   .scan .flash.warn { background:rgba(150,105,20,.95); border:0; }
@@ -49,11 +57,11 @@
 </head>
 <body>
 <div class="wrap">
-  <h1>NOCTRA <span>Act 1</span> · Door</h1>
+  <h1>NOCTRA <span>Act 1</span> <small>Door</small></h1>
 
   <div class="card" id="login" hidden>
     <p style="margin:0 0 12px;font-size:14px;color:var(--steel)">Log in with your staff account to open the door scanner.</p>
-    <div class="row"><a href="/staff/?next=/act1/door/" style="flex:1;text-align:center;text-decoration:none;font-weight:700;letter-spacing:.06em;text-transform:uppercase;background:var(--red);color:#fff;border-radius:10px;padding:14px">Log in</a></div>
+    <div class="row"><a href="/staff/?next=/act1/door/" style="flex:1;text-align:center;text-decoration:none;font-weight:700;letter-spacing:.06em;text-transform:uppercase;background:var(--red);color:#fff;border-radius:12px;padding:14px">Log in</a></div>
     <p class="msg" id="lmsg"></p>
   </div>
 
