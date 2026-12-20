@@ -724,8 +724,8 @@
     if (o.email) who.appendChild(el("div", null, o.email));
     if (o.phone) who.appendChild(el("div", null, o.phone));
     if (o.note) who.appendChild(el("div", null, "“" + o.note + "”"));
-    const amount = o.comp ? "Free" : money(o.price * (o.status === "done" ? live.length : o.qty));
-    meta.append(el("b", null, amount), el("div", null, o.tierName + " × " + o.qty), el("div", null, when(o.at)), el("div", null, o.ref));
+    const amount = o.comp ? "Free" : money(o.paid != null ? o.paid : o.price * (o.status === "done" ? live.length : o.qty));
+    meta.append(el("b", null, amount), el("div", null, o.multi ? o.tierName : o.tierName + " × " + o.qty), el("div", null, when(o.at)), el("div", null, o.ref));
     if (o.editedAt) meta.appendChild(el("div", null, "Edited " + when(o.editedAt)));
     head.append(who, meta); card.appendChild(head);
     if (o.status === "problem") card.appendChild(el("div", "warn", o.message || "Paid but no tickets were made. Refund this payment in Paystack."));
@@ -801,7 +801,7 @@
       b.disabled = true;
     }
     try {
-      const total = o.comp ? "Guest list" : o.test ? "" : money(o.price * live.length);
+      const total = o.comp ? "Guest list" : o.test ? "" : money(o.paid != null ? o.paid : o.price * live.length);
       const m = await ticketMail({ tickets: liveT.map(t => ({ code: t.code, tierName: t.tierName })), name: o.name, ref: o.ref, email: o.email, test: o.test, total });
       const r = await fetch("https://api.emailjs.com/api/v1.0/email/send", { method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify(Object.assign({}, EMAILJS, { template_params: {
@@ -817,8 +817,8 @@
   $("csv").onclick = () => {
     const rows = [["Code", "Type", "Name", "Email", "Phone", "Price", "Order", "Bought", "Status", "Checked in", "Cancelled", "Note"]];
     data.orders.filter(matches).forEach(o => {
-      if (!o.tickets.length) rows.push(["", o.tierName, o.name, o.email, o.phone, o.price * o.qty, o.ref, o.at, o.status === "problem" ? "Needs refund" : o.status, "", "", o.message]);
-      o.tickets.forEach(t => rows.push([t.code, t.tierName, o.name, o.email, o.phone, o.comp || o.test ? 0 : o.price, o.ref, o.at,
+      if (!o.tickets.length) rows.push(["", o.tierName, o.name, o.email, o.phone, o.paid != null ? o.paid : o.price * o.qty, o.ref, o.at, o.status === "problem" ? "Needs refund" : o.status, "", "", o.message]);
+      o.tickets.forEach(t => rows.push([t.code, t.tierName, o.name, o.email, o.phone, o.comp || o.test ? 0 : (t.price != null ? t.price : o.price), o.ref, o.at,
         o.test ? "Test" : o.comp ? "Guest list" : "Paid", t.usedAt || "", t.voidAt ? t.voidAt + (t.voidReason ? " (" + t.voidReason + ")" : "") : "", o.note]));
     });
     const cell = v => { let s = String(v == null ? "" : v); if (/^[=+\-@]/.test(s)) s = "'" + s; return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
@@ -845,7 +845,7 @@
   let editing = null;
   function editOrder(o) {
     editing = o;
-    $("e-ref").textContent = o.ref + " · " + o.tierName + " × " + o.qty;
+    $("e-ref").textContent = o.ref + " · " + (o.multi ? o.tierName : o.tierName + " × " + o.qty);
     $("e-name").value = o.name || ""; $("e-email").value = o.email || ""; $("e-phone").value = o.phone || ""; $("e-note").value = o.note || "";
     $("e-email").required = !o.comp;
     $("emsg").textContent = ""; $("ego").disabled = false;
@@ -881,7 +881,7 @@
   function showDiff() {
     if (!moving) return;
     const to = data.summary.tiers.find(x => x.id === $("t-tier").value);
-    const paid = moving.o.comp || moving.o.test ? 0 : moving.o.price;
+    const paid = moving.o.comp || moving.o.test ? 0 : (moving.t.price != null ? moving.t.price : moving.o.price);
     if (!to) { $("t-diff").textContent = "Every other type is full."; return; }
     if (!paid) { $("t-diff").textContent = "Guest list ticket: no money involved."; return; }
     const diff = to.price - paid;
@@ -1532,7 +1532,7 @@
     if (!recent.length) box.appendChild(el("div", "ok", "No orders yet."));
     recent.forEach(o => {
       const live = o.tickets.filter(t => !t.voidAt).length;
-      box.appendChild(row(o.name, o.tierName + " × " + o.qty + " · " + when(o.at), o.comp ? "Guest" : money(o.price * (o.status === "done" ? live : o.qty)), () => openOrders(o.ref), o.status === "problem"));
+      box.appendChild(row(o.name, (o.multi ? o.tierName : o.tierName + " × " + o.qty) + " · " + when(o.at), o.comp ? "Guest" : money(o.paid != null ? o.paid : o.price * (o.status === "done" ? live : o.qty)), () => openOrders(o.ref), o.status === "problem"));
     });
   }
   function lock(m) {

@@ -253,8 +253,21 @@
   .kick::before { content:"✦ "; font-size:9px; vertical-align:2px; }
   .hrule { display:block; width:34px; height:2px; margin:10px 0 14px; background:var(--red); box-shadow:0 0 8px rgba(229,72,77,.8); }
   section[id] { scroll-margin-top:16px; }
-  .tier::after { content:"✦"; position:absolute; top:14px; right:16px; color:var(--red); font-size:12px; opacity:.85; }
-  .tier:has(.badge)::after { display:none; }
+  .tier .ck { position:absolute; top:18px; right:16px; width:24px; height:24px; border-radius:50%; border:1.5px solid var(--line); display:grid; place-items:center; font-size:13px; font-weight:900; color:#fff; transition:background .15s, border-color .15s, box-shadow .15s; }
+  .tier:hover:not(:disabled) .ck { border-color:var(--red); }
+  .tier[aria-pressed="true"] .ck { background:var(--red); border-color:var(--red); box-shadow:0 0 14px rgba(229,72,77,.6); }
+  .tier[aria-pressed="true"] .ck::before { content:"✓"; }
+  .lines .line { display:grid; grid-template-columns:1fr auto auto; align-items:center; gap:14px; padding:12px 0; border-bottom:1px solid var(--line); }
+  .lines .line:first-child { border-top:1px solid var(--line); }
+  .lines .ln b { display:block; font-weight:800; font-stretch:110%; text-transform:uppercase; letter-spacing:.04em; font-size:16px; }
+  .lines .ln b::before { content:"✦ "; color:var(--red); font-size:11px; vertical-align:2px; }
+  .lines .ln small { color:var(--steel); font-size:13px; }
+  .lines .lt { min-width:96px; text-align:right; font-weight:800; font-variant-numeric:tabular-nums; }
+  .lines .qty button:disabled { opacity:.35; cursor:not-allowed; }
+  .lines .qty button { width:40px; height:40px; }
+  .lines:empty::before { content:"Tick a ticket type above."; color:var(--steel); font-size:15px; }
+  .lhint { color:var(--steel); font-size:13px; margin-top:10px; }
+  @media (max-width:520px) { .lines .line { grid-template-columns:1fr auto; } .lines .lt { grid-column:1 / -1; text-align:left; min-width:0; color:var(--steel); font-weight:600; font-size:13px; margin-top:-6px; } }
   .tier[aria-pressed="true"] { background:linear-gradient(180deg, rgba(229,72,77,.09), transparent 55%), var(--coal); }
   .pay:not(:disabled) { box-shadow:0 0 26px -4px rgba(229,72,77,.65); }
   .pay:not(:disabled)::before { content:"✦ "; }
@@ -309,23 +322,23 @@
   <section id="buy">
     <p class="kick">Get in</p>
     <h2>Tickets</h2><i class="hrule" aria-hidden="true"></i>
-    <p class="sub">Early Bird first. When it sells out or ends<span id="ebends"> on 28 February</span>, Regular opens.</p>
+    <p class="sub">Early Bird first. When it sells out or ends<span id="ebends"> on 28 February</span>, Regular opens. Tick one or more ticket types; up to 5 tickets per order.</p>
     <div id="closed" hidden style="border:1px solid #3a3f4b;border-radius:16px;padding:22px;margin:18px 0;text-align:center"><b style="display:block;font-size:18px;letter-spacing:.08em;text-transform:uppercase;margin-bottom:8px">Ticket sales are closed</b><p style="margin:0;color:#8C95A6"></p></div>
     <div class="tiers" id="tiers">
       <button type="button" class="tier" data-tier="early" aria-pressed="false">
-        <span class="badge">Early Bird</span>
+        <span class="badge">Early Bird</span><span class="ck" aria-hidden="true"></span>
         <span class="nm">Early Bird</span>
         <span class="pr"><small>KSh</small>1,000</span>
         <ul><li>Entry to Act 1</li><li id="ebuntil">Limited, until 28 Feb 2027</li></ul>
         <span class="bar"><i></i></span><span class="left">&nbsp;</span>
       </button>
-      <button type="button" class="tier" data-tier="regular" aria-pressed="false">
+      <button type="button" class="tier" data-tier="regular" aria-pressed="false"><span class="ck" aria-hidden="true"></span>
         <span class="nm">Regular</span>
         <span class="pr"><small>KSh</small>1,500</span>
         <ul><li>Entry to Act 1</li><li>Opens after Early Bird</li></ul>
         <span class="bar"><i></i></span><span class="left">&nbsp;</span>
       </button>
-      <button type="button" class="tier" data-tier="vip" aria-pressed="false">
+      <button type="button" class="tier" data-tier="vip" aria-pressed="false"><span class="ck" aria-hidden="true"></span>
         <span class="nm">VIP</span>
         <span class="pr"><small>KSh</small>3,000</span>
         <ul><li>Fast-lane entry</li><li>VIP area</li><li>Limited NOCTRA Act 1 piece</li></ul>
@@ -334,11 +347,10 @@
     </div>
 
     <form class="buy" id="buyform" novalidate hidden>
-      <div class="full"><label>Ticket</label><div id="pick" style="font-size:18px;font-weight:700">Pick a ticket above</div></div>
+      <div class="full"><label>Your tickets</label><div class="lines" id="lines"></div><p class="lhint" id="lhint">Tick more ticket types above to add them to this order.</p></div>
       <div><label for="name">Full name</label><input id="name" name="name" autocomplete="name" required maxlength="80"></div>
       <div><label for="phone">Phone</label><input id="phone" name="phone" type="tel" autocomplete="tel" placeholder="0712 345 678" required maxlength="16"></div>
       <div class="full"><label for="email">Email (your tickets are sent here)</label><input id="email" name="email" type="email" autocomplete="email" required maxlength="120"></div>
-      <div><label>How many</label><div class="qty"><button type="button" id="minus" aria-label="One less">−</button><output id="qty">1</output><button type="button" id="plus" aria-label="One more">+</button></div></div>
       <div class="total full"><span>Total</span><b id="total">KSh 0</b></div>
       <div class="full"><button class="pay" id="paybtn" type="submit" disabled>Pick a ticket</button></div>
       <p class="msg full" id="paused" hidden>Ticket sales open shortly. Check back soon.</p>
@@ -434,11 +446,15 @@
   }
   tick(); setInterval(tick, 1000);
 
-  // Tiers
-  let tier = null, qty = 1, tiers = {};
+  // Tiers: buyers tick one or more ticket types; each ticked type has its own quantity. One payment for all.
+  const MAXQ = 5;
+  let cart = {}, tiers = {};
   // A live card key must be matched by a live key on the server, or a paid order could not be checked.
   let salesOpen = false, liveKey = false;
   const form = $("buyform");
+  const picked = () => Object.keys(cart).filter(id => cart[id] > 0);
+  const count = () => picked().reduce((a, id) => a + cart[id], 0);
+  const totalOf = () => picked().reduce((a, id) => a + (PRICES[id] || 0) * cart[id], 0);
   function render() {
     document.querySelectorAll(".tier").forEach(b => {
       const t = tiers[b.dataset.tier];
@@ -451,16 +467,17 @@
         : t.waiting ? "Opens after Early Bird"
         : !t.open ? "Not on sale"
         : t.until && t.id !== "early" ? "On sale until " + day(t.until) : "On sale";
-      if (!t.open && tier === b.dataset.tier) choose(null);
+      if (!t.open && cart[b.dataset.tier]) delete cart[b.dataset.tier];
     });
+    paint();
   }
   // Ticket types staff added on the admin page get a card like the built-in ones.
   function cardFor(t) {
     let b = document.querySelector('.tier[data-tier="' + CSS.escape(t.id) + '"]');
     if (!b) {
       b = document.createElement("button"); b.type = "button"; b.className = "tier"; b.dataset.tier = t.id; b.setAttribute("aria-pressed", "false");
-      b.innerHTML = '<span class="nm"></span><span class="pr"></span><ul></ul><span class="bar"><i></i></span><span class="left">&nbsp;</span>';
-      b.addEventListener("click", () => { choose(t.id); if (matchMedia("(max-width:860px)").matches) $("buyform").scrollIntoView({ behavior: "smooth", block: "start" }); });
+      b.innerHTML = '<span class="ck" aria-hidden="true"></span><span class="nm"></span><span class="pr"></span><ul></ul><span class="bar"><i></i></span><span class="left">&nbsp;</span>';
+      b.addEventListener("click", () => toggle(t.id));
       $("tiers").appendChild(b);
     }
     b.querySelector(".nm").textContent = t.name;
@@ -470,6 +487,7 @@
     return b;
   }
   const day = d => new Date(d).toLocaleDateString("en-KE", { timeZone: "Africa/Nairobi", day: "numeric", month: "short", year: "numeric" });
+  let firstLoad = true;
   async function loadTiers() {
     try {
       const r = await fetch("/api/tickets", { cache: "no-store" });
@@ -486,33 +504,55 @@
       showClosed(d.closed, d.closedMessage);
       $("paused").hidden = salesOpen;
       render();
-      if (!tier) { const first = d.tiers.find(t => t.open); if (first) choose(first.id); }
+      if (firstLoad && !picked().length) { const first = d.tiers.find(t => t.open); if (first) { cart[first.id] = 1; paint(); } }
+      firstLoad = false;
     } catch (e) {
       document.querySelectorAll(".tier .left").forEach(el => el.textContent = "Couldn't load. Refresh to try again.");
     }
   }
-  function choose(id) {
-    tier = id;
-    document.querySelectorAll(".tier").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.tier === id)));
-    form.hidden = !id || !$("closed").hidden;
-    $("pick").textContent = id ? NAMES[id] + " · " + money(PRICES[id]) + " each" : "Pick a ticket above";
+  const maxFor = id => Math.max(0, Math.min(MAXQ, tiers[id] ? tiers[id].max : MAXQ));
+  function toggle(id) {
+    if (cart[id]) delete cart[id];
+    else if (count() >= MAXQ) { msg("You can buy up to " + MAXQ + " tickets in one order. Lower one first.", true); return; }
+    else cart[id] = 1;
+    msg(""); paint();
+  }
+  function step(id, by) {
+    const n = (cart[id] || 0) + by;
+    if (n <= 0) delete cart[id];
+    else if (n <= maxFor(id) && count() + by <= MAXQ) cart[id] = n;
+    paint();
+  }
+  function paint() {
+    document.querySelectorAll(".tier").forEach(b => b.setAttribute("aria-pressed", String(!!cart[b.dataset.tier])));
+    form.hidden = !$("closed").hidden;
+    const box = $("lines"); box.textContent = "";
+    const ids = Object.keys(tiers).filter(id => cart[id] > 0); // same order as the cards
+    ids.forEach(id => {
+      const row = document.createElement("div"); row.className = "line";
+      const ln = document.createElement("div"); ln.className = "ln";
+      const b = document.createElement("b"); b.textContent = NAMES[id] || id;
+      const sm = document.createElement("small"); sm.textContent = money(PRICES[id]) + " each";
+      ln.append(b, sm);
+      const q = document.createElement("div"); q.className = "qty";
+      const minus = document.createElement("button"); minus.type = "button"; minus.textContent = "−"; minus.setAttribute("aria-label", "One less " + (NAMES[id] || id)); minus.onclick = () => step(id, -1);
+      const out = document.createElement("output"); out.textContent = cart[id];
+      const plus = document.createElement("button"); plus.type = "button"; plus.textContent = "+"; plus.setAttribute("aria-label", "One more " + (NAMES[id] || id)); plus.onclick = () => step(id, 1);
+      plus.disabled = cart[id] >= maxFor(id) || count() >= MAXQ;
+      q.append(minus, out, plus);
+      const lt = document.createElement("div"); lt.className = "lt"; lt.textContent = money((PRICES[id] || 0) * cart[id]);
+      row.append(ln, q, lt); box.appendChild(row);
+    });
+    $("lhint").textContent = count() >= MAXQ ? "That's the most for one order (" + MAXQ + " tickets)." : ids.length ? "Tick more ticket types above to add them to this order." : "";
     update();
   }
-  function maxQty() { return tier && tiers[tier] ? Math.max(1, Math.min(5, tiers[tier].max)) : 5; }
   function update() {
-    qty = Math.max(1, Math.min(qty, maxQty()));
-    $("qty").textContent = qty;
-    const total = tier ? PRICES[tier] * qty : 0;
+    const total = totalOf(), n = count();
     $("total").textContent = money(total);
-    $("paybtn").disabled = !tier || !salesOpen;
-    $("paybtn").textContent = !salesOpen ? "Sales open shortly" : tier ? "Pay " + money(total) : "Pick a ticket";
+    $("paybtn").disabled = !n || !salesOpen;
+    $("paybtn").textContent = !salesOpen ? "Sales open shortly" : n ? "Pay " + money(total) + " · " + n + " ticket" + (n > 1 ? "s" : "") : "Pick a ticket";
   }
-  document.querySelectorAll(".tier").forEach(b => b.addEventListener("click", () => {
-    choose(b.dataset.tier);
-    if (matchMedia("(max-width:860px)").matches) form.scrollIntoView({ behavior: "smooth", block: "start" });
-  }));
-  $("minus").onclick = () => { qty--; update(); };
-  $("plus").onclick = () => { qty++; update(); };
+  document.querySelectorAll(".tier").forEach(b => b.addEventListener("click", () => toggle(b.dataset.tier)));
 
   // Staff can close ticket sales on the admin page: the buy form goes and their message shows.
   function showClosed(closed, text) {
@@ -540,7 +580,7 @@
       const [firstName, ...rest] = o.name.split(/\s+/);
       new PaystackPop().newTransaction({ key: PAYSTACK_PUBLIC_KEY, email: o.email, amount: o.amount * 100, currency: "KES", reference: o.ref,
         phone: intlPhone(o.phone), firstName, lastName: rest.join(" ") || undefined,
-        metadata: { act1: { tier: o.tier, qty: o.qty, name: o.name, phone: o.phone, email: o.email }, custom_fields: [cf("Event", "Act 1 · 17 Apr 2027"), cf("Ticket", NAMES[o.tier] + " x" + o.qty), cf("Name", o.name), cf("Phone", o.phone)] },
+        metadata: { act1: { items: o.items, tier: o.items[0].tier, qty: o.qty, name: o.name, phone: o.phone, email: o.email }, custom_fields: [cf("Event", "Act 1 · 17 Apr 2027"), cf("Ticket", o.items.map(i => (NAMES[i.tier] || i.tier) + " x" + i.qty).join(", ")), cf("Name", o.name), cf("Phone", o.phone)] },
         onSuccess: r => res(r), onCancel: () => rej(new Error("closed")), onError: e => rej(new Error((e && e.message) || "The payment window had a problem. Try again.")) });
     }));
   }
@@ -587,19 +627,21 @@
 
   form.addEventListener("submit", async e => {
     e.preventDefault();
-    if (!tier || !salesOpen) return;
+    if (!count() || !salesOpen) return;
     const name = $("name").value.trim(), email = $("email").value.trim();
     const phone = $("phone").value.replace(/[\s-]/g, "");
     if (name.length < 2) return msg("Please enter your name.", true);
     if (!/^(\+?254|0)[17]\d{8}$/.test(phone)) return msg("Please enter a valid Kenyan phone number, e.g. 0712 345 678.", true);
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return msg("Please enter a valid email address.", true);
-    const o = { tier, qty, name, email, phone, amount: PRICES[tier] * qty, ref: newRef() };
-    const body = { action: "buy", tier: o.tier, qty: o.qty, name: o.name, email: o.email, phone: o.phone, ref: o.ref, testMode: PAYSTACK_TEST };
+    const items = Object.keys(tiers).filter(id => cart[id] > 0).map(id => ({ tier: id, qty: cart[id] }));
+    const o = { items, qty: count(), name, email, phone, amount: totalOf(), ref: newRef() };
+    const body = { action: "buy", items, name: o.name, email: o.email, phone: o.phone, ref: o.ref, testMode: PAYSTACK_TEST };
     $("paybtn").disabled = true; msg("Opening payment…");
     // Sales may have been closed (or prices changed) since the page loaded.
     await loadTiers();
-    if (!salesOpen || !tiers[tier] || !tiers[tier].open) { update(); return msg("Sorry, this ticket isn't on sale right now.", true); }
-    o.amount = PRICES[tier] * qty;
+    const off = items.find(i => !tiers[i.tier] || !tiers[i.tier].open);
+    if (!salesOpen || off) { paint(); return msg("Sorry, " + (off ? (NAMES[off.tier] || "this ticket") + " isn't" : "tickets aren't") + " on sale right now.", true); }
+    o.amount = items.reduce((a, i) => a + PRICES[i.tier] * i.qty, 0);
     let d;
     try {
       await payWithPaystack(o);
@@ -616,12 +658,13 @@
     if (!d) msg("Payment received. Creating your tickets…");
     try {
       if (!d) d = await claimPaid(body);
-      const saved = d.tickets.map(code => ({ code, tier: d.tier, tierName: d.tierName, name: d.name, test: d.test, at: Date.now() }));
+      const ty = c => (d.types && d.types[c]) || { tier: d.tier, tierName: d.tierName };
+      const saved = d.tickets.map(code => ({ code, tier: ty(code).tier, tierName: ty(code).tierName, name: d.name, test: d.test, at: Date.now() }));
       store(saved.concat(stored()));
       showMine(d.tickets);
       msg("Done. Your " + (d.qty > 1 ? d.qty + " tickets are" : "ticket is") + " below and on the way to " + o.email + ".");
       if (!d.emailed) emailTickets(o, d); // the server emails them when it can; this is the fallback
-      form.reset(); qty = 1; loadTiers();
+      form.reset(); cart = {}; firstLoad = true; loadTiers();
       $("mine").scrollIntoView({ behavior: "smooth" });
     } catch (err) {
       msg(err.message + " Your payment reference is " + o.ref + ". Keep it and email noctranbo@gmail.com.", true);
@@ -631,7 +674,7 @@
   // Back-up email from this browser, same pass-style cards as the server email (act1/lib/ticket-mail.js).
   async function emailTickets(o, d) {
     try {
-      const m = await ticketMail({ tickets: d.tickets.map(code => ({ code, tierName: d.tierName })), name: o.name, ref: o.ref, email: o.email, test: d.test, total: d.test ? "" : money(d.total) });
+      const m = await ticketMail({ tickets: d.tickets.map(code => ({ code, tierName: (d.types && d.types[code] || {}).tierName || d.tierName })), name: o.name, ref: o.ref, email: o.email, test: d.test, total: d.test ? "" : money(d.total) });
       await fetch("https://api.emailjs.com/api/v1.0/email/send", { method: "POST", headers: { "Content-Type": "application/json" }, keepalive: true,
         body: JSON.stringify(Object.assign({}, EMAILJS, { template_params: {
           email: o.email, to_email: o.email, user_email: o.email, reply_to: "noctranbo@gmail.com",

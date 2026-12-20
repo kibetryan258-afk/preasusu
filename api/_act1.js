@@ -2,7 +2,7 @@
 // Files starting with "_" are not routes on Vercel.
 // Storage: the kv table in Turso (see _db.js), one JSON row per path. Paths:
 //   act1/tickets/<tier>/<code>.json  one per ticket
-//   act1/refs/<paystack ref>.json    one per payment: {status:"issuing"|"done"|"problem", tickets?}
+//   act1/refs/<paystack ref>.json    one per payment: {status:"issuing"|"done"|"problem", items:[{tier,qty,each}], tickets?}
 //   act1/used/<code>.json            written at the door when a ticket is scanned in
 //   act1/void/<tier>/<code>.json     a cancelled ticket (refunded): frees its place, the door refuses it
 //   act1/crew/<code>.json            a crew pass (CR- code): lets its holder in and out, uses no ticket place
@@ -256,19 +256,46 @@ export async function verifyPaystack(ref) {
 const clean = (s, n) => String(s || "").replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, n);
 
 // Checks a buyer's details. Returns an error message, or the cleaned order.
+// An order can hold several ticket types: items [{tier, qty}]. Older callers send one tier and qty.
 export async function checkOrder(b, cfg) {
   cfg = cfg || await loadSettings();
-  const tier = String(b.tier || "");
-  const T = Object.prototype.hasOwnProperty.call(cfg.tiers, tier) ? cfg.tiers[tier] : null;
-  const qty = Math.floor(Number(b.qty));
+  let list = b.items;
+  if (typeof list === "string") { try { list = JSON.parse(list); } catch { list = null; } }
+  if (!Array.isArray(list)) list = [{ tier: b.tier, qty: b.qty }];
+  const want = new Map();
+  for (const it of list.slice(0, 12)) {
+    const tier = String((it && it.tier) || "");
+    if (!Object.prototype.hasOwnProperty.call(cfg.tiers, tier)) return { error: "Pick a ticket type." };
+    const n = Math.floor(Number(it.qty));
+    if (!(n >= 1 && n <= MAX_QTY)) return { error: `You can buy 1 to ${MAX_QTY} tickets at a time.` };
+    want.set(tier, (want.get(tier) || 0) + n);
+  }
+  const items = [...want].map(([tier, qty]) => ({ tier, qty }));
+  const qty = items.reduce((a, i) => a + i.qty, 0);
   const name = clean(b.name, 80), email = clean(b.email, 120), phone = clean(b.phone, 20), ref = clean(b.ref, 64);
-  if (!T) return { error: "Pick a ticket type." };
-  if (!(qty >= 1 && qty <= MAX_QTY)) return { error: `You can buy 1 to ${MAX_QTY} tickets at a time.` };
+  if (!items.length) return { error: "Pick a ticket type." };
+  if (qty > MAX_QTY) return { error: `You can buy up to ${MAX_QTY} tickets at a time.` };
   if (name.length < 2) return { error: "Enter your name." };
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "Enter a valid email." };
   if (!/^\+?[0-9 ]{9,15}$/.test(phone)) return { error: "Enter a valid phone number." };
   if (!/^ACT1-[A-Za-z0-9-]{6,40}$/.test(ref)) return { error: "Missing payment reference." };
-  return { order: { tier, qty, name, email, phone, ref } };
+  return { order: { tier: items[0].tier, qty, items, name, email, phone, ref } };
+}
+
+// An order's ticket types with the price paid for each: [{tier, qty, each}]. Older orders have one type.
+export const itemsOf = rec => Array.isArray(rec.items) && rec.items.length ? rec.items : [{ tier: rec.tier, qty: rec.qty, each: rec.each }];
+// "Early Bird" for one type, "Early Bird ×2 + VIP ×1" for several.
+export function itemsLabel(rec, cfg) {
+  const its = itemsOf(rec), nm = t => (cfg.tiers[t] || {}).name || t;
+  return its.length > 1 ? its.map(i => `${nm(i.tier)} ×${i.qty}`).join(" + ") : nm(its[0].tier);
+}
+// The price paid for one ticket that is now of this type (a ticket moved to another type keeps the order's average).
+export function priceIn(rec, tier, cfg) {
+  const its = itemsOf(rec), each = i => Number(i.each) || (cfg.tiers[i.tier] || {}).price || 0;
+  const it = its.find(i => i.tier === tier);
+  if (it) return each(it);
+  const n = its.reduce((a, i) => a + (Number(i.qty) || 0), 0) || 1;
+  return Math.round(its.reduce((a, i) => a + each(i) * (Number(i.qty) || 0), 0) / n);
 }
 
 const sameEmail = (a, b) => String(a || "").trim().toLowerCase() === String(b || "").trim().toLowerCase();
@@ -280,11 +307,18 @@ const emailOk = (rec, email) => sameEmail(rec.email, email) || (!!rec.payEmail &
 // Returns { status, body } for the HTTP reply.
 export async function issue(o, { paid = null, testMode = true } = {}) {
   const cfg = await loadSettings();
-  const T = cfg.tiers[o.tier];
-  if (!T) return { status: 400, body: { error: "That ticket type no longer exists." } };
-  const price = T.price;
+  const want = o.items && o.items.length ? o.items : [{ tier: o.tier, qty: o.qty }];
+  if (want.some(i => !cfg.tiers[i.tier])) return { status: 400, body: { error: "That ticket type no longer exists." } };
+  const items = want.map(i => ({ tier: i.tier, qty: i.qty, each: cfg.tiers[i.tier].price }));
+  const total = items.reduce((a, i) => a + i.each * i.qty, 0), qty = items.reduce((a, i) => a + i.qty, 0);
+  const one = items.length === 1;
   const refPath = `act1/refs/${o.ref}.json`;
-  const answer = rec => { const each = rec.each || price; return { status: 200, body: { ok: true, tier: o.tier, tierName: T.name, price: each, qty: rec.tickets.length, total: each * rec.tickets.length, name: rec.name, tickets: rec.tickets, verified: !!rec.verified, test: !!rec.test, emailed: !!rec.emailedAt } }; };
+  const answer = rec => {
+    const its = itemsOf(rec), types = {};
+    for (const c of rec.tickets) { const t = tierOfCode(c, cfg) || rec.tier; types[c] = { tier: t, tierName: (cfg.tiers[t] || {}).name || t }; }
+    const sum = rec.tickets.reduce((a, c) => a + priceIn(rec, types[c].tier, cfg), 0);
+    return { status: 200, body: { ok: true, tier: its[0].tier, tierName: itemsLabel(rec, cfg), price: its.length === 1 ? priceIn(rec, its[0].tier, cfg) : undefined, qty: rec.tickets.length, total: sum, name: rec.name, tickets: rec.tickets, types, verified: !!rec.verified, test: !!rec.test, emailed: !!rec.emailedAt } };
+  };
 
   const prev = await readJson(refPath);
   if (prev) {
@@ -303,28 +337,35 @@ export async function issue(o, { paid = null, testMode = true } = {}) {
     catch (e) { return { status: 402, body: { error: e.message + ` Reference: ${o.ref}.` } }; }
   }
   const verified = !!tx;
-  if (tx && (tx.currency !== "KES" || Number(tx.amount) < price * o.qty * 100)) {
+  if (tx && (tx.currency !== "KES" || Number(tx.amount) < total * 100)) {
     return { status: 402, body: { error: `Payment amount does not match. Reference: ${o.ref}.` } };
   }
   const mode = paymentsMode();
   const test = mode === "off" ? testMode !== false : mode === "test";
   const at = new Date().toISOString();
+  const base = { tier: items[0].tier, qty, items, ...(one ? { each: items[0].each } : {}), total, name: o.name, email: o.email, phone: o.phone, at, verified, test };
 
   // Claim the payment reference first, so the same payment can't make tickets twice.
-  try { await save(refPath, { status: "issuing", tier: o.tier, qty: o.qty, each: price, name: o.name, email: o.email, phone: o.phone, at, verified, test }); }
+  try { await save(refPath, { status: "issuing", ...base }); }
   catch { return { status: 503, body: { error: "Finishing your tickets…" } }; }
 
   const s = await stats(cfg);
-  const st = s.tiers.find(x => x.id === o.tier);
-  if (!st.open || st.left < o.qty) {
+  const room = Math.max(0, s.total - s.totalSold);
+  let why = "";
+  for (const i of items) {
+    const st = s.tiers.find(x => x.id === i.tier), nm = cfg.tiers[i.tier].name;
+    if (!st.open) { why = `${nm} isn't on sale right now`; break; }
+    if (st.left < i.qty) { why = `${nm} doesn't have ${i.qty} ticket${i.qty > 1 ? "s" : ""} left`; break; }
+  }
+  if (!why && qty > room) why = `there aren't ${qty} tickets left`;
+  if (why) {
     // Paid but sold out or closed: keep it on record so it can be refunded or honoured.
-    const why = st.left < o.qty ? `${T.name} doesn't have ${o.qty} ticket${o.qty > 1 ? "s" : ""} left` : `${T.name} isn't on sale right now`;
     const message = `Sorry, ${why}. You were not given tickets; email noctranbo@gmail.com with reference ${o.ref} for a refund.`;
-    await save(refPath, { status: "problem", message, tier: o.tier, qty: o.qty, each: price, name: o.name, email: o.email, phone: o.phone, at, verified, test }, true).catch(() => {});
+    await save(refPath, { status: "problem", message, ...base }, true).catch(() => {});
     return { status: 409, body: { error: message } };
   }
 
-  return answer(await mailOrder(o.ref, await finishOrder(o.ref, { status: "issuing", tier: o.tier, qty: o.qty, each: price, name: o.name, email: o.email, phone: o.phone, at, verified, test }, cfg), cfg));
+  return answer(await mailOrder(o.ref, await finishOrder(o.ref, { status: "issuing", ...base }, cfg), cfg));
 }
 
 // Emails an order's live tickets from the server and notes when, so it is sent once.
@@ -336,11 +377,11 @@ export async function mailOrder(ref, rec, cfg, force = false) {
     const tickets = [];
     for (const code of rec.tickets || []) {
       const tier = tierOfCode(code, cfg) || rec.tier;
-      if (!(await readJson(`act1/void/${tier}/${code}.json`))) tickets.push({ code, tierName: (cfg.tiers[tier] || {}).name || tier });
+      if (!(await readJson(`act1/void/${tier}/${code}.json`))) tickets.push({ code, tier, tierName: (cfg.tiers[tier] || {}).name || tier });
     }
     if (!tickets.length) return rec;
-    const live = tickets.length, each = rec.each || (cfg.tiers[rec.tier] || {}).price || 0;
-    const total = rec.comp ? "Guest list" : rec.test ? "" : "KSh " + (each * live).toLocaleString("en-KE");
+    const sum = tickets.reduce((a, t) => a + priceIn(rec, t.tier, cfg), 0);
+    const total = rec.comp ? "Guest list" : rec.test ? "" : "KSh " + sum.toLocaleString("en-KE");
     let ev = {};
     try { const st = await loadSite(); ev = { name: st.eventName, date: st.eventDate, place: st.eventPlace, instagram: st.instagramUrl }; } catch {}
     const r = await sendTickets({ to: rec.email, name: rec.name, ref, tickets, test: !!rec.test, total, ev });
@@ -357,17 +398,20 @@ export async function mailOrder(ref, rec, cfg, force = false) {
 const STUCK_MS = 90e3;
 // Makes the tickets an order still lacks (all of them, or the rest after a stop half-way) and marks it done.
 async function finishOrder(ref, rec, cfg) {
-  const T = cfg.tiers[rec.tier];
-  const made = (await listAll(`act1/tickets/${rec.tier}/`, true)).filter(b => b.data && b.data.ref === ref).map(b => b.data.code);
-  const tickets = made.slice(0, rec.qty);
-  while (tickets.length < rec.qty) {
-    let code, tries = 0;
-    for (;;) {
-      code = newCode(T.prefix);
-      try { await save(`act1/tickets/${rec.tier}/${code}.json`, { code, tier: rec.tier, each: rec.each, name: rec.name, email: rec.email, phone: rec.phone, ref, at: rec.at, verified: rec.verified, test: rec.test }); break; }
-      catch (e) { if (++tries > 4) throw e; }
+  const tickets = [];
+  for (const it of itemsOf(rec)) {
+    const T = cfg.tiers[it.tier];
+    const made = (await listAll(`act1/tickets/${it.tier}/`, true)).filter(b => b.data && b.data.ref === ref).map(b => b.data.code).slice(0, it.qty);
+    while (made.length < it.qty) {
+      let code, tries = 0;
+      for (;;) {
+        code = newCode(T.prefix);
+        try { await save(`act1/tickets/${it.tier}/${code}.json`, { code, tier: it.tier, each: it.each || rec.each, name: rec.name, email: rec.email, phone: rec.phone, ref, at: rec.at, verified: rec.verified, test: rec.test }); break; }
+        catch (e) { if (++tries > 4) throw e; }
+      }
+      made.push(code);
     }
-    tickets.push(code);
+    tickets.push(...made);
   }
   const done = { ...rec, status: "done", tickets };
   await save(`act1/refs/${ref}.json`, done, true);
@@ -402,5 +446,5 @@ export async function findByRef(ref, email) {
     const tier = tierOfCode(c, cfg) || rec.tier;
     if (!(await readJson(`act1/void/${tier}/${c}.json`))) { tickets.push(c); types[c] = { tier, tierName: (cfg.tiers[tier] || {}).name || tier }; }
   }
-  return { tier: rec.tier, tierName: (cfg.tiers[rec.tier] || {}).name || rec.tier, name: rec.name, tickets, types, test: !!rec.test };
+  return { tier: rec.tier, tierName: itemsLabel(rec, cfg), name: rec.name, tickets, types, test: !!rec.test };
 }

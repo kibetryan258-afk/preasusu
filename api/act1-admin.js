@@ -7,7 +7,7 @@
 //   staff_add without a password invites them: they get an email with a link to pick their own.
 //   staff_link makes a new invite or reset link (emailed, and returned so it can be sent by WhatsApp too).
 import crypto from "node:crypto";
-import { MAX_QTY, json, readJson, save, remove, listAll, stats, paymentsMode, tierOfCode, newCode, staffOf, loadSettings, saveSettings, addType, deleteType, isCrewCode, readCrew, saveCrew, mailOrder, isAdminRole, can } from "./_act1.js";
+import { MAX_QTY, json, readJson, save, remove, listAll, stats, paymentsMode, tierOfCode, newCode, staffOf, loadSettings, saveSettings, addType, deleteType, isCrewCode, readCrew, saveCrew, mailOrder, isAdminRole, can, itemsOf, itemsLabel, priceIn } from "./_act1.js";
 import { loadLineup, saveLineup, saveImage, readImage, listGuesses, guessCounts, pickWinner, setWinner } from "./_lineup.js";
 import { mailConfigured, mailProviders, sendCrew, sendTest, sendStaffLink, SITE } from "./_mail.js";
 import { dbConfigured, PERMS, ALL_PERMS, cleanPerms, listStaff, getStaff, addStaff, setPerms, setDisabled, setPassword, removeStaff, newToken, INVITED, listRequests, getRequest, deleteRequest } from "./_db.js";
@@ -62,21 +62,23 @@ export async function GET(req) {
     let revenue = 0, comps = 0, test = 0, inside = 0, tickets = 0;
     const orders = recs.map((r, i) => {
       if (!r) return null;
-      const T = { name: (cfg.tiers[r.tier] || {}).name || r.tier, price: r.each || nowPrice[r.tier] || 0 }; // the price they paid
+      const one = itemsOf(r).length === 1;
+      const T = { name: itemsLabel(r, cfg), price: one ? (r.each || nowPrice[r.tier] || 0) : priceIn(r, "", cfg) }; // the price they paid
       const list = (r.tickets || []).map(code => {
         const v = voided.get(code);
         const tier = tierOfCode(code, cfg) || r.tier;
-        return { code, tier, tierName: (cfg.tiers[tier] || T).name, usedAt: used.get(code) || null, voidAt: v ? v.at : null, voidReason: v ? v.reason : "", movedTo: v ? v.movedTo : null };
+        return { code, tier, tierName: (cfg.tiers[tier] || T).name, price: one ? T.price : priceIn(r, tier, cfg), usedAt: used.get(code) || null, voidAt: v ? v.at : null, voidReason: v ? v.reason : "", movedTo: v ? v.movedTo : null };
       });
       const live = list.filter(t => !t.voidAt);
       if (r.status === "done") {
         if (r.test) test += live.length;
         else if (r.comp) comps += live.length;
-        else revenue += live.length * T.price;
+        else revenue += live.reduce((n, t) => n + t.price, 0);
         if (!r.test) { tickets += live.length; inside += live.filter(t => t.usedAt).length; }
       }
       return {
-        ref: codeOf(refBlobs[i].pathname), status: r.status, tier: r.tier, tierName: T.name, price: T.price,
+        ref: codeOf(refBlobs[i].pathname), status: r.status, tier: r.tier, tierName: T.name, price: T.price, multi: !one,
+        paid: r.status === "done" ? live.reduce((n, t) => n + t.price, 0) : itemsOf(r).reduce((n, it) => n + (Number(it.each) || nowPrice[it.tier] || 0) * (Number(it.qty) || 0), 0),
         qty: r.qty, name: r.name, email: r.email, phone: r.phone, at: r.at, note: r.note || "",
         verified: !!r.verified, test: !!r.test, comp: !!r.comp, message: r.message || "", editedAt: r.editedAt || null, tickets: list,
       };
