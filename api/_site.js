@@ -1,25 +1,82 @@
-// Main site settings that staff change on the admin page (Site tab): the countdown on the home page,
-// whether Act 1 ticket sales are open, and whether the shop is showing. Stored at site/settings.json.
+// Main site settings that staff change on the admin page (Site tab): every piece of text on the home page,
+// the countdown, which sections show, and whether Act 1 ticket sales are open. Stored at site/settings.json.
+// The home page has the same words built in, so it reads right even before these load.
 import { getDoc, putDoc } from "./_db.js";
 
 const PATH = "site/settings.json";
+
+// Text fields: [key, starting text, longest allowed, kind]. kind "multi" keeps line breaks (one paragraph per line),
+// "link" must be a path on this site (/act1/) or an https:// address.
+export const TEXT_FIELDS = [
+  // browser tab and search results
+  ["pageTitle", "NOCTRA — Discipline in the Dark", 80],
+  ["pageDescription", "NOCTRA from Nairobi. Act 1 is on Saturday 17 April 2027: Early Bird tickets from KSh 1,000.", 220],
+  // top of the page
+  ["countdownLabel", "Counting down to Act 1", 60],
+  ["headline", "Discipline in the dark.", 60],
+  ["doneLabel", "Act 1 is here", 60],
+  ["skyLine", "Live sky over Nairobi", 60],
+  ["heroButton", "Act 1 · 17 April 2027 ·", 80],
+  ["heroButtonBold", "Get tickets", 30],
+  // the next event
+  ["eventKicker", "The next event", 40],
+  ["eventName", "Act 1", 40],
+  ["eventDate", "Saturday 17 April 2027", 60],
+  ["eventPlace", "Nairobi", 60],
+  ["eventText", "One night in Nairobi. Early Bird tickets are KSh 1,000 while they last.", 700, "multi"],
+  ["eventNote", "Venue and time are announced to ticket holders first.", 200],
+  ["eventButton", "Get tickets", 30],
+  ["eventLink", "/act1/", 200, "link"],
+  // the story
+  ["storyKicker", "The reason", 40],
+  ["storyTitle", "Every night carries a reason.", 80],
+  ["storyLead", "NOCTRA is teen-founded in Nairobi, built on purpose and vision. Everything we do raises awareness for sickle cell anemia and supports children who can’t afford proper care.", 400],
+  ["storyText", "Sickle cell anemia is an inherited blood condition. It causes pain, tiredness and serious infections, and many children in Kenya live with it.\nNOCTRA is about impact. We bring people together through our events, using creativity, community and style to make a real difference.", 1400, "multi"],
+  ["pillar1Title", "Teen-founded", 30], ["pillar1Text", "Built on purpose and vision", 60],
+  ["pillar2Title", "Sickle cell", 30], ["pillar2Text", "Awareness at every event", 60],
+  ["pillar3Title", "Nairobi", 30], ["pillar3Text", "Made for the night", 60],
+  // newsletter
+  ["joinKicker", "The list", 40],
+  ["joinTitle", "Be first to the next event.", 80],
+  ["joinText", "Quiet emails. Early access to tickets. No noise. Join, and a star in the sky above the countdown becomes yours.", 300],
+  ["joinButton", "Claim your star", 30],
+  // footer
+  ["footerTagline", "Discipline in the dark. Timeless · Elevated.", 120],
+  ["footerNote", "Made for the night.", 60],
+  ["instagramUrl", "https://www.instagram.com/noctra.nbo", 200, "link"],
+];
+// On/off switches: [key, starting value]
+export const SWITCHES = [
+  ["ticketsButton", true],   // the button under the countdown
+  ["showEvent", true],       // the next event section
+  ["showStory", true],       // the story section
+  ["showJoin", true],        // the newsletter section
+  ["ticketsClosed", false],  // closes Act 1 ticket sales on the ticket page
+];
+
 export const SITE_DEFAULTS = {
-  countdownTo: "2027-04-01T00:00:00+03:00", // home page countdown end (Nairobi time)
-  countdownLabel: "Counting down to April",  // small red line above the headline
-  headline: "Discipline in the dark.",
-  doneLabel: "April is here",                // replaces the label when the countdown ends
-  ticketsButton: true,                       // "Act 1 · Get tickets" button under the countdown
-  ticketsClosed: false,                      // closes Act 1 ticket sales on the ticket page
+  countdownTo: "2027-04-17T00:00:00+03:00", // home page countdown end (Nairobi time)
   closedMessage: "Ticket sales are closed right now. Check back soon.",
-  shopOpen: false,                           // shows the drop, showcase, shop and bag on the home page
+  ...Object.fromEntries(TEXT_FIELDS.map(([k, v]) => [k, v])),
+  ...Object.fromEntries(SWITCHES),
 };
 
-const plain = (s, n) => String(s == null ? "" : s).replace(/[\u0000-\u001f<>]/g, "").replace(/\s+/g, " ").trim().slice(0, n);
+// Plain text only: no tags, no control characters. Multi-line fields keep single line breaks.
+const plain = (s, n, multi) => {
+  let v = String(s == null ? "" : s).replace(/[<>]/g, "");
+  v = multi
+    ? v.replace(/\r\n?/g, "\n").replace(/[\u0000-\u0009\u000b-\u001f]/g, "").split("\n").map(l => l.replace(/\s+/g, " ").trim()).filter(Boolean).join("\n")
+    : v.replace(/[\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim();
+  return v.slice(0, n);
+};
+const okLink = v => v === "" || /^\/(?!\/)[\w\-\/.#?=&%]*$/.test(v) || /^https:\/\/[^\s"'<>]+$/.test(v);
 
 export async function loadSite() {
   let s = null;
   try { s = await getDoc(PATH); } catch (e) { console.error("site settings read failed:", e && e.code, String((e && e.message) || e).slice(0, 200)); }
-  return { ...SITE_DEFAULTS, ...(s || {}) };
+  const out = { ...SITE_DEFAULTS, ...(s || {}) };
+  delete out.shopOpen;   // the shop was removed
+  return out;
 }
 
 // Checks what staff sent and saves it. Returns { error } or { site }.
@@ -30,21 +87,26 @@ export async function saveSite(b, by) {
     if (!Number.isFinite(t)) return { error: "The countdown date isn't a valid date." };
     next.countdownTo = new Date(t).toISOString();
   }
-  for (const [k, n, min] of [["countdownLabel", 60, 0], ["headline", 60, 2], ["doneLabel", 60, 0], ["closedMessage", 200, 0]]) {
+  if (b.closedMessage !== undefined) next.closedMessage = plain(b.closedMessage, 200);
+  for (const [k, , n, kind] of TEXT_FIELDS) {
     if (b[k] === undefined) continue;
-    const v = plain(b[k], n);
-    if (v.length < min) return { error: "The headline needs at least 2 letters." };
+    const v = plain(b[k], n, kind === "multi");
+    if (kind === "link" && !okLink(v)) return { error: "Links must start with / (a page on this site) or https://." };
     next[k] = v;
   }
-  for (const k of ["ticketsButton", "ticketsClosed", "shopOpen"]) if (b[k] !== undefined) next[k] = !!b[k];
+  if (!next.headline || next.headline.length < 2) return { error: "The headline needs at least 2 letters." };
+  if (!next.eventName) return { error: "The event needs a name." };
+  for (const [k] of SWITCHES) if (b[k] !== undefined) next[k] = !!b[k];
   next.updatedAt = new Date().toISOString();
   next.updatedBy = by || "";
   await putDoc(PATH, next, true);
   return { site: next };
 }
 
-// What the public pages may see.
-export const publicSite = s => ({
-  countdownTo: s.countdownTo, countdownLabel: s.countdownLabel, headline: s.headline, doneLabel: s.doneLabel,
-  ticketsButton: s.ticketsButton, ticketsClosed: s.ticketsClosed, closedMessage: s.closedMessage, shopOpen: s.shopOpen,
-});
+// What the public pages may see: everything except who saved it and when.
+export const publicSite = s => {
+  const out = { countdownTo: s.countdownTo, closedMessage: s.closedMessage };
+  for (const [k] of TEXT_FIELDS) out[k] = s[k];
+  for (const [k] of SWITCHES) out[k] = s[k];
+  return out;
+};

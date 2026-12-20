@@ -1,4 +1,4 @@
-// GET /api/site -> the main site's settings for the public pages (countdown, tickets open, shop on).
+// GET /api/site -> the main site's settings for the public pages (all home page text, countdown, tickets open).
 // Staff change them on the admin page (Site tab), through /api/act1-admin.
 import { loadSite, publicSite, SITE_DEFAULTS } from "./_site.js";
 import { dbConfigured } from "./_db.js";

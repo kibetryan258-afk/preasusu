@@ -8,7 +8,7 @@
 //   act1/crew/<code>.json            a crew pass (CR- code): lets its holder in and out, uses no ticket place
 //   act1/settings.json               prices, how many of each type are on sale, on/off, end dates, event total,
 //                                    and any extra ticket types staff made ({custom:true, name, prefix, perks})
-//   site/settings.json               the main site's countdown, ticket sales open/closed, shop on/off (see _site.js)
+//   site/settings.json               the main site's words, countdown and ticket sales open/closed (see _site.js)
 // Tickets used to live in Vercel Blob; that store was suspended, so nothing could be saved after a payment.
 import crypto from "node:crypto";
 import { currentUser, getDoc, putDoc, delDoc, listDocs, countDocs } from "./_db.js";

@@ -219,25 +219,79 @@
    </section>
 
    <section class="pane" data-pane="site" role="tabpanel" hidden>
-    <p class="count">What the public sees on the home page and the ticket page. Changes show on the site within a minute of saving.</p>
+    <p class="count">Every word on the home page, and whether the ticket page sells. Changes show on the site within a minute of saving. A box left empty shows nothing there.</p>
     <form class="card" id="siteform" novalidate>
       <h2 style="margin-top:0">Ticket sales</h2>
       <label class="onsw" style="padding:0"><input type="checkbox" id="st-closed"> Close ticket sales</label>
       <div style="margin-top:10px"><label for="st-closedmsg">Message on the ticket page while closed</label><input id="st-closedmsg" maxlength="200"></div>
       <p class="hint">Closing stops new payments on the ticket page straight away. Anyone mid-payment still gets their tickets, and the door, lookups and "find my tickets" keep working.</p>
 
-      <h2>Home page countdown</h2>
+      <h2>Countdown</h2>
       <div class="grid2">
         <div><label for="st-to">Counts down to (Nairobi time)</label><input id="st-to" type="datetime-local" required></div>
-        <div><label for="st-label">Line above the headline</label><input id="st-label" maxlength="60"></div>
-        <div><label for="st-head">Headline</label><input id="st-head" maxlength="60" required></div>
-        <div><label for="st-done">Line once it reaches zero</label><input id="st-done" maxlength="60"></div>
       </div>
-      <label class="onsw" style="padding:12px 0 0"><input type="checkbox" id="st-btn"> Show the "Act 1 · Get tickets" button under the countdown</label>
 
-      <h2>Shop</h2>
-      <label class="onsw" style="padding:0"><input type="checkbox" id="st-shop"> Show the shop on the home page</label>
-      <p class="hint">Shows the drop, product showcase, shop and bag. Only switch it on once the product photos are on the site.</p>
+      <h2>Top of the page</h2>
+      <p class="hint" style="margin-top:0">The countdown, the lines around it and the button under it.</p>
+      <div class="grid2">
+        <div><label for="sf-countdownLabel">Line above the headline</label><input id="sf-countdownLabel" data-k="countdownLabel" maxlength="60"></div>
+        <div><label for="sf-headline">Headline</label><input id="sf-headline" data-k="headline" maxlength="60" required></div>
+        <div><label for="sf-doneLabel">Line once the countdown reaches zero</label><input id="sf-doneLabel" data-k="doneLabel" maxlength="60"></div>
+        <div><label for="sf-skyLine">Live sky line</label><input id="sf-skyLine" data-k="skyLine" maxlength="60"></div>
+        <div><label for="sf-heroButton">Button under the countdown</label><input id="sf-heroButton" data-k="heroButton" maxlength="80"></div>
+        <div><label for="sf-heroButtonBold">Button: the bold part at the end</label><input id="sf-heroButtonBold" data-k="heroButtonBold" maxlength="30"></div>
+      </div>
+      <label class="onsw" style="padding:12px 0 0"><input type="checkbox" data-sw="ticketsButton"> Show the button under the countdown</label>
+      <h2>The next event</h2>
+      <p class="hint" style="margin-top:0">The event section under the countdown. The event name also shows in the menu and the night counter (&quot;Night 20 of 137 until Act 1&quot;).</p>
+      <div class="grid2">
+        <div><label for="sf-eventKicker">Small line above the name</label><input id="sf-eventKicker" data-k="eventKicker" maxlength="40"></div>
+        <div><label for="sf-eventName">Event name</label><input id="sf-eventName" data-k="eventName" maxlength="40" required></div>
+        <div><label for="sf-eventDate">Date</label><input id="sf-eventDate" data-k="eventDate" maxlength="60"></div>
+        <div><label for="sf-eventPlace">Place</label><input id="sf-eventPlace" data-k="eventPlace" maxlength="60"></div>
+        <div class="full"><label for="sf-eventText">About the event</label><textarea id="sf-eventText" data-k="eventText" maxlength="700" rows="4"></textarea><p class="hint">One paragraph per line.</p></div>
+        <div class="full"><label for="sf-eventNote">Small note under the text</label><input id="sf-eventNote" data-k="eventNote" maxlength="200"></div>
+        <div><label for="sf-eventButton">Button</label><input id="sf-eventButton" data-k="eventButton" maxlength="30"></div>
+        <div class="full"><label for="sf-eventLink">Button and menu link</label><input id="sf-eventLink" data-k="eventLink" maxlength="200" inputmode="url"><p class="hint">A page on this site such as /act1/, or a full https:// address.</p></div>
+      </div>
+      <label class="onsw" style="padding:12px 0 0"><input type="checkbox" data-sw="showEvent"> Show this section</label>
+      <h2>Story</h2>
+      <div class="grid2">
+        <div><label for="sf-storyKicker">Small line above the title</label><input id="sf-storyKicker" data-k="storyKicker" maxlength="40"></div>
+        <div><label for="sf-storyTitle">Title</label><input id="sf-storyTitle" data-k="storyTitle" maxlength="80"></div>
+        <div class="full"><label for="sf-storyLead">First paragraph (larger)</label><input id="sf-storyLead" data-k="storyLead" maxlength="400"></div>
+        <div class="full"><label for="sf-storyText">More paragraphs</label><textarea id="sf-storyText" data-k="storyText" maxlength="1400" rows="4"></textarea><p class="hint">One paragraph per line.</p></div>
+      </div>
+      <label class="onsw" style="padding:12px 0 0"><input type="checkbox" data-sw="showStory"> Show the story and the three facts</label>
+      <h2>Three short facts</h2>
+      <p class="hint" style="margin-top:0">The three lines under the story.</p>
+      <div class="grid2">
+        <div><label for="sf-pillar1Title">1: title</label><input id="sf-pillar1Title" data-k="pillar1Title" maxlength="30"></div>
+        <div><label for="sf-pillar1Text">1: line</label><input id="sf-pillar1Text" data-k="pillar1Text" maxlength="60"></div>
+        <div><label for="sf-pillar2Title">2: title</label><input id="sf-pillar2Title" data-k="pillar2Title" maxlength="30"></div>
+        <div><label for="sf-pillar2Text">2: line</label><input id="sf-pillar2Text" data-k="pillar2Text" maxlength="60"></div>
+        <div><label for="sf-pillar3Title">3: title</label><input id="sf-pillar3Title" data-k="pillar3Title" maxlength="30"></div>
+        <div><label for="sf-pillar3Text">3: line</label><input id="sf-pillar3Text" data-k="pillar3Text" maxlength="60"></div>
+      </div>
+      <h2>Newsletter</h2>
+      <div class="grid2">
+        <div><label for="sf-joinKicker">Small line above the title</label><input id="sf-joinKicker" data-k="joinKicker" maxlength="40"></div>
+        <div><label for="sf-joinTitle">Title</label><input id="sf-joinTitle" data-k="joinTitle" maxlength="80"></div>
+        <div class="full"><label for="sf-joinText">Text</label><input id="sf-joinText" data-k="joinText" maxlength="300"></div>
+        <div><label for="sf-joinButton">Button</label><input id="sf-joinButton" data-k="joinButton" maxlength="30"></div>
+      </div>
+      <label class="onsw" style="padding:12px 0 0"><input type="checkbox" data-sw="showJoin"> Show the newsletter</label>
+      <h2>Footer</h2>
+      <div class="grid2">
+        <div><label for="sf-footerTagline">Line under the logo</label><input id="sf-footerTagline" data-k="footerTagline" maxlength="120"></div>
+        <div><label for="sf-footerNote">Line beside the copyright</label><input id="sf-footerNote" data-k="footerNote" maxlength="60"></div>
+        <div class="full"><label for="sf-instagramUrl">Instagram link</label><input id="sf-instagramUrl" data-k="instagramUrl" maxlength="200" inputmode="url"><p class="hint">Starts with https://</p></div>
+      </div>
+      <h2>Browser tab and search results</h2>
+      <div class="grid2">
+        <div><label for="sf-pageTitle">Page title</label><input id="sf-pageTitle" data-k="pageTitle" maxlength="80"></div>
+        <div class="full"><label for="sf-pageDescription">Description</label><input id="sf-pageDescription" data-k="pageDescription" maxlength="220"><p class="hint">Shown under the title in Google and when the link is shared.</p></div>
+      </div>
 
       <div class="sfoot">
         <div class="info" id="st-info"></div>
@@ -978,8 +1032,9 @@
     if (!data.site || (siteDirty && !force)) return;
     const st = data.site;
     $("st-closed").checked = !!st.ticketsClosed; $("st-closedmsg").value = st.closedMessage || "";
-    $("st-to").value = toLocal(st.countdownTo); $("st-label").value = st.countdownLabel || ""; $("st-head").value = st.headline || ""; $("st-done").value = st.doneLabel || "";
-    $("st-btn").checked = !!st.ticketsButton; $("st-shop").checked = !!st.shopOpen;
+    $("st-to").value = toLocal(st.countdownTo);
+    document.querySelectorAll("#siteform [data-k]").forEach(el => el.value = st[el.dataset.k] == null ? "" : st[el.dataset.k]);
+    document.querySelectorAll("#siteform [data-sw]").forEach(el => el.checked = st[el.dataset.sw] !== false);
     $("st-info").textContent = st.updatedAt ? "Last saved " + when(st.updatedAt) + (st.updatedBy ? " by " + st.updatedBy : "") : "Not changed yet: the site uses its starting settings.";
     $("stmsg").textContent = ""; siteDirty = false;
     const b = $("b-site"); b.className = st.ticketsClosed ? "alert" : ""; b.textContent = st.ticketsClosed ? "!" : ""; b.title = st.ticketsClosed ? "Ticket sales are closed" : "";
@@ -991,10 +1046,10 @@
     const closing = $("st-closed").checked && !data.site.ticketsClosed, opening = !$("st-closed").checked && data.site.ticketsClosed;
     if (closing && !confirm("Close ticket sales? The ticket page stops taking payments straight away.")) return;
     if (opening && !confirm("Open ticket sales again?")) return;
-    if ($("st-shop").checked && !data.site.shopOpen && !confirm("Show the shop on the home page? Make sure the product photos are on the site first.")) return;
     $("st-save").disabled = true;
-    const body = { action: "site", ticketsClosed: $("st-closed").checked, closedMessage: $("st-closedmsg").value, countdownTo: fromLocal($("st-to").value),
-      countdownLabel: $("st-label").value, headline: $("st-head").value, doneLabel: $("st-done").value, ticketsButton: $("st-btn").checked, shopOpen: $("st-shop").checked };
+    const body = { action: "site", ticketsClosed: $("st-closed").checked, closedMessage: $("st-closedmsg").value, countdownTo: fromLocal($("st-to").value) };
+    document.querySelectorAll("#siteform [data-k]").forEach(el => body[el.dataset.k] = el.value);
+    document.querySelectorAll("#siteform [data-sw]").forEach(el => body[el.dataset.sw] = el.checked);
     const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify(body) });
     $("st-save").disabled = false;
     if (!r.ok) { $("stmsg").textContent = d.error || "Didn't save."; return; }

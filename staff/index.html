@@ -104,8 +104,7 @@
       <a href="/act1/door/" id="go-door"><b>Door scanner</b><span>Scan tickets and crew passes at the door.</span></a>
       <a href="/act1/admin/" id="go-admin"><b>Admin</b><span id="go-admin-what">Orders, guest list, crew passes, prices, the main site, staff logins.</span></a>
       <a href="/act1/admin/tags/" id="go-tags"><b>Crew tags</b><span>Print lanyard tags for the crew.</span></a>
-      <a href="/admin.html" id="go-shop"><b>Shop orders</b><span>Clothing orders: confirm, dispatch, deliver.</span></a>
-      <a href="/" id="go-site"><b>Main site</b><span>The NOCTRA home page.</span></a>
+      <a href="/" id="go-site"><b>Main site</b><span>The NOCTRA home page. Edit its words in Admin, Site tab.</span></a>
     </div>
 
     <h2>Change your password</h2>
@@ -125,10 +124,10 @@
   // Only go back to a page on this site after logging in.
   const next = (p => /^\/(?!\/)[\w\-\/.#?=&%]*$/.test(p) ? p : "")(params.get("next") || "");
   const ROLE = { admin: "Admin", door: "Door", staff: "Staff" };
-  const WHAT = { find: "find tickets", edit: "edit tickets", guests: "guest list", crew: "crew passes", settings: "ticket settings", site: "main website", staff: "staff logins", shop: "shop orders" };
+  const WHAT = { find: "find tickets", edit: "edit tickets", guests: "guest list", crew: "crew passes", settings: "ticket settings", site: "main website", staff: "staff logins" };
   const perms = u => u.perms || (u.role === "admin" ? Object.keys(WHAT).concat("door") : ["door"]);
   // Where a login may go: the admin page needs any permission but the door one.
-  const canGo = (u, path) => path.startsWith("/act1/door/") ? perms(u).some(p => p === "door" || p === "edit") : path.startsWith("/act1/admin/tags/") ? perms(u).includes("crew") : path.startsWith("/act1/admin/") ? perms(u).some(p => p !== "door" && p !== "shop") : path.startsWith("/admin.html") ? perms(u).includes("shop") : true;
+  const canGo = (u, path) => path.startsWith("/act1/door/") ? perms(u).some(p => p === "door" || p === "edit") : path.startsWith("/act1/admin/tags/") ? perms(u).includes("crew") : path.startsWith("/act1/admin/") ? perms(u).some(p => p !== "door") : true;
 
   async function call(method, body) {
     const opt = { method, cache: "no-store", credentials: "same-origin", headers: {} };
@@ -144,7 +143,7 @@
     $("role").textContent = ROLE[u.role] || u.role;
     const p = perms(u);
     $("go-door").hidden = !canGo(u, "/act1/door/");
-    $("go-admin").hidden = !canGo(u, "/act1/admin/"); $("go-tags").hidden = !canGo(u, "/act1/admin/tags/"); $("go-shop").hidden = !canGo(u, "/admin.html");
+    $("go-admin").hidden = !canGo(u, "/act1/admin/"); $("go-tags").hidden = !canGo(u, "/act1/admin/tags/");
     const what = p.filter(x => WHAT[x]).map(x => WHAT[x]);
     if (u.role !== "admin" && what.length) $("go-admin-what").textContent = what.join(", ").replace(/^./, c => c.toUpperCase()) + ".";
   }

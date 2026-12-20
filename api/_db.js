@@ -100,9 +100,8 @@ export const PERMS = {
   crew: "Crew passes",        // make, revoke, email and print crew tags
   door: "Door scanner",       // scan tickets and crew passes in
   settings: "Ticket settings",// prices, numbers on sale, ticket types
-  site: "Main website",       // home page countdown, close ticket sales, shop on/off
+  site: "Main website",       // all home page text, countdown, close ticket sales
   staff: "Staff logins",      // add staff and change their access
-  shop: "Shop orders",        // see and update clothing orders (admin.html)
 };
 export const ALL_PERMS = Object.keys(PERMS);
 // Admin rows have every permission; door rows the scanner; "staff" rows what was ticked.

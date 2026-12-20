@@ -16,7 +16,7 @@ export async function POST(req) {
   let ev;
   try { ev = JSON.parse(raw.toString("utf8")); } catch { return json({ ok: true }); }
   const tx = ev && ev.data;
-  // Only Act 1 ticket payments; shop orders and other events are acknowledged and ignored.
+  // Only Act 1 ticket payments; other events are acknowledged and ignored.
   if (ev.event !== "charge.success" || !tx || !String(tx.reference || "").startsWith("ACT1-")) return json({ ok: true, ignored: true });
 
   let meta = tx.metadata;

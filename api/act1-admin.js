@@ -13,7 +13,7 @@ const codeOf = pathname => pathname.split("/").pop().replace(/\.json$/, "");
 const iso = d => (d ? new Date(d).toISOString() : null);
 
 // Staff with any admin-page permission. Door-only staff get a 403 so the page can send them to the scanner.
-const PAGE_PERMS = ALL_PERMS.filter(p => p !== "door" && p !== "shop");
+const PAGE_PERMS = ALL_PERMS.filter(p => p !== "door");
 async function gate(req) {
   const me = await staffOf(req);
   if (!me) return { res: json({ error: "Wrong key." }, 401) };
