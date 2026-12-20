@@ -1,5 +1,6 @@
 // NOCTRA Act 1 tickets (17 April 2027): the page's API. Logic lives in _act1.js.
 // Prices and caps live on the server; the browser never decides what a ticket costs.
+import { loadSite } from "./_site.js";
 import { MAX_QTY, json, readJson, save, tierOfCode, isCrewCode, readCrew, crewScan, stats, loadSettings, countUsed, paymentsMode, checkOrder, issue, findByRef, staffOf } from "./_act1.js";
 
 const nameOf = (cfg, tier) => (cfg.tiers[tier] || {}).name || tier;
@@ -41,7 +42,8 @@ export async function GET(req) {
     // Types staff added and switched off stay hidden, so they can be set up before launch.
     const s = await stats();
     const tiers = s.tiers.filter(t => !t.custom || t.on).map(t => ({ id: t.id, name: t.name, prefix: t.prefix, custom: t.custom, perks: t.perks, price: t.price, open: t.open, waiting: t.waiting, soldOut: t.left === 0, until: t.until, max: Math.min(MAX_QTY, t.left) }));
-    return json({ tiers, payments: paymentsMode() });
+    const site = await loadSite();
+    return json({ tiers, payments: paymentsMode(), closed: !!site.ticketsClosed, closedMessage: site.ticketsClosed ? site.closedMessage : "" });
   } catch (e) {
     console.error("tickets GET failed:", e && e.code, String((e && e.message) || e).slice(0, 200));
     return json({ error: "Tickets are unavailable right now. Try again in a minute." }, 503);

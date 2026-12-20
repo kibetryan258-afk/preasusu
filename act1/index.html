@@ -166,6 +166,7 @@
   <section id="buy">
     <h2>Tickets</h2>
     <p class="sub">Early Bird first. When it sells out or ends<span id="ebends"> on 28 February</span>, Regular opens.</p>
+    <div id="closed" hidden style="border:1px solid #3a3f4b;border-radius:16px;padding:22px;margin:18px 0;text-align:center"><b style="display:block;font-size:18px;letter-spacing:.08em;text-transform:uppercase;margin-bottom:8px">Ticket sales are closed</b><p style="margin:0;color:#8C95A6"></p></div>
     <div class="tiers" id="tiers">
       <button type="button" class="tier" data-tier="early" aria-pressed="false">
         <span class="badge">Early Bird</span>
@@ -264,7 +265,7 @@
   // Tiers
   let tier = null, qty = 1, tiers = {};
   // A live card key must be matched by a live key on the server, or a paid order could not be checked.
-  let salesOpen = false;
+  let salesOpen = false, liveKey = false;
   const form = $("buyform");
   function render() {
     document.querySelectorAll(".tier").forEach(b => {
@@ -308,7 +309,9 @@
         $("ebuntil").textContent = eb.until ? "Limited, until " + day(eb.until) : "Limited numbers";
         $("ebends").textContent = eb.until ? " on " + new Date(eb.until).toLocaleDateString("en-KE", { timeZone: "Africa/Nairobi", day: "numeric", month: "long" }) : "";
       }
-      salesOpen = PAYSTACK_TEST || d.payments === "live";
+      liveKey = d.payments === "live";
+      salesOpen = (PAYSTACK_TEST || liveKey) && !d.closed;
+      showClosed(d.closed, d.closedMessage);
       $("paused").hidden = salesOpen;
       render();
       if (!tier) { const first = d.tiers.find(t => t.open); if (first) choose(first.id); }
@@ -319,7 +322,7 @@
   function choose(id) {
     tier = id;
     document.querySelectorAll(".tier").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.tier === id)));
-    form.hidden = !id;
+    form.hidden = !id || !$("closed").hidden;
     $("pick").textContent = id ? NAMES[id] + " · " + money(PRICES[id]) + " each" : "Pick a ticket above";
     update();
   }
@@ -339,23 +342,54 @@
   $("minus").onclick = () => { qty--; update(); };
   $("plus").onclick = () => { qty++; update(); };
 
-  // Payment
+  // Staff can close ticket sales on the admin page: the buy form goes and their message shows.
+  function showClosed(closed, text) {
+    const box = $("closed");
+    if (!box) return;
+    box.hidden = !closed;
+    $("tiers").hidden = !!closed;
+    if (closed) { box.querySelector("p").textContent = text || "Ticket sales are closed right now. Check back soon."; $("paused").hidden = true; form.hidden = true; }
+  }
+
+  // Payment (Paystack InlineJS v2)
   function loadPaystack() {
     return new Promise((res, rej) => {
-      if (window.PaystackPop) return res();
-      const sc = document.createElement("script"); sc.src = "https://js.paystack.co/v1/inline.js";
+      if (window.PaystackPop && PaystackPop.prototype && PaystackPop.prototype.newTransaction) return res();
+      const sc = document.createElement("script"); sc.src = "https://js.paystack.co/v2/inline.js";
       sc.onload = () => res(); sc.onerror = () => rej(new Error("Couldn't load the payment window. Check your connection."));
       document.head.appendChild(sc);
     });
   }
+  // 0712 345 678 / 254712345678 / +254712345678 -> +254712345678, the form Paystack fills into its M-Pesa box.
+  const intlPhone = p => "+254" + String(p).replace(/[^\d]/g, "").replace(/^(254|0)/, "");
   function payWithPaystack(o) {
     return loadPaystack().then(() => new Promise((res, rej) => {
       const cf = (n, v) => ({ display_name: n, variable_name: n.toLowerCase().replace(/\W+/g, "_"), value: String(v) });
-      const h = PaystackPop.setup({ key: PAYSTACK_PUBLIC_KEY, email: o.email, amount: o.amount * 100, currency: "KES", ref: o.ref, phone: o.phone,
+      const [firstName, ...rest] = o.name.split(/\s+/);
+      new PaystackPop().newTransaction({ key: PAYSTACK_PUBLIC_KEY, email: o.email, amount: o.amount * 100, currency: "KES", reference: o.ref,
+        phone: intlPhone(o.phone), firstName, lastName: rest.join(" ") || undefined,
         metadata: { act1: { tier: o.tier, qty: o.qty, name: o.name, phone: o.phone, email: o.email }, custom_fields: [cf("Event", "Act 1 · 17 Apr 2027"), cf("Ticket", NAMES[o.tier] + " x" + o.qty), cf("Name", o.name), cf("Phone", o.phone)] },
-        callback: r => res(r), onClose: () => rej(new Error("closed")) });
-      h.openIframe();
+        onSuccess: r => res(r), onCancel: () => rej(new Error("closed")), onError: e => rej(new Error((e && e.message) || "The payment window had a problem. Try again.")) });
     }));
+  }
+  // After Paystack says it's paid, its check can lag a few seconds behind: try again on "not paid yet".
+  async function claimPaid(body) {
+    for (const wait of [0, 3000, 6000, 10000]) {
+      if (wait) await new Promise(r => setTimeout(r, wait));
+      try { return await claim(body); }
+      catch (err) { if (err.status !== 402 || wait === 10000) throw err; }
+    }
+  }
+  // The buyer closed the window. With M-Pesa they may have approved on the phone first, so ask the server
+  // (which checks with Paystack) before saying nothing was charged. Returns the tickets, or null if unpaid.
+  async function paidAfterAll(body) {
+    if (!liveKey) return null; // without a live key the server can't check, and would make test tickets
+    for (const wait of [0, 4000, 8000, 12000]) {
+      if (wait) await new Promise(r => setTimeout(r, wait));
+      try { return await claim(body, 1); }
+      catch (err) { if (err.status !== 402) throw err; } // 402: Paystack has no successful payment (yet)
+    }
+    return null;
   }
   function newRef() {
     const a = new Uint8Array(6); crypto.getRandomValues(a);
@@ -373,7 +407,7 @@
       catch (e) { last = new Error("No connection."); continue; }
       const d = await r.json().catch(() => ({}));
       if (r.ok) return d;
-      last = new Error(d.error || "Something went wrong.");
+      last = new Error(d.error || "Something went wrong."); last.status = r.status;
       if (r.status < 500) break;
     }
     throw last;
@@ -388,21 +422,33 @@
     if (!/^(\+?254|0)[17]\d{8}$/.test(phone)) return msg("Please enter a valid Kenyan phone number, e.g. 0712 345 678.", true);
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return msg("Please enter a valid email address.", true);
     const o = { tier, qty, name, email, phone, amount: PRICES[tier] * qty, ref: newRef() };
+    const body = { action: "buy", tier: o.tier, qty: o.qty, name: o.name, email: o.email, phone: o.phone, ref: o.ref, testMode: PAYSTACK_TEST };
     $("paybtn").disabled = true; msg("Opening payment…");
+    // Sales may have been closed (or prices changed) since the page loaded.
+    await loadTiers();
+    if (!salesOpen || !tiers[tier] || !tiers[tier].open) { update(); return msg("Sorry, this ticket isn't on sale right now.", true); }
+    o.amount = PRICES[tier] * qty;
+    let d;
     try {
       await payWithPaystack(o);
     } catch (err) {
-      $("paybtn").disabled = false;
-      return msg(err.message === "closed" ? "Payment cancelled. Nothing was charged." : err.message, err.message !== "closed");
+      if (err.message !== "closed") { $("paybtn").disabled = false; return msg(err.message, true); }
+      msg("Checking whether your payment went through…");
+      try { d = await paidAfterAll(body); }
+      catch (e2) { $("paybtn").disabled = false; return msg(e2.message + " Your payment reference is " + o.ref + ". Keep it and email noctranbo@gmail.com.", true); }
+      if (!d) {
+        $("paybtn").disabled = false; update();
+        return msg(liveKey ? "No payment came through, so nothing was charged. If M-Pesa still takes money, your tickets are made and emailed to you as soon as it confirms. Reference: " + o.ref + "." : "Payment cancelled. Nothing was charged.");
+      }
     }
-    msg("Payment received. Creating your tickets…");
+    if (!d) msg("Payment received. Creating your tickets…");
     try {
-      const d = await claim({ action: "buy", tier: o.tier, qty: o.qty, name: o.name, email: o.email, phone: o.phone, ref: o.ref, testMode: PAYSTACK_TEST });
+      if (!d) d = await claimPaid(body);
       const saved = d.tickets.map(code => ({ code, tier: d.tier, tierName: d.tierName, name: d.name, test: d.test, at: Date.now() }));
       store(saved.concat(stored()));
       showMine(d.tickets);
       msg("Done. Your " + (d.qty > 1 ? d.qty + " tickets are" : "ticket is") + " below and on the way to " + o.email + ".");
-      emailTickets(o, d);
+      if (!d.emailed) emailTickets(o, d); // the server emails them when it can; this is the fallback
       form.reset(); qty = 1; loadTiers();
       $("mine").scrollIntoView({ behavior: "smooth" });
     } catch (err) {
