@@ -110,19 +110,19 @@ export function sendTickets({ to, name, ref, tickets, test, total, ev = {} }) {
   const link = `${SITE()}/act1/?ref=${encodeURIComponent(ref)}&email=${encodeURIComponent(to)}#mine`;
   const first = String(name || "").trim().split(/\s+/)[0] || "there";
   const n = tickets.length, kinds = [...new Set(tickets.map(t => t.tierName))].map(k => `${k} x${tickets.filter(t => t.tierName === k).length}`).join(", ");
-  const gold = "#b8955a", line = "#8a7350", ink = "#efe9df", dim = "#8f97a6", card = "#181b22", page = "#0d0f14";
+  const red = "#E5484D", line = "#3a3f4b", ink = "#E7E2D9", dim = "#8C95A6", card = "#1D2028", page = "#14161C";
   const sd = shortDate(E.date);
   const cell = (label, value, align = "left") => `<td align="${align}" valign="top" style="font-family:Arial,Helvetica,sans-serif;padding:0 4px"><div style="font-size:9px;letter-spacing:2px;color:${dim}">${label}</div><div style="font-size:13px;font-weight:700;color:${ink};margin-top:4px">${value}</div></td>`;
   const cards = tickets.map((t, i) => `
-  <table role="presentation" cellpadding="0" cellspacing="0" width="340" align="center" bgcolor="${card}" style="width:340px;max-width:100%;margin:0 auto 22px;background:${card};border:1px solid #2b2f39;border-radius:18px">
+  <table role="presentation" cellpadding="0" cellspacing="0" width="340" align="center" bgcolor="${card}" style="width:340px;max-width:100%;margin:0 auto 22px;background:${card};border:1px solid #3a3f4b;border-radius:18px">
     <tr><td style="padding:20px 22px 0;font-family:Arial,Helvetica,sans-serif">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
-        <td style="font-size:10px;letter-spacing:3px;color:#b9b4ab">NOCTRA&reg;</td>
+        <td style="font-size:10px;letter-spacing:3px;color:#b9b4ab"><span style="color:#E5484D">&#10022;</span> NOCTRA&reg;</td>
         <td align="right" style="font-size:10px;letter-spacing:3px;color:#b9b4ab">${sd || esc(E.place).toUpperCase()}</td></tr></table>
       <div style="height:1px;line-height:1px;background:${line};margin:10px 0 16px">&nbsp;</div></td></tr>
     <tr><td align="center" style="padding:0 22px">
-      <div style="font-family:Georgia,'Times New Roman',serif;font-style:italic;font-size:38px;line-height:1.1;color:${ink}">${esc(E.name)}</div>
-      <div style="font-family:Arial,Helvetica,sans-serif;font-size:10px;letter-spacing:4px;color:${gold};margin:10px 0 16px">ADMIT ONE &middot; ${esc(t.tierName).toUpperCase()}${test ? " &middot; TEST" : ""}</div>
+      <div style="font-family:'Arial Black',Arial,Helvetica,sans-serif;font-weight:900;text-transform:uppercase;letter-spacing:.5px;font-size:30px;line-height:1.1;color:${ink}">${esc(E.name)}</div>
+      <div style="font-family:Arial,Helvetica,sans-serif;font-size:10px;letter-spacing:4px;color:${red};margin:10px 0 16px">ADMIT ONE &middot; ${esc(t.tierName).toUpperCase()}${test ? " &middot; TEST" : ""}</div>
       <table role="presentation" cellpadding="0" cellspacing="0" align="center" bgcolor="#ffffff" style="background:#ffffff;border-radius:12px"><tr><td style="padding:10px">
         <img src="${qrSrc(t.code)}" width="200" height="200" alt="QR code for ticket ${esc(t.code)}" style="display:block;width:200px;height:200px;border:0"></td></tr></table>
       <div style="font-family:'Courier New',Courier,monospace;font-size:20px;font-weight:700;letter-spacing:3px;color:${ink};margin:14px 0 2px">${esc(t.code)}</div>
@@ -138,24 +138,24 @@ export function sendTickets({ to, name, ref, tickets, test, total, ev = {} }) {
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:${page}">Your ${n > 1 ? n + " tickets" : "ticket"} for NOCTRA ${esc(E.name)}, ${esc(E.date)}. Show the QR code at the door.</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${page}" style="background:${page}"><tr><td align="center" style="padding:28px 12px">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;font-family:Arial,Helvetica,sans-serif;color:${ink}">
-    <tr><td align="center" style="padding:0 0 6px;font-size:12px;letter-spacing:6px;color:${gold}">NOCTRA</td></tr>
+    <tr><td align="center" style="padding:0 0 6px;font-size:12px;letter-spacing:6px;color:${red}">&#10022; NOCTRA</td></tr>
     <tr><td align="center" style="padding:0 0 22px;font-size:10px;letter-spacing:3px;color:${dim}">DISCIPLINE IN THE DARK</td></tr>
-    <tr><td align="center" style="padding:0 8px 6px;font-family:Georgia,'Times New Roman',serif;font-size:26px;color:${ink}">You&rsquo;re in, ${esc(first)}.</td></tr>
-    <tr><td align="center" style="padding:0 8px 24px;font-size:14px;line-height:1.6;color:#c9c3b8">Here ${n > 1 ? `are your ${n} tickets` : "is your ticket"} for ${esc(E.name)}: ${esc(kinds)}${total ? " &middot; " + esc(total).replace(/ /g, "&nbsp;") : ""}.${test ? "<br><b style=\"color:#ff8f92\">Test order. These codes won&rsquo;t work at the door.</b>" : ""}</td></tr>
+    <tr><td align="center" style="padding:0 8px 6px;font-family:'Arial Black',Arial,Helvetica,sans-serif;font-weight:900;text-transform:uppercase;letter-spacing:.5px;font-size:26px;color:${ink}">You&rsquo;re in, ${esc(first)}.</td></tr>
+    <tr><td align="center" style="padding:0 8px 24px;font-size:14px;line-height:1.6;color:#c9c4bb">Here ${n > 1 ? `are your ${n} tickets` : "is your ticket"} for ${esc(E.name)}: ${esc(kinds)}${total ? " &middot; " + esc(total).replace(/ /g, "&nbsp;") : ""}.${test ? "<br><b style=\"color:#ff8f92\">Test order. These codes won&rsquo;t work at the door.</b>" : ""}</td></tr>
     <tr><td>${cards}</td></tr>
     <tr><td align="center" style="padding:4px 0 26px">
-      <table role="presentation" cellpadding="0" cellspacing="0"><tr><td bgcolor="${gold}" style="border-radius:999px;background:${gold}">
-        <a href="${esc(link)}" style="display:inline-block;padding:13px 26px;font-size:14px;font-weight:700;letter-spacing:1px;color:#111111;text-decoration:none;border-radius:999px">Open my tickets</a></td></tr></table>
+      <table role="presentation" cellpadding="0" cellspacing="0"><tr><td bgcolor="${red}" style="border-radius:12px;background:${red}">
+        <a href="${esc(link)}" style="display:inline-block;padding:13px 26px;font-size:14px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:#ffffff;text-decoration:none;border-radius:12px">Open my tickets</a></td></tr></table>
       <div style="font-size:11px;color:${dim};margin-top:8px">If the QR codes don&rsquo;t show above, this link always has them.</div></td></tr>
-    <tr><td style="padding:18px 20px;border:1px solid #2b2f39;border-radius:14px;font-size:13px;line-height:1.7;color:#c9c3b8">
-      <div style="font-size:10px;letter-spacing:3px;color:${gold};margin-bottom:6px">AT THE DOOR</div>
+    <tr><td style="padding:18px 20px;border:1px solid #3a3f4b;border-radius:14px;font-size:13px;line-height:1.7;color:#c9c4bb">
+      <div style="font-size:10px;letter-spacing:3px;color:${red};margin-bottom:6px">AT THE DOOR</div>
       &bull; Each QR code lets one person in, once. Bring one per guest.<br>
       &bull; Show it on your phone with the screen bright, or take a screenshot now in case there&rsquo;s no signal.<br>
       &bull; Don&rsquo;t post your QR codes. Whoever scans first gets in.<br>
       &bull; We&rsquo;ll email the venue and time to ticket holders first.</td></tr>
     <tr><td align="center" style="padding:24px 10px 0;font-size:11px;line-height:1.7;color:${dim}">
       Order ${esc(ref)} &middot; Questions? Just reply to this email.<br>
-      <a href="${esc(E.instagram)}" style="color:${gold};text-decoration:none">Instagram</a> &middot; <a href="${esc(SITE())}" style="color:${gold};text-decoration:none">${esc(SITE().replace(/^https?:\/\//, ""))}</a></td></tr>
+      <a href="${esc(E.instagram)}" style="color:${red};text-decoration:none">Instagram</a> &middot; <a href="${esc(SITE())}" style="color:${red};text-decoration:none">${esc(SITE().replace(/^https?:\/\//, ""))}</a></td></tr>
   </table></td></tr></table></body></html>`;
   const text = `You're in, ${first}.\n\nYour NOCTRA ${E.name} tickets (${kinds}${total ? ", " + total : ""}):\n\n${tickets.map((t, i) => `${i + 1}. ${t.code} (${t.tierName})${test ? " TEST" : ""}`).join("\n")}\n\nOpen them with their QR codes: ${link}\n\n${E.date}, ${E.place}.\nEach QR code lets one person in, once. Don't post your codes. We'll email the venue and time to ticket holders first.\n\nOrder reference: ${ref}. Questions? Reply to this email.`;
   return send({ to, subject: `Your NOCTRA ${E.name} ${n > 1 ? "tickets" : "ticket"}`, text, html, attachments: tickets.map(t => qrAttachment(t.code)) });
@@ -164,18 +164,18 @@ export function sendTickets({ to, name, ref, tickets, test, total, ev = {} }) {
 // A crew pass. Admin passes have no QR code: the door checks them by name.
 export function sendCrew({ to, name, role, code, noQr }) {
   const a = noQr ? null : qrAttachment(code);
-  const html = `<table role="presentation" cellpadding="0" cellspacing="0" width="320" align="center" style="width:320px;margin:0 auto 18px;background:#181b22;border:1px solid #2b2f39;border-radius:18px;font-family:Arial,Helvetica,sans-serif">
+  const html = `<table role="presentation" cellpadding="0" cellspacing="0" width="320" align="center" style="width:320px;margin:0 auto 18px;background:#1D2028;border:1px solid #3a3f4b;border-radius:18px;font-family:Arial,Helvetica,sans-serif">
     <tr><td style="padding:22px 24px 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
-    <td style="font-size:10px;letter-spacing:3px;color:#b9b4ab">NOCTRA&reg;</td><td align="right" style="font-size:10px;letter-spacing:3px;color:#b9b4ab">17 &middot; 04 &middot; 27</td></tr></table>
-    <div style="height:1px;background:#8a7350;margin:10px 0 18px"></div></td></tr>
-    <tr><td align="center" style="padding:0 24px"><div style="font-family:Georgia,'Times New Roman',serif;font-style:italic;font-size:40px;line-height:1.1;color:#efe9df">${esc(name)}</div>
-    <div style="font-size:10px;letter-spacing:4px;color:#b8955a;margin:10px 0 18px">DISCIPLINE IN THE DARK</div>
-    ${a ? `<img src="${qrSrc(code)}" width="200" height="200" alt="QR code for crew pass ${esc(code)}" style="display:block;margin:0 auto;width:200px;height:200px;border:8px solid #ffffff;border-radius:10px;background:#ffffff">` : `<div style="font-size:26px;font-weight:800;letter-spacing:6px;color:#b8955a;padding:18px 0">${esc(String(role || "Admin").toUpperCase())}</div>`}
-    <div style="font-size:11px;letter-spacing:3px;color:#8f97a6;margin:10px 0 0">${esc(code)}</div></td></tr>
-    <tr><td style="padding:16px 24px 22px"><div style="height:1px;background:#8a7350;margin:0 0 12px"></div>
+    <td style="font-size:10px;letter-spacing:3px;color:#b9b4ab"><span style="color:#E5484D">&#10022;</span> NOCTRA&reg;</td><td align="right" style="font-size:10px;letter-spacing:3px;color:#b9b4ab">17 &middot; 04 &middot; 27</td></tr></table>
+    <div style="height:2px;background:#E5484D;margin:10px 0 18px"></div></td></tr>
+    <tr><td align="center" style="padding:0 24px"><div style="font-family:'Arial Black',Arial,Helvetica,sans-serif;font-weight:900;text-transform:uppercase;letter-spacing:.5px;font-size:26px;line-height:1.1;color:#E7E2D9">${esc(name)}</div>
+    <div style="font-size:10px;letter-spacing:4px;color:#E5484D;margin:10px 0 18px">DISCIPLINE IN THE DARK</div>
+    ${a ? `<img src="${qrSrc(code)}" width="200" height="200" alt="QR code for crew pass ${esc(code)}" style="display:block;margin:0 auto;width:200px;height:200px;border:8px solid #ffffff;border-radius:10px;background:#ffffff">` : `<div style="font-size:26px;font-weight:800;letter-spacing:6px;color:#E5484D;padding:18px 0">${esc(String(role || "Admin").toUpperCase())}</div>`}
+    <div style="font-size:11px;letter-spacing:3px;color:#8C95A6;margin:10px 0 0">${esc(code)}</div></td></tr>
+    <tr><td style="padding:16px 24px 22px"><div style="height:1px;background:#3a3f4b;margin:0 0 12px"></div>
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td><div style="font-size:24px;font-weight:800;letter-spacing:1px;color:#ece6dc">ACT ONE</div>
-    <div style="font-size:9px;letter-spacing:3px;color:#8f97a6;margin-top:4px">CREW${role ? " &middot; " + esc(role).toUpperCase() : ""}</div></td>
-    <td align="right" style="font-size:9px;letter-spacing:3px;color:#8f97a6;line-height:1.7">NAIROBI<br>KENYA</td></tr></table></td></tr></table>
+    <div style="font-size:9px;letter-spacing:3px;color:#8C95A6;margin-top:4px">CREW${role ? " &middot; " + esc(role).toUpperCase() : ""}</div></td>
+    <td align="right" style="font-size:9px;letter-spacing:3px;color:#8C95A6;line-height:1.7">NAIROBI<br>KENYA</td></tr></table></td></tr></table>
     <p style="text-align:center;font-family:Arial,sans-serif;font-size:12px;color:#666666">${noQr ? "Your name is on the door list. Wear this tag on the night." : "Show the QR code at the door. It gets you in and out all night. Don&#39;t share it."}</p>`;
   const text = `Your NOCTRA Act 1 crew pass${role ? ` (${role})` : ""}: ${code}\n\nSaturday 17 April 2027, Nairobi. ${noQr ? "Your name is on the door list." : "Show the QR code at the door; it gets you in and out all night. Don't share it."}`;
   return send({ to, subject: "Your NOCTRA Act 1 crew pass", text, html, attachments: a ? [a] : [] });
@@ -184,7 +184,7 @@ export function sendCrew({ to, name, role, code, noQr }) {
 // A staff link: "invite" (a new login picks its password) or "reset" (forgot password).
 export function sendStaffLink({ to, name, link, kind, by }) {
   const invite = kind === "invite", first = String(name || "").trim().split(/\s+/)[0] || "there";
-  const gold = "#b8955a", ink = "#efe9df", dim = "#8f97a6", page = "#0d0f14", card = "#181b22";
+  const red = "#E5484D", ink = "#E7E2D9", dim = "#8C95A6", page = "#14161C", card = "#1D2028";
   const title = invite ? "You&rsquo;re on the NOCTRA crew" : "Reset your password";
   const lead = invite
     ? `${by ? esc(by) + " added you" : "You&rsquo;ve been added"} as NOCTRA staff. Pick a password to finish setting up your login.`
@@ -194,12 +194,12 @@ export function sendStaffLink({ to, name, link, kind, by }) {
   const html = `<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark light"></head>
 <body style="margin:0;padding:0;background:${page}">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${page}" style="background:${page}"><tr><td align="center" style="padding:28px 12px">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${card}" style="max-width:460px;background:${card};border:1px solid #2b2f39;border-radius:18px;font-family:Arial,Helvetica,sans-serif;color:${ink}">
-    <tr><td style="padding:26px 26px 0;font-size:11px;letter-spacing:5px;color:${gold}">NOCTRA &middot; STAFF</td></tr>
-    <tr><td style="padding:14px 26px 0;font-family:Georgia,'Times New Roman',serif;font-size:26px;line-height:1.2">${title}</td></tr>
-    <tr><td style="padding:12px 26px 0;font-size:14px;line-height:1.6;color:#c9c3b8">Hi ${esc(first)}, ${lead}</td></tr>
-    <tr><td style="padding:22px 26px 0"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td bgcolor="${gold}" style="border-radius:999px;background:${gold}">
-      <a href="${esc(link)}" style="display:inline-block;padding:13px 26px;font-size:14px;font-weight:700;letter-spacing:1px;color:#111111;text-decoration:none;border-radius:999px">${button}</a></td></tr></table></td></tr>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${card}" style="max-width:460px;background:${card};border:1px solid #3a3f4b;border-radius:18px;font-family:Arial,Helvetica,sans-serif;color:${ink}">
+    <tr><td style="padding:26px 26px 0;font-size:11px;letter-spacing:5px;color:${red}">&#10022; NOCTRA &middot; STAFF</td></tr>
+    <tr><td style="padding:14px 26px 0;font-family:'Arial Black',Arial,Helvetica,sans-serif;font-weight:900;text-transform:uppercase;letter-spacing:.5px;font-size:26px;line-height:1.2">${title}</td></tr>
+    <tr><td style="padding:12px 26px 0;font-size:14px;line-height:1.6;color:#c9c4bb">Hi ${esc(first)}, ${lead}</td></tr>
+    <tr><td style="padding:22px 26px 0"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td bgcolor="${red}" style="border-radius:12px;background:${red}">
+      <a href="${esc(link)}" style="display:inline-block;padding:13px 26px;font-size:14px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:#ffffff;text-decoration:none;border-radius:12px">${button}</a></td></tr></table></td></tr>
     <tr><td style="padding:16px 26px 0;font-size:12px;line-height:1.6;color:${dim}">${life}</td></tr>
     <tr><td style="padding:14px 26px 0;font-size:12px;line-height:1.6;color:${dim}">You log in with this email address: <b style="color:${ink}">${esc(to)}</b></td></tr>
     <tr><td style="padding:14px 26px 26px;font-size:11px;line-height:1.6;color:${dim};word-break:break-all">Button not working? Copy this into your browser:<br>${esc(link)}</td></tr>
@@ -210,16 +210,16 @@ export function sendStaffLink({ to, name, link, kind, by }) {
 
 // Tells the people who can approve that someone asked to join.
 export function sendJoinRequest({ to, name, email, note }) {
-  const gold = "#b8955a", ink = "#efe9df", dim = "#8f97a6", page = "#0d0f14", card = "#181b22", link = `${SITE()}/act1/admin/#staff`;
+  const red = "#E5484D", ink = "#E7E2D9", dim = "#8C95A6", page = "#14161C", card = "#1D2028", link = `${SITE()}/act1/admin/#staff`;
   const html = `<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;padding:0;background:${page}">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${page}" style="background:${page}"><tr><td align="center" style="padding:28px 12px">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${card}" style="max-width:460px;background:${card};border:1px solid #2b2f39;border-radius:18px;font-family:Arial,Helvetica,sans-serif;color:${ink}">
-    <tr><td style="padding:26px 26px 0;font-size:11px;letter-spacing:5px;color:${gold}">NOCTRA &middot; STAFF</td></tr>
-    <tr><td style="padding:14px 26px 0;font-family:Georgia,'Times New Roman',serif;font-size:24px;line-height:1.2">${esc(name)} asked to join the crew</td></tr>
-    <tr><td style="padding:12px 26px 0;font-size:14px;line-height:1.6;color:#c9c3b8">Email: <b style="color:${ink}">${esc(email)}</b>${note ? `<br>What they said: &ldquo;${esc(note)}&rdquo;` : ""}</td></tr>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${card}" style="max-width:460px;background:${card};border:1px solid #3a3f4b;border-radius:18px;font-family:Arial,Helvetica,sans-serif;color:${ink}">
+    <tr><td style="padding:26px 26px 0;font-size:11px;letter-spacing:5px;color:${red}">&#10022; NOCTRA &middot; STAFF</td></tr>
+    <tr><td style="padding:14px 26px 0;font-family:'Arial Black',Arial,Helvetica,sans-serif;font-weight:900;text-transform:uppercase;letter-spacing:.5px;font-size:24px;line-height:1.2">${esc(name)} asked to join the crew</td></tr>
+    <tr><td style="padding:12px 26px 0;font-size:14px;line-height:1.6;color:#c9c4bb">Email: <b style="color:${ink}">${esc(email)}</b>${note ? `<br>What they said: &ldquo;${esc(note)}&rdquo;` : ""}</td></tr>
     <tr><td style="padding:12px 26px 0;font-size:13px;line-height:1.6;color:${dim}">They can&rsquo;t log in until someone approves them. Only approve people you know.</td></tr>
-    <tr><td style="padding:20px 26px 26px"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td bgcolor="${gold}" style="border-radius:999px;background:${gold}">
-      <a href="${esc(link)}" style="display:inline-block;padding:13px 26px;font-size:14px;font-weight:700;letter-spacing:1px;color:#111111;text-decoration:none;border-radius:999px">Approve or decline</a></td></tr></table></td></tr>
+    <tr><td style="padding:20px 26px 26px"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td bgcolor="${red}" style="border-radius:12px;background:${red}">
+      <a href="${esc(link)}" style="display:inline-block;padding:13px 26px;font-size:14px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:#ffffff;text-decoration:none;border-radius:12px">Approve or decline</a></td></tr></table></td></tr>
   </table></td></tr></table></body></html>`;
   const text = `${name} (${email}) asked to join the NOCTRA crew.${note ? `\nWhat they said: "${note}"` : ""}\n\nThey can't log in until someone approves them. Approve or decline in Admin, Staff tab: ${link}`;
   return send({ to, subject: `${name} asked to join the NOCTRA crew`, text, html });
