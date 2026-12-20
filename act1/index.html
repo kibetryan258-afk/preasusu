@@ -113,6 +113,14 @@
   .lcard .cap small { display:block; margin-top:6px; font-size:11px; letter-spacing:.16em; text-transform:uppercase; color:var(--steel); }
   .lcard:not(.hid) .cap small { color:var(--bone); }
   .lcard .mine { display:inline-block; margin-top:7px; font-size:11px; padding:3px 8px; border-radius:99px; border:1px solid color-mix(in srgb, var(--red) 55%, transparent); background:rgba(20,22,28,.7); color:var(--bone); }
+  .lcard.out .shade { background:linear-gradient(180deg, transparent 28%, rgba(20,22,28,.72) 55%, rgba(20,22,28,.96)); }
+  .lcard.out .cap b { font-size:clamp(20px, 2.8vw, 27px); letter-spacing:.01em; line-height:1; overflow-wrap:anywhere; }
+  .lcard .outtag { display:flex; width:max-content; white-space:nowrap; align-items:center; gap:5px; margin-bottom:7px; padding:3px 8px; border-radius:99px; background:var(--red); color:#fff; font-size:9.5px; font-weight:800; letter-spacing:.16em; text-transform:uppercase; box-shadow:0 0 16px rgba(229,72,77,.55); }
+  .lcard .outtag::before { content:"✦"; font-size:9px; }
+  .lcard .rule { display:block; width:28px; height:2px; margin-top:8px; background:var(--red); box-shadow:0 0 8px rgba(229,72,77,.8); }
+  .lcard.out .cap small { margin-top:7px; color:var(--steel); }
+  .lcard .win { display:block; margin-top:8px; padding-top:7px; border-top:1px solid rgba(229,72,77,.45); font-size:10.5px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:var(--red); text-shadow:0 0 10px rgba(229,72,77,.5); }
+  .lcard .win::before { content:"✦ "; }
   .lcard.hid .cap { background:linear-gradient(180deg, transparent, rgba(20,22,28,.9) 40%); margin:0 -14px -12px; padding:26px 14px 12px; }
   .lfine { color:var(--steel); font-size:13px; margin-top:16px; }
   @media (max-width:640px) {
@@ -123,6 +131,8 @@
     .lcards::-webkit-scrollbar { display:none; }
     .lcard { flex:0 0 44%; scroll-snap-align:start; }
     .lcard .cap small { font-size:10px; letter-spacing:.1em; }
+    .lcard .win { font-size:9.5px; letter-spacing:.08em; }
+    .lcard .outtag { font-size:8.5px; letter-spacing:.12em; }
   }
   dialog.gdlg { margin:auto; background:var(--coal); color:var(--bone); border:1px solid var(--line); border-radius:18px; padding:24px; width:min(420px, 100% - 28px); box-shadow:0 30px 80px -20px rgba(0,0,0,.8); }
   dialog.gdlg::backdrop { background:rgba(10,11,15,.75); backdrop-filter:blur(3px); }
@@ -672,7 +682,8 @@
       if (sl.revealed) {
         if (sl.img) { const im = document.createElement("img"); im.src = "/api/lineup?img=" + encodeURIComponent(sl.id) + "&v=" + (sl.v || 1); im.alt = sl.name; im.loading = "lazy"; b.appendChild(im); }
         const sh = document.createElement("div"); sh.className = "shade"; b.appendChild(sh);
-        t.textContent = sl.name; sm.textContent = sl.label + " · Out of the dark" + (sl.winner ? " · Walked in free: " + sl.winner : "");
+        t.textContent = sl.name; sm.textContent = sl.label;
+        b.classList.add("out");
         b.setAttribute("aria-label", sl.label + " is " + sl.name); b.tabIndex = -1; b.style.cursor = "default";
       } else {
         const q = document.createElement("div"); q.className = "q"; q.textContent = "?"; q.setAttribute("aria-hidden", "true"); b.appendChild(q);
@@ -680,7 +691,12 @@
         b.setAttribute("aria-label", sl.label + ": tap to guess who it is");
         b.onclick = () => openGuess(sl);
       }
-      cap.append(t, sm);
+      if (sl.revealed) {
+        const tag = document.createElement("span"); tag.className = "outtag"; tag.textContent = "Out of the dark";
+        const rule = document.createElement("i"); rule.className = "rule"; rule.setAttribute("aria-hidden", "true");
+        cap.append(tag, t, rule, sm);
+        if (sl.winner) { const w = document.createElement("span"); w.className = "win"; w.textContent = "Walked in free · " + sl.winner; cap.appendChild(w); }
+      } else cap.append(t, sm);
       if (!sl.revealed && mine[sl.id]) { const m = document.createElement("span"); m.className = "mine"; m.textContent = "Locked in: " + mine[sl.id]; cap.appendChild(m); }
       b.appendChild(cap); box.appendChild(b);
     });

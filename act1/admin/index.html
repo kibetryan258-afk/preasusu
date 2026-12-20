@@ -1344,7 +1344,7 @@
   $("lu-save").onclick = async () => { $("lu-save").disabled = true; await luSave(); if (luDirty) $("lu-save").disabled = false; };
   // Shrinks the photo in the browser (longest side 900px, JPEG) before sending it.
   const luBgOn = () => $("lu-bg").checked;
-  $("lu-bg").checked = localStorage.getItem("noctra_lu_bg") !== "0";
+  $("lu-bg").checked = localStorage.getItem("noctra_lu_bg") === "1";
   $("lu-bg").onchange = () => { localStorage.setItem("noctra_lu_bg", $("lu-bg").checked ? "1" : "0"); if ($("lu-bg").checked && window.noctraPhotoWarm) window.noctraPhotoWarm(); };
   async function luUpload(i, file) {
     if (luDirty || !lu.slots[i].id) { if (!(await luSave())) return; }
