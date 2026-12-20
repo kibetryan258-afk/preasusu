@@ -93,6 +93,43 @@
   dialog { margin:auto; max-height:calc(100% - 24px); overflow:auto; background:var(--coal); color:var(--bone); border:1px solid var(--line); border-radius:16px; padding:20px; width:min(460px, 100% - 24px); }
   dialog::backdrop { background:rgba(0,0,0,.6); }
   dialog h3 { font-size:15px; letter-spacing:.14em; text-transform:uppercase; margin-bottom:14px; }
+  /* Site tab: one card per part of the home page */
+  .sintro { background:var(--coal); border:1px solid var(--line); border-radius:14px; padding:14px 16px; margin-bottom:12px; font-size:14px; color:var(--steel); }
+  .sintro b { color:var(--bone); }
+  .sintro ol { margin:8px 0 6px; padding-left:20px; display:flex; flex-wrap:wrap; gap:4px 28px; color:var(--bone); }
+  .sintro p { font-size:13px; }
+  .sgroup { background:var(--coal); border:1px solid var(--line); border-radius:14px; margin-bottom:10px; }
+  .sgroup[open] { border-color:var(--steel); }
+  .sgroup.changed { border-color:var(--amber); }
+  .sgroup summary { list-style:none; display:flex; align-items:center; gap:14px; padding:14px 16px; cursor:pointer; }
+  .sgroup summary::-webkit-details-marker { display:none; }
+  .sg-n { flex:none; width:30px; height:30px; border-radius:50%; display:grid; place-items:center; background:var(--night); color:var(--steel); font-weight:800; font-size:13px; }
+  .sgroup[open] .sg-n { background:var(--red); color:#fff; }
+  .sg-t { flex:1; min-width:0; }
+  .sg-t b { display:block; font-size:16px; }
+  .sg-t small { display:block; color:var(--steel); font-size:13px; margin-top:2px; }
+  .sg-state { font-size:11px; letter-spacing:.1em; text-transform:uppercase; font-weight:700; white-space:nowrap; }
+  .sg-state.off { color:var(--steel); } .sg-state.on { color:var(--green); } .sg-state.closed { color:#ff8f92; } .sg-state.edit { color:var(--amber); }
+  .sg-chev { width:9px; height:9px; border-right:2px solid var(--steel); border-bottom:2px solid var(--steel); transform:rotate(45deg); margin:0 4px 4px; transition:transform .2s; flex:none; }
+  .sgroup[open] .sg-chev { transform:rotate(225deg); margin-bottom:-4px; }
+  .sg-body { padding:2px 16px 16px 60px; display:grid; gap:14px; }
+  .sg-body .hint { margin-top:6px; }
+  .sg-sub { font-size:12px; letter-spacing:.12em; text-transform:uppercase; color:var(--bone); margin-top:6px; }
+  .sg-view { font-size:13px; color:var(--steel); justify-self:start; }
+  .grid3 { display:grid; grid-template-columns:repeat(3, 1fr); gap:12px; }
+  .sw-row { display:flex; align-items:center; gap:10px; text-transform:none; letter-spacing:0; font-size:15px; color:var(--bone); background:var(--night); border:1px solid var(--line); border-radius:10px; padding:12px 14px; margin:0; cursor:pointer; }
+  .sw-row input { width:20px; height:20px; accent-color:var(--green); flex:none; }
+  .sw-row.danger input { accent-color:var(--red); }
+  .sbar { position:sticky; bottom:10px; z-index:4; display:flex; flex-wrap:wrap; align-items:center; gap:10px 14px; margin-top:14px; padding:12px 14px; background:rgba(29,32,40,.96); border:1px solid var(--line); border-radius:14px; box-shadow:0 10px 30px rgba(0,0,0,.45); }
+  .sbar > div:first-child { flex:1; min-width:180px; font-size:14px; }
+  .sbar .info { font-size:12px; color:var(--steel); margin-top:2px; }
+  .sbar.dirty { border-color:var(--amber); }
+  .sbar.dirty #st-dirty { color:var(--amber); }
+  .sbar .msg { flex-basis:100%; margin:0; min-height:0; }
+  .sbar .msg:empty { display:none; }
+  .ghostlink { font-size:13px; color:var(--steel); }
+  #st-save:disabled { opacity:.45; cursor:default; }
+  @media (max-width:640px) { .sbar { bottom:6px; padding:10px 12px; } .sbar > div:first-child { flex-basis:100%; } .sbar .info { display:none; } .sbar button { flex:1; padding:13px; } .sg-body .grid2 { grid-template-columns:1fr; } .sg-body { padding-left:16px; } .grid3 { grid-template-columns:1fr; } .sgroup summary { flex-wrap:wrap; row-gap:4px; } .sg-state { order:5; flex-basis:100%; padding-left:44px; } .sg-state:empty { display:none; } .ghostlink { display:none; } }
   .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
   .full { grid-column:1 / -1; }
   .drow { display:flex; gap:10px; margin-top:16px; justify-content:flex-end; }
@@ -219,89 +256,119 @@
    </section>
 
    <section class="pane" data-pane="site" role="tabpanel" hidden>
-    <p class="count">Every word on the home page, and whether the ticket page sells. Changes show on the site within a minute of saving. A box left empty shows nothing there.</p>
-    <form class="card" id="siteform" novalidate>
-      <h2 style="margin-top:0">Ticket sales</h2>
-      <label class="onsw" style="padding:0"><input type="checkbox" id="st-closed"> Close ticket sales</label>
-      <div style="margin-top:10px"><label for="st-closedmsg">Message on the ticket page while closed</label><input id="st-closedmsg" maxlength="200"></div>
-      <p class="hint">Closing stops new payments on the ticket page straight away. Anyone mid-payment still gets their tickets, and the door, lookups and "find my tickets" keep working.</p>
-
-      <h2>Countdown</h2>
-      <div class="grid2">
-        <div><label for="st-to">Counts down to (Nairobi time)</label><input id="st-to" type="datetime-local" required></div>
+        <form id="siteform" novalidate>
+      <div class="sintro">
+        <b>How it works</b>
+        <ol><li>Open a part of the home page below.</li><li>Change the words.</li><li>Press <b>Save</b>. The site updates within a minute.</li></ol>
+        <p>Nothing changes on the site until you save. A box left empty shows nothing on the page.</p>
       </div>
-
-      <h2>Top of the page</h2>
-      <p class="hint" style="margin-top:0">The countdown, the lines around it and the button under it.</p>
-      <div class="grid2">
-        <div><label for="sf-countdownLabel">Line above the headline</label><input id="sf-countdownLabel" data-k="countdownLabel" maxlength="60"></div>
-        <div><label for="sf-headline">Headline</label><input id="sf-headline" data-k="headline" maxlength="60" required></div>
-        <div><label for="sf-doneLabel">Line once the countdown reaches zero</label><input id="sf-doneLabel" data-k="doneLabel" maxlength="60"></div>
-        <div><label for="sf-skyLine">Live sky line</label><input id="sf-skyLine" data-k="skyLine" maxlength="60"></div>
-        <div><label for="sf-heroButton">Button under the countdown</label><input id="sf-heroButton" data-k="heroButton" maxlength="80"></div>
-        <div><label for="sf-heroButtonBold">Button: the bold part at the end</label><input id="sf-heroButtonBold" data-k="heroButtonBold" maxlength="30"></div>
-      </div>
-      <label class="onsw" style="padding:12px 0 0"><input type="checkbox" data-sw="ticketsButton"> Show the button under the countdown</label>
-      <h2>The next event</h2>
-      <p class="hint" style="margin-top:0">The event section under the countdown. The event name also shows in the menu and the night counter (&quot;Night 20 of 137 until Act 1&quot;).</p>
-      <div class="grid2">
-        <div><label for="sf-eventKicker">Small line above the name</label><input id="sf-eventKicker" data-k="eventKicker" maxlength="40"></div>
-        <div><label for="sf-eventName">Event name</label><input id="sf-eventName" data-k="eventName" maxlength="40" required></div>
-        <div><label for="sf-eventDate">Date</label><input id="sf-eventDate" data-k="eventDate" maxlength="60"></div>
-        <div><label for="sf-eventPlace">Place</label><input id="sf-eventPlace" data-k="eventPlace" maxlength="60"></div>
-        <div class="full"><label for="sf-eventText">About the event</label><textarea id="sf-eventText" data-k="eventText" maxlength="700" rows="4"></textarea><p class="hint">One paragraph per line.</p></div>
-        <div class="full"><label for="sf-eventNote">Small note under the text</label><input id="sf-eventNote" data-k="eventNote" maxlength="200"></div>
-        <div><label for="sf-eventButton">Button</label><input id="sf-eventButton" data-k="eventButton" maxlength="30"></div>
-        <div class="full"><label for="sf-eventLink">Button and menu link</label><input id="sf-eventLink" data-k="eventLink" maxlength="200" inputmode="url"><p class="hint">A page on this site such as /act1/, or a full https:// address.</p></div>
-        <div class="full"><label for="sf-posterImage">Poster picture</label><input id="sf-posterImage" data-k="posterImage" maxlength="300" inputmode="url"><p class="hint">/act1-poster.jpg is the NOCTRA poster. Put a full https:// picture address here to use another one, or empty the box for no poster.</p></div>
-        <div class="full"><label for="sf-posterAlt">Poster description</label><input id="sf-posterAlt" data-k="posterAlt" maxlength="200"><p class="hint">Read out by screen readers: say what the poster shows.</p></div>
-      </div>
-      <label class="onsw" style="padding:12px 0 0"><input type="checkbox" data-sw="showEvent"> Show this section</label>
-      <h2>Story</h2>
-      <div class="grid2">
-        <div><label for="sf-storyKicker">Small line above the title</label><input id="sf-storyKicker" data-k="storyKicker" maxlength="40"></div>
-        <div><label for="sf-storyTitle">Title</label><input id="sf-storyTitle" data-k="storyTitle" maxlength="80"></div>
-        <div class="full"><label for="sf-storyLead">First paragraph (larger)</label><input id="sf-storyLead" data-k="storyLead" maxlength="400"></div>
-        <div class="full"><label for="sf-storyText">More paragraphs</label><textarea id="sf-storyText" data-k="storyText" maxlength="1400" rows="4"></textarea><p class="hint">One paragraph per line.</p></div>
-      </div>
-      <label class="onsw" style="padding:12px 0 0"><input type="checkbox" data-sw="showStory"> Show the story and the three facts</label>
-      <h2>Three short facts</h2>
-      <p class="hint" style="margin-top:0">The three lines under the story.</p>
-      <div class="grid2">
-        <div><label for="sf-pillar1Title">1: title</label><input id="sf-pillar1Title" data-k="pillar1Title" maxlength="30"></div>
-        <div><label for="sf-pillar1Text">1: line</label><input id="sf-pillar1Text" data-k="pillar1Text" maxlength="60"></div>
-        <div><label for="sf-pillar2Title">2: title</label><input id="sf-pillar2Title" data-k="pillar2Title" maxlength="30"></div>
-        <div><label for="sf-pillar2Text">2: line</label><input id="sf-pillar2Text" data-k="pillar2Text" maxlength="60"></div>
-        <div><label for="sf-pillar3Title">3: title</label><input id="sf-pillar3Title" data-k="pillar3Title" maxlength="30"></div>
-        <div><label for="sf-pillar3Text">3: line</label><input id="sf-pillar3Text" data-k="pillar3Text" maxlength="60"></div>
-      </div>
-      <h2>Newsletter</h2>
-      <div class="grid2">
-        <div><label for="sf-joinKicker">Small line above the title</label><input id="sf-joinKicker" data-k="joinKicker" maxlength="40"></div>
-        <div><label for="sf-joinTitle">Title</label><input id="sf-joinTitle" data-k="joinTitle" maxlength="80"></div>
-        <div class="full"><label for="sf-joinText">Text</label><input id="sf-joinText" data-k="joinText" maxlength="300"></div>
-        <div><label for="sf-joinButton">Button</label><input id="sf-joinButton" data-k="joinButton" maxlength="30"></div>
-      </div>
-      <label class="onsw" style="padding:12px 0 0"><input type="checkbox" data-sw="showJoin"> Show the newsletter</label>
-      <h2>Footer</h2>
-      <div class="grid2">
-        <div><label for="sf-footerTagline">Line under the logo</label><input id="sf-footerTagline" data-k="footerTagline" maxlength="120"></div>
-        <div><label for="sf-footerNote">Line beside the copyright</label><input id="sf-footerNote" data-k="footerNote" maxlength="60"></div>
-        <div class="full"><label for="sf-instagramUrl">Instagram link</label><input id="sf-instagramUrl" data-k="instagramUrl" maxlength="200" inputmode="url"><p class="hint">Starts with https://</p></div>
-      </div>
-      <h2>Browser tab and search results</h2>
-      <div class="grid2">
-        <div><label for="sf-pageTitle">Page title</label><input id="sf-pageTitle" data-k="pageTitle" maxlength="80"></div>
-        <div class="full"><label for="sf-pageDescription">Description</label><input id="sf-pageDescription" data-k="pageDescription" maxlength="220"><p class="hint">Shown under the title in Google and when the link is shared.</p></div>
-      </div>
-
-      <div class="sfoot">
-        <div class="info" id="st-info"></div>
-        <a href="/" target="_blank" rel="noopener" class="count" style="padding-bottom:10px">Open the home page</a>
-        <button type="button" class="ghost" id="st-undo">Undo changes</button>
+      <details class="sgroup" data-g="event" open>
+        <summary><span class="sg-n">1</span><span class="sg-t"><b>The next event (Act 1)</b><small>The section with the poster, just under the countdown</small></span><span class="sg-state"></span><span class="sg-chev" aria-hidden="true"></span></summary>
+        <div class="sg-body">
+        <label class="sw-row"><input type="checkbox" data-sw="showEvent"> <span>Show this section on the home page</span></label>
+        <div class="grid2">
+          <div><label for="sf-eventName">Event name</label><input id="sf-eventName" data-k="eventName" maxlength="40"><p class="hint">Also used in the menu and in “Night 20 of 137 until Act 1”.</p></div>
+          <div><label for="sf-eventKicker">Small red line above the name</label><input id="sf-eventKicker" data-k="eventKicker" maxlength="40"></div>
+          <div><label for="sf-eventDate">Date, as people should read it</label><input id="sf-eventDate" data-k="eventDate" maxlength="60"><p class="hint">For example: Saturday 17 April 2027</p></div>
+          <div><label for="sf-eventPlace">Place</label><input id="sf-eventPlace" data-k="eventPlace" maxlength="60"></div>
+          <div class="full"><label for="sf-eventText">About the event</label><textarea id="sf-eventText" data-k="eventText" maxlength="700" rows="4"></textarea><p class="hint">Each new line becomes its own paragraph.</p></div>
+          <div class="full"><label for="sf-eventNote">Small note under the text</label><input id="sf-eventNote" data-k="eventNote" maxlength="200"></div>
+          <div><label for="sf-eventButton">Button text</label><input id="sf-eventButton" data-k="eventButton" maxlength="30"></div>
+          <div class="full"><label for="sf-eventLink">Where the button goes</label><input id="sf-eventLink" data-k="eventLink" maxlength="200" inputmode="url" placeholder="https://… or /page/"><p class="hint">/act1/ is the ticket page. Leave it unless tickets are sold somewhere else.</p></div>
+          <div class="full"><label for="sf-posterImage">Poster picture</label><input id="sf-posterImage" data-k="posterImage" maxlength="300" inputmode="url" placeholder="https://… or /page/"><p class="hint">/act1-poster.jpg is the current poster. Paste a picture link to use another one, or empty this box to hide the poster.</p></div>
+          <div class="full"><label for="sf-posterAlt">Describe the poster in words</label><input id="sf-posterAlt" data-k="posterAlt" maxlength="200"><p class="hint">For people who can&#x27;t see pictures (screen readers).</p></div>
+        </div>
+        <a class="sg-view" href="/#act1" target="_blank" rel="noopener">See this part on the home page ↗</a>
+        </div>
+      </details>
+      <details class="sgroup" data-g="top">
+        <summary><span class="sg-n">2</span><span class="sg-t"><b>Countdown and top of the page</b><small>The first thing people see: headline, countdown and button</small></span><span class="sg-state"></span><span class="sg-chev" aria-hidden="true"></span></summary>
+        <div class="sg-body">
+        <div class="grid2">
+          <div class="full"><label for="st-to">The countdown ends at (Nairobi time)</label><input id="st-to" type="datetime-local" required><p class="hint">Usually the moment the event starts.</p></div>
+          <div><label for="sf-headline">Big headline</label><input id="sf-headline" data-k="headline" maxlength="60"></div>
+          <div><label for="sf-countdownLabel">Small line above the headline</label><input id="sf-countdownLabel" data-k="countdownLabel" maxlength="60"></div>
+          <div><label for="sf-doneLabel">Line shown when the countdown reaches zero</label><input id="sf-doneLabel" data-k="doneLabel" maxlength="60"></div>
+          <div><label for="sf-skyLine">Line under the countdown</label><input id="sf-skyLine" data-k="skyLine" maxlength="60"><p class="hint">Next to the live Nairobi clock.</p></div>
+          <div><label for="sf-heroButton">Ticket button under the countdown: first part</label><input id="sf-heroButton" data-k="heroButton" maxlength="80"></div>
+          <div><label for="sf-heroButtonBold">Ticket button: bold last part</label><input id="sf-heroButtonBold" data-k="heroButtonBold" maxlength="30"><p class="hint">Shows as: first part + bold part →</p></div>
+        </div>
+        <label class="sw-row"><input type="checkbox" data-sw="ticketsButton"> <span>Show the ticket button under the countdown</span></label>
+        <a class="sg-view" href="/" target="_blank" rel="noopener">See this part on the home page ↗</a>
+        </div>
+      </details>
+      <details class="sgroup" data-g="sales">
+        <summary><span class="sg-n">3</span><span class="sg-t"><b>Ticket sales on/off</b><small>Stops or starts payments on the ticket page</small></span><span class="sg-state"></span><span class="sg-chev" aria-hidden="true"></span></summary>
+        <div class="sg-body">
+        <label class="sw-row danger"><input type="checkbox" id="st-closed"> <span>Close ticket sales</span></label>
+        <p class="hint">Closing stops new payments straight away. People already paying still get their tickets, and the door scanner and “find my tickets” keep working.</p>
+        <div class="grid2"><div class="full"><label for="st-closedmsg">Message on the ticket page while sales are closed</label><input id="st-closedmsg" maxlength="200"></div></div>
+        <a class="sg-view" href="/act1/" target="_blank" rel="noopener">See this part on the home page ↗</a>
+        </div>
+      </details>
+      <details class="sgroup" data-g="story">
+        <summary><span class="sg-n">4</span><span class="sg-t"><b>Our story</b><small>The “Every night carries a reason” section</small></span><span class="sg-state"></span><span class="sg-chev" aria-hidden="true"></span></summary>
+        <div class="sg-body">
+        <label class="sw-row"><input type="checkbox" data-sw="showStory"> <span>Show the story and the three facts</span></label>
+        <div class="grid2">
+          <div><label for="sf-storyTitle">Title</label><input id="sf-storyTitle" data-k="storyTitle" maxlength="80"></div>
+          <div><label for="sf-storyKicker">Small line above the title</label><input id="sf-storyKicker" data-k="storyKicker" maxlength="40"></div>
+          <div class="full"><label for="sf-storyLead">First paragraph (shows bigger)</label><input id="sf-storyLead" data-k="storyLead" maxlength="400"></div>
+          <div class="full"><label for="sf-storyText">More paragraphs</label><textarea id="sf-storyText" data-k="storyText" maxlength="1400" rows="4"></textarea><p class="hint">Each new line becomes its own paragraph.</p></div>
+        </div>
+        <p class="sg-sub">The three short facts under the story</p>
+        <div class="grid3">
+          <div><label for="sf-pillar1Title">Fact 1: title</label><input id="sf-pillar1Title" data-k="pillar1Title" maxlength="30"></div>
+          <div><label for="sf-pillar2Title">Fact 2: title</label><input id="sf-pillar2Title" data-k="pillar2Title" maxlength="30"></div>
+          <div><label for="sf-pillar3Title">Fact 3: title</label><input id="sf-pillar3Title" data-k="pillar3Title" maxlength="30"></div>
+          <div><label for="sf-pillar1Text">Fact 1: line</label><input id="sf-pillar1Text" data-k="pillar1Text" maxlength="60"></div>
+          <div><label for="sf-pillar2Text">Fact 2: line</label><input id="sf-pillar2Text" data-k="pillar2Text" maxlength="60"></div>
+          <div><label for="sf-pillar3Text">Fact 3: line</label><input id="sf-pillar3Text" data-k="pillar3Text" maxlength="60"></div>
+        </div>
+        <a class="sg-view" href="/#story" target="_blank" rel="noopener">See this part on the home page ↗</a>
+        </div>
+      </details>
+      <details class="sgroup" data-g="join">
+        <summary><span class="sg-n">5</span><span class="sg-t"><b>Newsletter sign-up</b><small>The “Claim your star” email box</small></span><span class="sg-state"></span><span class="sg-chev" aria-hidden="true"></span></summary>
+        <div class="sg-body">
+        <label class="sw-row"><input type="checkbox" data-sw="showJoin"> <span>Show the newsletter sign-up</span></label>
+        <div class="grid2">
+          <div><label for="sf-joinTitle">Title</label><input id="sf-joinTitle" data-k="joinTitle" maxlength="80"></div>
+          <div><label for="sf-joinKicker">Small line above the title</label><input id="sf-joinKicker" data-k="joinKicker" maxlength="40"></div>
+          <div class="full"><label for="sf-joinText">Text</label><input id="sf-joinText" data-k="joinText" maxlength="300"></div>
+          <div><label for="sf-joinButton">Button text</label><input id="sf-joinButton" data-k="joinButton" maxlength="30"></div>
+        </div>
+        <a class="sg-view" href="/#join" target="_blank" rel="noopener">See this part on the home page ↗</a>
+        </div>
+      </details>
+      <details class="sgroup" data-g="footer">
+        <summary><span class="sg-n">6</span><span class="sg-t"><b>Bottom of the page</b><small>The footer and the Instagram link</small></span><span class="sg-state"></span><span class="sg-chev" aria-hidden="true"></span></summary>
+        <div class="sg-body">
+        <div class="grid2">
+          <div><label for="sf-footerTagline">Line under the NOCTRA logo</label><input id="sf-footerTagline" data-k="footerTagline" maxlength="120"></div>
+          <div><label for="sf-footerNote">Line next to the copyright</label><input id="sf-footerNote" data-k="footerNote" maxlength="60"></div>
+          <div class="full"><label for="sf-instagramUrl">Instagram link</label><input id="sf-instagramUrl" data-k="instagramUrl" maxlength="200" inputmode="url" placeholder="https://… or /page/"><p class="hint">The full address, starting with https://</p></div>
+        </div>
+        <a class="sg-view" href="/#join" target="_blank" rel="noopener">See this part on the home page ↗</a>
+        </div>
+      </details>
+      <details class="sgroup" data-g="seo">
+        <summary><span class="sg-n">7</span><span class="sg-t"><b>Google and the browser tab</b><small>How the site looks in Google, in the tab and when the link is shared</small></span><span class="sg-state"></span><span class="sg-chev" aria-hidden="true"></span></summary>
+        <div class="sg-body">
+        <div class="grid2">
+          <div class="full"><label for="sf-pageTitle">Title in the browser tab and Google</label><input id="sf-pageTitle" data-k="pageTitle" maxlength="80"></div>
+          <div class="full"><label for="sf-pageDescription">Short description under the title in Google</label><input id="sf-pageDescription" data-k="pageDescription" maxlength="220"></div>
+        </div>
+        <a class="sg-view" href="/" target="_blank" rel="noopener">See this part on the home page ↗</a>
+        </div>
+      </details>
+      <div class="sbar" id="sbar">
+        <div><b id="st-dirty">No unsaved changes</b><div class="info" id="st-info"></div></div>
+        <a href="/" target="_blank" rel="noopener" class="ghostlink">Open the home page ↗</a>
+        <button type="button" class="ghost" id="st-undo">Undo</button>
         <button type="submit" id="st-save">Save</button>
+        <p class="msg" id="stmsg"></p>
       </div>
-      <p class="msg" id="stmsg"></p>
     </form>
    </section>
 
@@ -1038,10 +1105,38 @@
     document.querySelectorAll("#siteform [data-k]").forEach(el => el.value = st[el.dataset.k] == null ? "" : st[el.dataset.k]);
     document.querySelectorAll("#siteform [data-sw]").forEach(el => el.checked = st[el.dataset.sw] !== false);
     $("st-info").textContent = st.updatedAt ? "Last saved " + when(st.updatedAt) + (st.updatedBy ? " by " + st.updatedBy : "") : "Not changed yet: the site uses its starting settings.";
-    $("stmsg").textContent = ""; siteDirty = false;
+    $("stmsg").textContent = ""; siteDirty = false; siteState();
     const b = $("b-site"); b.className = st.ticketsClosed ? "alert" : ""; b.textContent = st.ticketsClosed ? "!" : ""; b.title = st.ticketsClosed ? "Ticket sales are closed" : "";
   }
-  $("siteform").addEventListener("input", () => { siteDirty = true; $("stmsg").textContent = ""; });
+  // What is different from the saved settings: counted in the save bar, and each part of the page says if it has edits
+  const SWITCH_OF = { event: "showEvent", top: "ticketsButton", story: "showStory", join: "showJoin" };
+  function siteChanges() {
+    const st = data.site || {}, out = [];
+    document.querySelectorAll("#siteform [data-k]").forEach(el => { if (el.value !== (st[el.dataset.k] == null ? "" : String(st[el.dataset.k]))) out.push(el); });
+    document.querySelectorAll("#siteform [data-sw]").forEach(el => { if (el.checked !== (st[el.dataset.sw] !== false)) out.push(el); });
+    if ($("st-closed").checked !== !!st.ticketsClosed) out.push($("st-closed"));
+    if ($("st-closedmsg").value !== (st.closedMessage || "")) out.push($("st-closedmsg"));
+    if ($("st-to").value !== toLocal(st.countdownTo)) out.push($("st-to"));
+    return out;
+  }
+  function siteState() {
+    if (!data.site) return;
+    const ch = siteChanges(), n = ch.length;
+    $("sbar").classList.toggle("dirty", n > 0);
+    $("st-dirty").textContent = n ? n + (n === 1 ? " unsaved change" : " unsaved changes") + ": press Save to put it on the site" : "No unsaved changes";
+    $("st-save").disabled = !n; $("st-undo").disabled = !n;
+    document.querySelectorAll("#siteform .sgroup").forEach(g => {
+      const edited = ch.some(el => g.contains(el)), b = g.querySelector(".sg-state"), id = g.dataset.g;
+      g.classList.toggle("changed", edited);
+      let text = "", cls = "";
+      if (edited) { text = "Edited, not saved"; cls = "edit"; }
+      else if (id === "sales") { const closed = $("st-closed").checked; text = closed ? "Sales closed" : "Selling"; cls = closed ? "closed" : "on"; }
+      else if (SWITCH_OF[id]) { const on = g.querySelector('[data-sw="' + SWITCH_OF[id] + '"]').checked; text = id === "top" ? "" : on ? "Showing" : "Hidden"; cls = on ? "on" : "off"; }
+      b.textContent = text; b.className = "sg-state " + cls;
+    });
+  }
+  $("siteform").addEventListener("input", () => { siteDirty = true; $("stmsg").textContent = ""; siteState(); });
+  $("siteform").addEventListener("change", siteState);
   $("st-undo").onclick = () => { siteDirty = false; renderSite(true); };
   $("siteform").addEventListener("submit", async e => {
     e.preventDefault();
@@ -1057,6 +1152,7 @@
     if (!r.ok) { $("stmsg").textContent = d.error || "Didn't save."; return; }
     data.site = d.site; siteDirty = false; renderSite(true);
     toast(d.site.ticketsClosed ? "Saved. Ticket sales are closed." : "Saved. The site shows it within a minute.");
+    $("st-dirty").textContent = "Saved. The home page shows it within a minute.";
   });
 
   // ---------- tabs ----------
