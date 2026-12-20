@@ -278,6 +278,7 @@
       <div class="sett" id="setrows"></div>
       <div class="sfoot">
         <div><label for="s-total">Event total (all types)</label><input id="s-total" type="number" min="1" max="100000" step="1" required></div>
+        <div><label for="s-lucky">Free ticket for customer no.</label><input id="s-lucky" maxlength="80" placeholder="100, 1000, 2000"><p class="hint" id="s-luckyinfo">Leave empty for none.</p></div>
         <div class="info" id="s-info"></div>
         <button type="button" class="ghost" id="s-undo">Undo changes</button>
         <button type="submit" id="s-save">Save settings</button>
@@ -738,6 +739,7 @@
     if (o.test) nm.appendChild(el("span", "pill p-test", "Test"));
     if (o.status === "problem") nm.appendChild(el("span", "pill p-prob", "Refund"));
     if (o.status === "issuing") nm.appendChild(el("span", "pill p-test", "Issuing"));
+    if (o.lucky) nm.appendChild(el("span", "pill p-comp", o.giftFor ? "Free · lucky no. " + o.lucky : "✦ Lucky customer no. " + o.lucky));
     who.append(nm);
     if (o.email) who.appendChild(el("div", null, o.email));
     if (o.phone) who.appendChild(el("div", null, o.phone));
@@ -979,6 +981,9 @@
       box.appendChild(row);
     });
     $("s-total").value = s.total;
+    $("s-lucky").value = (s.milestones || []).join(", ");
+    const nextLucky = (s.milestones || []).find(m => m > (s.customers || 0));
+    $("s-luckyinfo").textContent = (s.customers || 0) + " paying customer" + (s.customers === 1 ? "" : "s") + " so far." + (nextLucky ? " Next free ticket: customer no. " + nextLucky + "." : "") + " The lucky one gets a free ticket of the type they bought, by email.";
     $("s-info").textContent = s.totalSold + " of " + s.total.toLocaleString("en-KE") + " places taken across all types. The public page shows prices and Sold out, never how many are left.";
     $("smsg").textContent = ""; setDirty = false;
   }
@@ -1026,7 +1031,7 @@
     const lower = data.summary.tiers.filter(t => Number(tiers[t.id].cap) < t.sold);
     if (lower.length && !confirm(lower.map(t => t.name).join(", ") + ": fewer on sale than already sold. No tickets are taken back; it just stops selling. Save?")) return;
     $("s-save").disabled = true;
-    const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify({ action: "settings", total: $("s-total").value, tiers }) });
+    const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify({ action: "settings", total: $("s-total").value, milestones: $("s-lucky").value, tiers }) });
     $("s-save").disabled = false;
     if (!r.ok) { $("smsg").textContent = d.error || "Didn't save."; return; }
     setDirty = false; badges(); toast("Settings saved. The ticket page uses them now.");

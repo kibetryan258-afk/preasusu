@@ -6,6 +6,8 @@
 //   act1/used/<code>.json            written at the door when a ticket is scanned in
 //   act1/void/<tier>/<code>.json     a cancelled ticket (refunded): frees its place, the door refuses it
 //   act1/crew/<code>.json            a crew pass (CR- code): lets its holder in and out, uses no ticket place
+//   act1/seq/<paid ref>.json         one per paying customer (real, finished orders), to number them
+//   act1/lucky/<n>.json              claimed once by the order that made the nth customer (free ticket)
 //   act1/settings.json               prices, how many of each type are on sale, on/off, end dates, event total,
 //                                    and any extra ticket types staff made ({custom:true, name, prefix, perks, people})
 // Group tickets: a type staff made can admit several people (people: 2 for a Duo, 5 for a Squad). Its price and
@@ -90,7 +92,16 @@ export async function loadSettings() {
       tiers[id] = { custom: true, prefix: o.prefix, name: String(o.name || id), perks: String(o.perks || ""), createdAt: o.createdAt || null,
         people: Math.min(MAX_PEOPLE, Math.max(1, int(o.people, 1))), price: int(o.price, 1000), cap: int(o.cap, 0), on: o.on !== false, until: o.until || null };
     });
-  return { tiers, total: int(s.total, DEFAULT_TOTAL), updatedAt: s.updatedAt || null };
+  return { tiers, total: int(s.total, DEFAULT_TOTAL), milestones: Array.isArray(s.milestones) ? s.milestones : DEFAULT_MILESTONES, updatedAt: s.updatedAt || null };
+}
+// Lucky customers: the 100th, 1000th and 2000th paying customer get a free ticket. Staff change the numbers in Settings.
+export const DEFAULT_MILESTONES = [100, 1000, 2000];
+function parseMilestones(v) {
+  const list = (Array.isArray(v) ? v : String(v || "").split(/[^\d]+/)).map(x => Math.floor(Number(x))).filter(n => Number.isFinite(n) && n > 0);
+  if (list.some(n => n > 100000)) return { error: "Lucky customer numbers go up to 100,000." };
+  const uniq = [...new Set(list)].sort((a, b) => a - b);
+  if (uniq.length > 10) return { error: "Up to 10 lucky customer numbers." };
+  return { list: uniq };
 }
 const plain = (s, n) => String(s || "").replace(/[\u0000-\u001f<>]/g, "").replace(/\s+/g, " ").trim().slice(0, n);
 // The stored form of the settings, ready to write back.
@@ -100,7 +111,7 @@ function stored(cfg) {
     tiers[id] = { price: t.price, cap: t.cap, on: t.on, until: t.until || null };
     if (t.custom) Object.assign(tiers[id], { custom: true, name: t.name, prefix: t.prefix, perks: t.perks || "", people: t.people || 1, createdAt: t.createdAt });
   }
-  return { tiers, total: cfg.total, updatedAt: new Date().toISOString() };
+  return { tiers, total: cfg.total, milestones: cfg.milestones || DEFAULT_MILESTONES, updatedAt: new Date().toISOString() };
 }
 // Two letters for a new type's codes, from its name ("Late Night" -> LN), never one in use.
 function pickPrefix(name, used) {
@@ -145,6 +156,11 @@ export async function saveSettings(b) {
     const t = int(b.total, NaN);
     if (!(t >= 1 && t <= 100000)) return "The event total must be between 1 and 100,000.";
     cur.total = t;
+  }
+  if (b.milestones !== undefined) {
+    const m = parseMilestones(b.milestones);
+    if (m.error) return m.error;
+    cur.milestones = m.list;
   }
   for (const id of Object.keys(cur.tiers)) {
     const { error, t } = checkType((b.tiers && b.tiers[id]) || {}, cur.tiers[id], cur, id);
@@ -389,14 +405,14 @@ export async function issue(o, { paid = null, testMode = true } = {}) {
     const its = itemsOf(rec), types = {};
     for (const c of rec.tickets) { const t = tierOfCode(c, cfg) || rec.tier; types[c] = { tier: t, tierName: tierLabel(cfg, t) }; }
     const sum = rec.tickets.reduce((a, c) => a + priceIn(rec, types[c].tier, cfg), 0);
-    return { status: 200, body: { ok: true, tier: its[0].tier, tierName: itemsLabel(rec, cfg), price: its.length === 1 ? priceIn(rec, its[0].tier, cfg) : undefined, qty: rec.tickets.length, total: sum, name: rec.name, tickets: rec.tickets, types, verified: !!rec.verified, test: !!rec.test, emailed: !!rec.emailedAt } };
+    return { status: 200, body: { ok: true, tier: its[0].tier, tierName: itemsLabel(rec, cfg), price: its.length === 1 ? priceIn(rec, its[0].tier, cfg) : undefined, qty: rec.tickets.length, total: sum, name: rec.name, tickets: rec.tickets, types, verified: !!rec.verified, test: !!rec.test, emailed: !!rec.emailedAt, gift: rec.gift || null } };
   };
 
   const prev = await readJson(refPath);
   if (prev) {
     if (prev.status === "done" && emailOk(prev, o.email)) return answer(prev);
     // A claim left half-way (the function stopped mid-order) is finished here instead of blocking the buyer for good.
-    if (prev.status === "issuing" && Date.now() - Date.parse(prev.at) > STUCK_MS && emailOk(prev, o.email)) return answer(await mailOrder(o.ref, await finishOrder(o.ref, prev, cfg), cfg));
+    if (prev.status === "issuing" && Date.now() - Date.parse(prev.at) > STUCK_MS && emailOk(prev, o.email)) return answer(await luckyCheck(o.ref, await mailOrder(o.ref, await finishOrder(o.ref, prev, cfg), cfg), cfg));
     if (prev.status === "issuing") return { status: 503, body: { error: "Finishing your tickets…" } };
     if (prev.status === "problem") return { status: 409, body: { error: prev.message } };
     return { status: 409, body: { error: "This payment has already been used." } };
@@ -437,7 +453,7 @@ export async function issue(o, { paid = null, testMode = true } = {}) {
     return { status: 409, body: { error: message } };
   }
 
-  return answer(await mailOrder(o.ref, await finishOrder(o.ref, { status: "issuing", ...base }, cfg), cfg));
+  return answer(await luckyCheck(o.ref, await mailOrder(o.ref, await finishOrder(o.ref, { status: "issuing", ...base }, cfg), cfg), cfg));
 }
 
 // Emails an order's live tickets from the server and notes when, so it is sent once.
@@ -456,7 +472,7 @@ export async function mailOrder(ref, rec, cfg, force = false) {
     const total = rec.comp ? "Guest list" : rec.test ? "" : "KSh " + sum.toLocaleString("en-KE");
     let ev = {};
     try { const st = await loadSite(); ev = { name: st.eventName, date: st.eventDate, place: st.eventPlace, instagram: st.instagramUrl }; } catch {}
-    const r = await sendTickets({ to: rec.email, name: rec.name, ref, tickets, test: !!rec.test, total, ev });
+    const r = await sendTickets({ to: rec.email, name: rec.name, ref, tickets, test: !!rec.test, total: rec.giftFor ? "Free" : total, ev, lucky: rec.giftFor ? rec.lucky : 0 });
     if (!r.sent) return { ...rec, mailError: (r.errors || []).join(" · ") };
     const next = { ...(await readJson(`act1/refs/${ref}.json`) || rec), emailedAt: new Date().toISOString() };
     await save(`act1/refs/${ref}.json`, next, true);
@@ -465,6 +481,45 @@ export async function mailOrder(ref, rec, cfg, force = false) {
     console.error("order email failed:", e && e.code, String((e && e.message) || e).slice(0, 200));
     return { ...rec, mailError: String((e && e.message) || e).slice(0, 200) };
   }
+}
+
+// Numbers each real paying customer once (test and guest-list orders don't count). The order that makes the
+// 100th (1000th, 2000th…) customer claims that number and gets one free ticket of the type they bought first,
+// emailed to them as a guest-list order. Each number is claimed once, even if two orders finish together.
+async function luckyCheck(ref, rec, cfg) {
+  try {
+    if (!rec || rec.status !== "done" || rec.test || rec.comp || rec.gift) return rec;
+    try { await save(`act1/seq/${ref}.json`, { at: new Date().toISOString() }); } catch {} // already counted
+    const n = await countPrefix("act1/seq/");
+    for (const M of (cfg.milestones || []).filter(m => n >= m && n - m < 5)) { // a little slack if orders finish together
+      try { await save(`act1/lucky/${M}.json`, { ref, n, at: new Date().toISOString() }); } catch { continue; } // someone else got it
+      const tier = itemsOf(rec)[0].tier, T = cfg.tiers[tier];
+      if (!T) return rec;
+      const giftRef = "COMP-" + crypto.randomBytes(5).toString("hex").toUpperCase();
+      const at = new Date().toISOString(), ppl = T.people || 1;
+      const base = { tier, qty: 1, ...(ppl > 1 ? { items: [{ tier, qty: 1, each: 0, people: ppl }] } : {}), name: rec.name, email: rec.email, phone: rec.phone,
+        note: `Lucky customer no. ${M}: free ticket (order ${ref})`, at, verified: false, test: false, comp: true, giftFor: ref, lucky: M };
+      await save(`act1/refs/${giftRef}.json`, { status: "issuing", ...base });
+      const tickets = [];
+      for (let i = 0; i < ppl; i++) {
+        let code, tries = 0;
+        const seat = ppl > 1 ? { group: { n: i + 1, of: ppl, g: 1 } } : {};
+        for (;;) {
+          code = newCode(T.prefix);
+          try { await save(`act1/tickets/${tier}/${code}.json`, { code, ref: giftRef, ...base, ...seat }); break; }
+          catch (e) { if (++tries > 4) throw e; }
+        }
+        tickets.push(code);
+      }
+      const done = { status: "done", ...base, tickets };
+      await save(`act1/refs/${giftRef}.json`, done, true);
+      await mailOrder(giftRef, done, cfg);
+      const next = { ...(await readJson(`act1/refs/${ref}.json`) || rec), gift: { n: M, ref: giftRef, tier, tierName: tierLabel(cfg, tier), tickets } };
+      await save(`act1/refs/${ref}.json`, next, true);
+      return next;
+    }
+  } catch (e) { console.error("lucky check failed:", e && e.code, String((e && e.message) || e).slice(0, 200)); }
+  return rec;
 }
 
 const STUCK_MS = 90e3;

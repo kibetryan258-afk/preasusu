@@ -81,7 +81,7 @@ export async function GET(req) {
         ref: codeOf(refBlobs[i].pathname), status: r.status, tier: r.tier, tierName: T.name, price: T.price, multi: !one,
         paid: r.status === "done" ? live.reduce((n, t) => n + t.price, 0) : itemsOf(r).reduce((n, it) => n + (Number(it.each) || nowPrice[it.tier] || 0) * (Number(it.qty) || 0), 0),
         qty: r.qty, name: r.name, email: r.email, phone: r.phone, at: r.at, note: r.note || "",
-        verified: !!r.verified, test: !!r.test, comp: !!r.comp, message: r.message || "", editedAt: r.editedAt || null, tickets: list,
+        verified: !!r.verified, test: !!r.test, comp: !!r.comp, lucky: r.lucky || (r.gift && r.gift.n) || null, giftFor: r.giftFor || null, message: r.message || "", editedAt: r.editedAt || null, tickets: list,
       };
     }).filter(Boolean).sort((a, b) => String(b.at).localeCompare(String(a.at)));
 
@@ -90,12 +90,14 @@ export async function GET(req) {
     let requests = [];
     if (dbConfigured() && can(me, "staff")) { try { staff = await listStaff(); requests = await listRequests(); } catch (e) { console.error("staff list failed:", e && e.code, String((e && e.message) || e).slice(0, 200)); staff = null; } }
     const seesOrders = can(me, "find", "edit", "guests");
-    return json({ me: meView(me), perms: PERMS, logins: dbConfigured(), staff: can(me, "staff") ? staff : null, requests: can(me, "staff") ? requests : [], site: can(me, "site") ? await loadSite() : null, lineup: can(me, "site") ? await lineupView() : null, summary: { tiers: s.tiers, total: s.total, totalSold: s.totalSold, revenue, tickets, inside, comps, test, crew: crew.filter(c => !c.revokedAt).length, crewIn, payments: paymentsMode(), mail: mailConfigured(), mailVia: mailProviders(), now: new Date().toISOString() }, orders: seesOrders ? orders : [], crew: can(me, "crew") ? crew : [] });
+    return json({ me: meView(me), perms: PERMS, logins: dbConfigured(), staff: can(me, "staff") ? staff : null, requests: can(me, "staff") ? requests : [], site: can(me, "site") ? await loadSite() : null, lineup: can(me, "site") ? await lineupView() : null, summary: { tiers: s.tiers, total: s.total, milestones: cfg.milestones || [], customers: await countDocsSafe("act1/seq/"), totalSold: s.totalSold, revenue, tickets, inside, comps, test, crew: crew.filter(c => !c.revokedAt).length, crewIn, payments: paymentsMode(), mail: mailConfigured(), mailVia: mailProviders(), now: new Date().toISOString() }, orders: seesOrders ? orders : [], crew: can(me, "crew") ? crew : [] });
   } catch {
     return json({ error: "Couldn't load the orders. Try again in a minute." }, 503);
   }
 }
 
+// How many real paying customers there have been (for the lucky customer numbers).
+async function countDocsSafe(prefix) { try { return (await listAll(prefix)).length; } catch { return null; } }
 const clean = (s, n) => String(s || "").replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, n);
 
 export async function POST(req) {

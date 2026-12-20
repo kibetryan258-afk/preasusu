@@ -707,9 +707,12 @@
       if (!d) d = await claimPaid(body);
       const ty = c => (d.types && d.types[c]) || { tier: d.tier, tierName: d.tierName };
       const saved = d.tickets.map(code => ({ code, tier: ty(code).tier, tierName: ty(code).tierName, name: d.name, test: d.test, at: Date.now() }));
-      store(saved.concat(stored()));
-      showMine(d.tickets);
+      // Lucky customer (the 100th, 1000th…): a free ticket comes with the order.
+      const gift = d.gift && Array.isArray(d.gift.tickets) ? d.gift.tickets.map(code => ({ code, tier: d.gift.tier, tierName: d.gift.tierName, name: d.name, at: Date.now() })) : [];
+      store(gift.concat(saved, stored()));
+      showMine(d.tickets.concat(gift.map(t => t.code)));
       msg("Done. Your " + (d.qty > 1 ? d.qty + " tickets are" : "ticket is") + " below and on the way to " + o.email + ".");
+      if (gift.length) { $("msg").textContent = "✦ You're our customer no. " + Number(d.gift.n).toLocaleString("en-KE") + "! You get a free " + (NAMES[d.gift.tier] || "") + " ticket on us. It's below with your others and on the way to " + o.email + "."; $("msg").className = "msg full wait"; }
       if (!d.emailed) emailTickets(o, d); // the server emails them when it can; this is the fallback
       form.reset(); cart = {}; firstLoad = true; loadTiers();
       $("mine").scrollIntoView({ behavior: "smooth" });
