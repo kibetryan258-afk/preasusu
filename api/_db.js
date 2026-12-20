@@ -96,6 +96,7 @@ export const PERMS = {
   settings: "Ticket settings",// prices, numbers on sale, ticket types
   site: "Main website",       // home page countdown, close ticket sales, shop on/off
   staff: "Staff logins",      // add staff and change their access
+  shop: "Shop orders",        // see and update clothing orders (admin.html)
 };
 export const ALL_PERMS = Object.keys(PERMS);
 // Admin rows have every permission; door rows the scanner; "staff" rows what was ticked.
