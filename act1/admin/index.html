@@ -968,15 +968,19 @@
       const until = el("input"); until.type = "datetime-local"; until.value = toLocal(t.until); until.id = "s-until-" + t.id; until.dataset.k = "until";
       const sw = el("label", "onsw"); const on = el("input"); on.type = "checkbox"; on.checked = t.on; on.dataset.k = "on"; sw.append(on, "On sale");
       row.append(nm, f(t.people > 1 ? "Price per group (KSh)" : "Price (KSh)", price), f(t.people > 1 ? "Groups on sale" : "Tickets on sale", cap), f("Sales end (Nairobi, optional)", until), sw);
-      if (t.custom) {
+      {
         const x = el("div", "xtra");
         const name = el("input"); name.maxLength = 30; name.value = t.name; name.id = "s-name-" + t.id; name.dataset.k = "name";
-        const perks = el("input"); perks.maxLength = 160; perks.value = t.perks || ""; perks.id = "s-perks-" + t.id; perks.dataset.k = "perks"; perks.placeholder = "What it includes, separated by commas";
+        const perks = el("input"); perks.maxLength = 160; perks.value = t.perks || ""; perks.id = "s-perks-" + t.id; perks.dataset.k = "perks";
+        perks.placeholder = t.custom ? "What it includes, separated by commas" : ({ early: "Empty: Entry to Act 1", regular: "Empty: Entry to Act 1, Opens after Early Bird", vip: "Empty: Fast-lane entry, VIP area, Limited NOCTRA Act 1 piece" }[t.id] || "What it includes, separated by commas");
+        if (!t.custom) { x.append(f("Name", name), f("What it includes (shown on the ticket card)", perks)); row.appendChild(x); }
+        else {
         const ppl = el("input"); ppl.type = "number"; ppl.min = 1; ppl.max = 10; ppl.step = 1; ppl.value = t.people || 1; ppl.id = "s-people-" + t.id; ppl.dataset.k = "people";
         if (t.places > 0) { ppl.disabled = true; ppl.title = "Fixed once tickets exist"; }
         const del = btn("Delete type", "ghost sm danger", () => deleteType(t));
         x.append(f("Name", name), f("What it includes", perks), f("People per ticket", ppl), del);
         row.appendChild(x);
+        }
       }
       box.appendChild(row);
     });

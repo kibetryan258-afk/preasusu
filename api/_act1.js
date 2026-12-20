@@ -83,7 +83,8 @@ export async function loadSettings() {
   const tiers = {};
   for (const [id, T] of Object.entries(TIERS)) {
     const o = (s.tiers && s.tiers[id]) || {};
-    tiers[id] = { ...T, people: 1, price: int(o.price, T.price), cap: int(o.cap, T.cap), on: o.on !== false, until: o.until === undefined ? (T.until || null) : o.until };
+    // Staff can rename the main types and say what they include; empty keeps the ticket page's own wording.
+    tiers[id] = { ...T, name: plain(o.name, 30) || T.name, perks: plain(o.perks, 160), people: 1, price: int(o.price, T.price), cap: int(o.cap, T.cap), on: o.on !== false, until: o.until === undefined ? (T.until || null) : o.until };
   }
   // Types staff added, in the order they were made.
   Object.entries(s.tiers || {}).filter(([id, o]) => o && o.custom && !TIERS[id] && /^[A-Z]{2}$/.test(o.prefix || ""))
@@ -109,6 +110,7 @@ function stored(cfg) {
   const tiers = {};
   for (const [id, t] of Object.entries(cfg.tiers)) {
     tiers[id] = { price: t.price, cap: t.cap, on: t.on, until: t.until || null };
+    if (!t.custom) Object.assign(tiers[id], { name: t.name, perks: t.perks || "" });
     if (t.custom) Object.assign(tiers[id], { custom: true, name: t.name, prefix: t.prefix, perks: t.perks || "", people: t.people || 1, createdAt: t.createdAt });
   }
   return { tiers, total: cfg.total, milestones: cfg.milestones || DEFAULT_MILESTONES, updatedAt: new Date().toISOString() };
@@ -136,13 +138,14 @@ function checkType(o, c, cfg, id) {
   else if (!Number.isFinite(Date.parse(until))) return { error: `${label}: the end date isn't a valid date.` };
   else until = new Date(Date.parse(until)).toISOString();
   const t = { price, cap, until, on: o.on === undefined ? (c ? c.on : true) : !!o.on };
-  if (!c || c.custom) {
-    const name = o.name === undefined ? c.name : plain(o.name, 30);
+  {
+    const name = o.name === undefined ? c.name : plain(o.name, 30) || (c && !c.custom ? TIERS[id].name : "");
     if (name.length < 2) return { error: "Give the ticket type a name (2 to 30 letters)." };
     const clash = Object.entries(cfg.tiers).find(([k, x]) => k !== id && x.name.toLowerCase() === name.toLowerCase());
     if (clash) return { error: `There's already a ticket type called ${clash[1].name}.` };
     t.name = name;
     t.perks = o.perks === undefined ? (c ? c.perks : "") : plain(o.perks, 160);
+    if (c && !c.custom) return { t }; // main types always let in one person
     const people = o.people === undefined || o.people === "" ? (c ? c.people || 1 : 1) : int(o.people, NaN);
     if (!(people >= 1 && people <= MAX_PEOPLE)) return { error: `${name}: one ticket can admit 1 to ${MAX_PEOPLE} people.` };
     t.people = people;

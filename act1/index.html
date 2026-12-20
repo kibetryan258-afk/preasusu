@@ -484,6 +484,19 @@
     });
     paint();
   }
+  // The built-in cards take the name and "what it includes" staff set on the admin page (empty keeps the wording above).
+  function mainCard(t) {
+    const b = document.querySelector('.tier[data-tier="' + CSS.escape(t.id) + '"]');
+    if (!b) return;
+    b.querySelector(".nm").textContent = t.name;
+    const badge = b.querySelector(".badge"); if (badge) badge.textContent = t.name;
+    const perks = String(t.perks || "").split(/\s*[,;·\n]\s*/).filter(Boolean).slice(0, 4);
+    if (!perks.length) return;
+    const ul = b.querySelector("ul"), keep = ul.querySelector("#ebuntil");
+    ul.textContent = "";
+    perks.forEach(x => { const li = document.createElement("li"); li.textContent = x; ul.appendChild(li); });
+    if (keep) ul.appendChild(keep);
+  }
   // Ticket types staff added on the admin page get a card like the built-in ones.
   function cardFor(t) {
     let b = document.querySelector('.tier[data-tier="' + CSS.escape(t.id) + '"]');
@@ -506,7 +519,7 @@
       const r = await fetch("/api/tickets", { cache: "no-store" });
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || "x");
-      d.tiers.forEach(t => { tiers[t.id] = t; NAMES[t.id] = t.name; if (t.custom) cardFor(t); });
+      d.tiers.forEach(t => { tiers[t.id] = t; NAMES[t.id] = t.name; if (t.custom) cardFor(t); else mainCard(t); });
       const eb = tiers.early;
       if (eb) {
         $("ebuntil").textContent = eb.until ? "Limited, until " + day(eb.until) : "Limited numbers";
