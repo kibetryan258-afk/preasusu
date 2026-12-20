@@ -341,13 +341,13 @@ export async function mailOrder(ref, rec, cfg, force = false) {
     const live = tickets.length, each = rec.each || (cfg.tiers[rec.tier] || {}).price || 0;
     const total = rec.comp ? "Guest list" : rec.test ? "" : "KSh " + (each * live).toLocaleString("en-KE");
     const r = await sendTickets({ to: rec.email, name: rec.name, ref, tickets, test: !!rec.test, total });
-    if (!r.sent) return rec;
+    if (!r.sent) return { ...rec, mailError: (r.errors || []).join(" · ") };
     const next = { ...(await readJson(`act1/refs/${ref}.json`) || rec), emailedAt: new Date().toISOString() };
     await save(`act1/refs/${ref}.json`, next, true);
     return next;
   } catch (e) {
     console.error("order email failed:", e && e.code, String((e && e.message) || e).slice(0, 200));
-    return rec;
+    return { ...rec, mailError: String((e && e.message) || e).slice(0, 200) };
   }
 }
 

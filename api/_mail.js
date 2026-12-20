@@ -47,7 +47,9 @@ async function sendBrevo(m) {
     body: JSON.stringify({ sender: { name: "NOCTRA", email: FROM_ADDR() }, replyTo: { email: FROM_ADDR() }, to: [{ email: m.to }], subject: m.subject,
       htmlContent: fillQr(m.html, true), textContent: m.text, attachment: m.attachments.length ? m.attachments.map(a => ({ name: a.filename, content: a.content.toString("base64") })) : undefined }),
   });
-  if (!r.ok) throw new Error("Brevo " + r.status + " " + (await r.text().catch(() => "")).slice(0, 160));
+  const body = await r.text().catch(() => "");
+  if (!r.ok) throw new Error("Brevo " + r.status + " " + body.slice(0, 220));
+  try { return JSON.parse(body).messageId || ""; } catch { return ""; }
 }
 async function sendResend(m) {
   const r = await timed("https://api.resend.com/emails", {
@@ -55,7 +57,9 @@ async function sendResend(m) {
     body: JSON.stringify({ from: env("RESEND_FROM"), reply_to: FROM_ADDR(), to: [m.to], subject: m.subject, html: fillQr(m.html, true), text: m.text,
       attachments: m.attachments.map(a => ({ filename: a.filename, content: a.content.toString("base64") })) }),
   });
-  if (!r.ok) throw new Error("Resend " + r.status + " " + (await r.text().catch(() => "")).slice(0, 160));
+  const body = await r.text().catch(() => "");
+  if (!r.ok) throw new Error("Resend " + r.status + " " + body.slice(0, 220));
+  try { return JSON.parse(body).id || ""; } catch { return ""; }
 }
 let tx = null;
 async function sendGmail(m) {
@@ -63,18 +67,36 @@ async function sendGmail(m) {
     const nodemailer = (await import("nodemailer")).default;
     tx = nodemailer.createTransport({ service: "gmail", auth: { user: GMAIL_USER(), pass: env("GMAIL_APP_PASSWORD").replace(/\s/g, "") } });
   }
-  await tx.sendMail({ from: `NOCTRA <${GMAIL_USER()}>`, replyTo: GMAIL_USER(), to: m.to, subject: m.subject, text: m.text, html: fillQr(m.html, false),
+  const info = await tx.sendMail({ from: `NOCTRA <${GMAIL_USER()}>`, replyTo: GMAIL_USER(), to: m.to, subject: m.subject, text: m.text, html: fillQr(m.html, false),
     attachments: m.attachments.map(({ filename, content, contentType, cid }) => ({ filename, content, contentType, cid })) });
+  return (info && info.messageId) || "";
 }
 
+// Tries each service in turn. Returns { sent, via, id } or { sent: false, errors: ["Brevo: why", ...] }.
+// Every try is logged (address hidden), so a missing email can be traced in Vercel's logs.
+const hide = a => String(a || "").replace(/^(.).*@/, "$1***@");
 async function send(m) {
   const list = order().filter(k => PROVIDERS[k].on());
-  if (!list.length) return { sent: false, why: "off" };
+  if (!list.length) return { sent: false, why: "off", errors: ["No email service is set up in Vercel."] };
+  const errors = [];
   for (const k of list) {
-    try { await PROVIDERS[k].send({ attachments: [], ...m }); return { sent: true, via: PROVIDERS[k].label }; }
-    catch (e) { console.error("email via " + k + " failed:", e && e.code, String((e && e.message) || e).slice(0, 220)); }
+    try {
+      const id = await PROVIDERS[k].send({ attachments: [], ...m });
+      console.log("email sent via " + k + " to " + hide(m.to) + (id ? " id " + id : ""));
+      return { sent: true, via: PROVIDERS[k].label, id: id || "" };
+    } catch (e) {
+      const why = String((e && e.message) || e).slice(0, 240);
+      console.error("email via " + k + " failed:", e && e.code, why);
+      errors.push(PROVIDERS[k].label + ": " + (e && e.name === "AbortError" ? "no answer in 10 seconds" : why.replace(/^(Brevo|Resend) /, "")));
+    }
   }
-  return { sent: false, why: "error" };
+  return { sent: false, why: "error", errors };
+}
+
+// A short test email, to check the set-up from the admin page.
+export function sendTest(to) {
+  const html = `<div style="font-family:Arial,sans-serif;color:#111111"><h2 style="letter-spacing:2px">NOCTRA</h2><p>This is a test email from the ticket site. If you can read this, ticket emails work.</p><p style="font-size:12px;color:#666666">Sent ${new Date().toUTCString()}</p></div>`;
+  return send({ to, subject: "NOCTRA test email", text: "This is a test email from the NOCTRA ticket site. If you can read this, ticket emails work.", html });
 }
 
 // One order's tickets. t = [{ code, tierName }]

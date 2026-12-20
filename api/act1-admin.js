@@ -5,7 +5,7 @@
 //            | "staff_add" | "staff_role" | "staff_off" | "staff_on" | "staff_password" | "staff_delete", ... }
 import crypto from "node:crypto";
 import { MAX_QTY, json, readJson, save, remove, listAll, stats, paymentsMode, tierOfCode, newCode, staffOf, loadSettings, saveSettings, addType, deleteType, isCrewCode, readCrew, saveCrew, mailOrder, isAdminRole, can } from "./_act1.js";
-import { mailConfigured, mailProviders, sendCrew } from "./_mail.js";
+import { mailConfigured, mailProviders, sendCrew, sendTest } from "./_mail.js";
 import { dbConfigured, PERMS, ALL_PERMS, cleanPerms, listStaff, getStaff, addStaff, setPerms, setDisabled, setPassword, removeStaff } from "./_db.js";
 import { loadSite, saveSite } from "./_site.js";
 
@@ -27,6 +27,7 @@ const NEEDS = {
   comp: "guests",
   settings: "settings", type_add: "settings", type_delete: "settings",
   crew_add: "crew", crew_revoke: "crew", crew_restore: "crew", crew_email: "crew",
+  mail_test: "settings",
   site: "site",
 };
 
@@ -117,6 +118,7 @@ export async function POST(req) {
     if (b.action === "crew_add") return json(...await crewAdd(b));
     if (b.action === "resend") return json(...await resend(b));
     if (b.action === "crew_email") return json(...await crewEmail(b));
+    if (b.action === "mail_test") return json(...await mailTest(b));
     if (b.action === "crew_revoke" || b.action === "crew_restore") {
       if (!isCrewCode(b.code)) return json({ error: "Not a crew pass code." }, 400);
       const c = await readCrew(b.code);
@@ -203,8 +205,17 @@ async function resend(b) {
   if (!rec || rec.status !== "done") return [{ error: "Order not found." }, 404];
   if (!rec.email) return [{ error: "This order has no email." }, 400];
   const next = await mailOrder(ref, rec, null, true);
-  if (next === rec || !next.emailedAt || next.emailedAt === rec.emailedAt) return [{ error: "The email didn't send. Try again in a minute." }, 502];
+  if (!next.emailedAt || next.emailedAt === rec.emailedAt) return [{ error: "The email didn't send. " + (next.mailError || "Try again in a minute.") }, 502];
   return [{ ok: true, to: rec.email }, 200];
+}
+// Sends a short test email and says which service took it, or why each one refused.
+async function mailTest(b) {
+  if (!mailConfigured()) return [{ error: "No email service is set up in Vercel.", fallback: true }, 503];
+  const to = clean(b.to, 120);
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) return [{ error: "That email doesn't look right." }, 400];
+  const r = await sendTest(to);
+  if (!r.sent) return [{ error: "The test email didn't send.", errors: r.errors || [] }, 502];
+  return [{ ok: true, to, via: r.via, id: r.id }, 200];
 }
 async function crewEmail(b) {
   if (!mailConfigured()) return [{ error: "Server email isn't set up.", fallback: true }, 503];
@@ -213,7 +224,7 @@ async function crewEmail(b) {
   if (!c) return [{ error: "Crew pass not found." }, 404];
   if (!c.email) return [{ error: "This pass has no email." }, 400];
   const r = await sendCrew({ to: c.email, name: c.name, role: c.role, code: c.code, noQr: isAdminRole(c.role) });
-  if (!r.sent) return [{ error: "The email didn't send. Try again in a minute." }, 502];
+  if (!r.sent) return [{ error: "The email didn't send. " + ((r.errors || []).join(" · ") || "Try again in a minute.") }, 502];
   return [{ ok: true, to: c.email }, 200];
 }
 

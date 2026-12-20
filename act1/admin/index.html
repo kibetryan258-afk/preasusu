@@ -579,6 +579,7 @@
     const via = s.mailVia || [], mp = el("span", "pill " + (via.length ? "p-live" : "p-off"), via.length ? "Email: " + via.join(" → ") : "Email: browser only");
     mp.title = via.length ? "Tickets are emailed by the server. If the first service fails, the next one is tried." : "No email service is set up in Vercel, so tickets are emailed from the buyer's browser (less reliable). See the README.";
     mp.style.marginLeft = "6px"; m.appendChild(mp);
+    if (via.length && can("settings")) { const tb = btn("Send test email", "ghost sm", b => mailTest(b)); tb.style.marginLeft = "6px"; m.appendChild(tb); }
 
     const box = $("tiers"); box.textContent = "";
     s.tiers.forEach(t => {
@@ -701,6 +702,16 @@
     '<img src="' + location.origin + '/api/qr?c=' + encodeURIComponent(c) + '" width="220" height="220" alt="QR code for ticket ' + c + '" style="display:block;margin:0 auto 10px;width:220px;height:220px;border:0">' +
     '<div style="font:700 20px monospace;letter-spacing:2px;color:#111111">' + c + (test ? " (TEST)" : "") + '</div>' +
     '<div style="font-size:12px;color:#666666;margin-top:6px">Show this QR code at the door. It lets one person in, once.</div></div>').join("");
+  // Sends a short test email from the server and shows which service took it, or why each one refused.
+  async function mailTest(b) {
+    const to = prompt("Send a test email to:", (data.me && data.me.email) || "");
+    if (!to) return;
+    b.disabled = true;
+    const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify({ action: "mail_test", to: to.trim() }) });
+    b.disabled = false;
+    if (r.ok) return alert("Sent to " + d.to + " via " + d.via + ".\n\nIt can take a minute. If it isn't in the inbox, look in Spam and Promotions." + (d.via === "Brevo" ? "\n\nBrevo > Transactional > Logs shows whether it was delivered." : ""));
+    alert((d.error || "The test email didn't send.") + (d.errors && d.errors.length ? "\n\n" + d.errors.join("\n\n") : ""));
+  }
   async function resend(o, b) {
     const liveT = o.tickets.filter(t => !t.voidAt), live = liveT.map(t => t.code);
     const types = [...new Set(liveT.map(t => t.tierName))].map(n => n + " x" + liveT.filter(t => t.tierName === n).length).join(", ");
@@ -711,7 +722,7 @@
       const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify({ action: "resend", ref: o.ref }) });
       b.disabled = false;
       if (r.ok) return toast("Sent to " + o.email);
-      if (!d.fallback) return toast(d.error || "Email didn't send. Try again.");
+      if (!d.fallback) return d.error && d.error.length > 60 ? alert(d.error) : toast(d.error || "Email didn't send. Try again.");
       b.disabled = true;
     }
     const message = "Your NOCTRA Act 1 tickets (" + types + "):\n\n" + liveT.map(t => t.code + " (" + t.tierName + ")").join("\n") +
@@ -944,7 +955,7 @@
       const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify({ action: "crew_email", code: c.code }) });
       b.disabled = false;
       if (r.ok) return toast("Sent to " + c.email);
-      if (!d.fallback) return toast(d.error || "Email didn't send. Try again.");
+      if (!d.fallback) return d.error && d.error.length > 60 ? alert(d.error) : toast(d.error || "Email didn't send. Try again.");
       b.disabled = true;
     }
     const esc = v => String(v || "").replace(/[<>&"]/g, "");
