@@ -76,6 +76,9 @@ export async function loadSite() {
   try { s = await getDoc(PATH); } catch (e) { console.error("site settings read failed:", e && e.code, String((e && e.message) || e).slice(0, 200)); }
   const out = { ...SITE_DEFAULTS, ...(s || {}) };
   delete out.shopOpen;   // the shop was removed
+  // Old wording from before the home page was about Act 1: move it to the Act 1 lines unless staff changed it
+  if (out.countdownLabel === "Counting down to April") out.countdownLabel = SITE_DEFAULTS.countdownLabel;
+  if (out.doneLabel === "April is here") out.doneLabel = SITE_DEFAULTS.doneLabel;
   return out;
 }
 
