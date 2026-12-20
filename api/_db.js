@@ -41,9 +41,11 @@ async function setup() {
     `CREATE TABLE IF NOT EXISTS attempts (k TEXT PRIMARY KEY, n INTEGER NOT NULL, since INTEGER NOT NULL)`,
     `CREATE TABLE IF NOT EXISTS kv (path TEXT PRIMARY KEY, data TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`,
   ], "write");
-  // Databases made before staff roles existed get the two new columns. Rows without a role can't log in.
+  // Older databases get the newer columns. Only the missing ones are added, so a warm database
+  // costs one extra query here instead of three failing ones (each a round trip to the database).
+  const have = new Set((await c.execute("PRAGMA table_info(users)")).rows.map(r => String(r.name)));
   for (const col of ["role TEXT", "disabled_at TEXT", "perms TEXT"]) {
-    try { await c.execute(`ALTER TABLE users ADD COLUMN ${col}`); } catch {}
+    if (!have.has(col.split(" ")[0])) { try { await c.execute(`ALTER TABLE users ADD COLUMN ${col}`); } catch {} }
   }
   return c;
 }
@@ -78,8 +80,11 @@ export async function newSession(userId) {
   const c = await sql(), token = crypto.randomBytes(32).toString("base64url");
   const now = Date.now();
   await c.execute({ sql: "INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)", args: [sha(token), userId, new Date(now).toISOString(), now + SESSION_DAYS * 864e5] });
-  // Clear this person's expired sessions while we're here.
-  await c.execute({ sql: "DELETE FROM sessions WHERE user_id = ? AND expires_at < ?", args: [userId, now] });
+  // Tidy up while we're here: everyone's expired logins, and guess counters older than a day.
+  await c.batch([
+    { sql: "DELETE FROM sessions WHERE expires_at < ?", args: [now] },
+    { sql: "DELETE FROM attempts WHERE since < ?", args: [now - 864e5] },
+  ], "write");
   return token;
 }
 export function cookieOf(req) {
