@@ -228,18 +228,18 @@ export function sendJoinRequest({ to, name, email, note }) {
 // "We got your guess" for the lineup game.
 export function sendGuessReceipt({ to, name, label, guess, changed }) {
   const first = String(name || "").trim().split(/\s+/)[0] || "there";
-  const gold = "#b8955a", ink = "#efe9df", dim = "#8f97a6", page = "#0d0f14", card = "#181b22", link = `${SITE()}/act1/#lineup`;
+  const red = "#E5484D", ink = "#E7E2D9", dim = "#8C95A6", page = "#14161C", card = "#1D2028", line = "#3a3f4b", link = `${SITE()}/act1/#lineup`;
   const html = `<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;padding:0;background:${page}">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${page}" style="background:${page}"><tr><td align="center" style="padding:28px 12px">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${card}" style="max-width:460px;background:${card};border:1px solid #2b2f39;border-radius:18px;font-family:Arial,Helvetica,sans-serif;color:${ink}">
-    <tr><td style="padding:26px 26px 0;font-size:11px;letter-spacing:5px;color:${gold}">NOCTRA &middot; GUESS THE LINEUP</td></tr>
-    <tr><td style="padding:14px 26px 0;font-family:Georgia,'Times New Roman',serif;font-size:24px;line-height:1.2">${changed ? "Guess changed" : "Your guess is in"}, ${esc(first)}</td></tr>
-    <tr><td style="padding:18px 26px 0" align="center"><table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border:1px solid ${gold};border-radius:14px"><tr><td align="center" style="padding:18px">
-      <div style="font-size:10px;letter-spacing:4px;color:${gold}">${esc(String(label).toUpperCase())}</div>
-      <div style="font-family:Georgia,'Times New Roman',serif;font-style:italic;font-size:30px;margin-top:8px;color:${ink}">${esc(guess)}</div></td></tr></table></td></tr>
-    <tr><td style="padding:18px 26px 0;font-size:14px;line-height:1.6;color:#c9c3b8">If you&rsquo;re right, you&rsquo;re in the draw when we reveal ${esc(label)}. One winner gets a free ticket, sent to this email. Changed your mind? Guess again on the page before the reveal: your newest guess counts.</td></tr>
-    <tr><td style="padding:20px 26px 26px"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td bgcolor="${gold}" style="border-radius:999px;background:${gold}">
-      <a href="${esc(link)}" style="display:inline-block;padding:12px 24px;font-size:14px;font-weight:700;letter-spacing:1px;color:#111111;text-decoration:none;border-radius:999px">See the lineup</a></td></tr></table>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${card}" style="max-width:460px;background:${card};border:1px solid ${line};border-radius:18px;font-family:Arial,Helvetica,sans-serif;color:${ink}">
+    <tr><td style="padding:26px 26px 0;font-size:11px;letter-spacing:5px;color:${red}">&#10022; NOCTRA &middot; GUESS THE LINEUP</td></tr>
+    <tr><td style="padding:14px 26px 0;font-family:'Arial Black',Arial,Helvetica,sans-serif;font-weight:900;font-size:22px;line-height:1.15;text-transform:uppercase;letter-spacing:.5px">${changed ? "Guess changed" : "Your guess is in"}, ${esc(first)}</td></tr>
+    <tr><td style="padding:18px 26px 0" align="center"><table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border:1px solid ${line};border-radius:14px;background:${page}" bgcolor="${page}"><tr><td align="center" style="padding:18px">
+      <div style="font-size:10px;letter-spacing:4px;color:${dim}">${esc(String(label).toUpperCase())}</div>
+      <div style="font-family:'Arial Black',Arial,Helvetica,sans-serif;font-weight:900;font-size:28px;margin-top:8px;color:${ink};text-transform:uppercase">${esc(guess)}</div></td></tr></table></td></tr>
+    <tr><td style="padding:18px 26px 0;font-size:14px;line-height:1.6;color:#c9c4bb">If you&rsquo;re right, you&rsquo;re in the draw when we reveal ${esc(label)}. One winner gets a free ticket, sent to this email. Changed your mind? Guess again on the page before the reveal: your newest guess counts.</td></tr>
+    <tr><td style="padding:20px 26px 26px"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td bgcolor="${red}" style="border-radius:12px;background:${red}">
+      <a href="${esc(link)}" style="display:inline-block;padding:12px 24px;font-size:14px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:#ffffff;text-decoration:none;border-radius:12px">See the lineup</a></td></tr></table>
       <div style="font-size:11px;color:${dim};margin-top:14px">18+ only. Winners are also announced on our Instagram.</div></td></tr>
   </table></td></tr></table></body></html>`;
   const text = `Hi ${first}, your guess for ${label} is in: "${guess}".\n\nIf you're right, you're in the draw when we reveal ${label}. One winner gets a free ticket, sent to this email. You can change your guess on the page before the reveal: ${link}\n\n18+ only.`;

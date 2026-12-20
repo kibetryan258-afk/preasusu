@@ -146,7 +146,7 @@
   .lu-list { display:grid; gap:12px; margin:14px 0; }
   .lu-card { display:grid; grid-template-columns:120px 1fr; gap:16px; background:var(--coal); border:1px solid var(--line); border-radius:14px; padding:14px; }
   .lu-card.rev { border-color:rgba(201,164,92,.6); }
-  .lu-photo { aspect-ratio:3/4; border-radius:12px; overflow:hidden; border:1px solid var(--line); background:radial-gradient(90% 70% at 50% 30%, #d8b56a, #5b4520 60%, #1a150c); display:flex; align-items:center; justify-content:center; font-size:44px; font-weight:900; color:rgba(30,24,12,.8); position:relative; }
+  .lu-photo { aspect-ratio:3/4; border-radius:12px; overflow:hidden; border:1px solid var(--line); background:radial-gradient(80% 55% at 50% 22%, rgba(229,72,77,.28), transparent 70%), linear-gradient(180deg, #232733, #14161C); display:flex; align-items:center; justify-content:center; font-size:44px; font-weight:900; color:#E7E2D9; text-shadow:0 0 20px rgba(229,72,77,.75); position:relative; }
   .lu-photo img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
   .lu-pbtns { display:flex; gap:6px; margin-top:6px; flex-wrap:wrap; }
   .lu-pbtns button, .lu-pbtns label.btn { font-size:11px; padding:6px 8px; }
@@ -406,7 +406,7 @@
    <section class="pane" data-pane="lineup" role="tabpanel" hidden>
     <div class="card lu-intro">
       <b>Guess the lineup</b>
-      <p class="count">Hidden acts show on the ticket page as gold "?" cards. People tap one, type who they think it is, and get an email with their guess. When you switch an act to <b>Revealed</b>, its photo and name appear, and you can draw a winner from the right guesses: they get a free ticket by email. Hidden names and photos never reach the public page.</p>
+      <p class="count">Hidden acts show on the ticket page as dark "?" cards. People tap one, type who they think it is, and get an email with their guess. When you switch an act to <b>Revealed</b>, its photo and name appear, and you can draw a winner from the right guesses: they get a free ticket by email. Hidden names and photos never reach the public page.</p>
       <label class="sw-row" style="margin-top:12px"><input type="checkbox" id="lu-on"> <span>Show the game on the ticket page</span></label>
       <div class="grid2" style="margin-top:6px">
         <div><label for="lu-title">Heading</label><input id="lu-title" maxlength="60"></div>
