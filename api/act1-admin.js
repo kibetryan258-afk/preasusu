@@ -10,16 +10,6 @@ import { dbConfigured, ROLES, listStaff, getStaff, addStaff, setRole, setDisable
 const codeOf = pathname => pathname.split("/").pop().replace(/\.json$/, "");
 const iso = d => (d ? new Date(d).toISOString() : null);
 
-// Reads many small files a few at a time.
-async function readMany(paths, n = 16) {
-  const out = new Array(paths.length);
-  let i = 0;
-  await Promise.all(Array.from({ length: Math.min(n, paths.length) }, async () => {
-    while (i < paths.length) { const k = i++; out[k] = await readJson(paths[k]); }
-  }));
-  return out;
-}
-
 // Admins only. Door staff get a 403 so the page can send them to the scanner.
 async function gate(req) {
   const me = await staffOf(req);
@@ -34,15 +24,16 @@ export async function GET(req) {
   if (res) return res;
   try {
     const cfg = await loadSettings();
-    const [refBlobs, usedBlobs, voidBlobs, crewBlobs, s] = await Promise.all([listAll("act1/refs/"), listAll("act1/used/"), listAll("act1/void/"), listAll("act1/crew/"), stats(cfg)]);
+    // One query per kind of record, data included.
+    const [refBlobs, usedBlobs, voidBlobs, crewBlobs, s] = await Promise.all([listAll("act1/refs/", true), listAll("act1/used/"), listAll("act1/void/", true), listAll("act1/crew/", true), stats(cfg)]);
     const nowPrice = Object.fromEntries(s.tiers.map(t => [t.id, t.price]));
-    const crew = (await readMany(crewBlobs.map(b => b.pathname))).filter(Boolean)
+    const crew = crewBlobs.map(b => b.data).filter(Boolean)
       .map(c => ({ code: c.code, name: c.name, role: c.role || "", email: c.email || "", phone: c.phone || "", note: c.note || "", at: c.at, lastScan: c.lastScan || null, scans: c.scans || 0, revokedAt: c.revokedAt || null, revokeReason: c.revokeReason || "" }))
       .sort((a, b) => String(b.at).localeCompare(String(a.at)));
     const used = new Map(usedBlobs.map(b => [codeOf(b.pathname), iso(b.uploadedAt)]));
-    const voidRecs = await readMany(voidBlobs.map(b => b.pathname));
+    const voidRecs = voidBlobs.map(b => b.data);
     const voided = new Map(voidBlobs.map((b, i) => [codeOf(b.pathname), { at: (voidRecs[i] && voidRecs[i].at) || iso(b.uploadedAt), reason: (voidRecs[i] && voidRecs[i].reason) || "", movedTo: (voidRecs[i] && voidRecs[i].movedTo) || null }]));
-    const recs = await readMany(refBlobs.map(b => b.pathname));
+    const recs = refBlobs.map(b => b.data);
 
     let revenue = 0, comps = 0, test = 0, inside = 0, tickets = 0;
     const orders = recs.map((r, i) => {

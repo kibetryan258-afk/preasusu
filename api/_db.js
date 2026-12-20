@@ -1,24 +1,33 @@
 // Staff logins, stored in Turso (libSQL). Files starting with "_" are not routes on Vercel.
-// Needs TURSO_DATABASE_URL (libsql://…) and TURSO_AUTH_TOKEN in Vercel's environment variables.
+// Needs the database's URL and token in Vercel's environment variables: the Turso integration on Vercel
+// names them NOCTRA_TURSO_DATABASE_URL and NOCTRA_TURSO_AUTH_TOKEN; TURSO_DATABASE_URL / TURSO_AUTH_TOKEN also work.
 // There is no public sign-up: an admin adds staff on the admin page.
 // Tables:
 //   users        one row per staff member (email + scrypt password hash, role admin|door)
 //   sessions     logged-in browsers; only a SHA-256 of the cookie token is stored
 //   attempts     counters that slow down password guessing
+//   kv           tickets, orders, crew passes and settings, one JSON row per path (was Vercel Blob)
 import crypto from "node:crypto";
 
 let client = null, ready = null;
 
-export const dbConfigured = () => !!process.env.TURSO_DATABASE_URL;
+// The integration's names first (that's the database Vercel connected), then the plain ones.
+const env = () => {
+  const e = process.env;
+  if (e.NOCTRA_TURSO_DATABASE_URL) return { url: e.NOCTRA_TURSO_DATABASE_URL, token: e.NOCTRA_TURSO_AUTH_TOKEN || e.TURSO_AUTH_TOKEN };
+  return { url: e.TURSO_DATABASE_URL, token: e.TURSO_AUTH_TOKEN };
+};
+export const dbConfigured = () => !!env().url;
 
 async function db() {
   if (client) return client;
   // "turso://" is what some dashboards show; the client wants libsql://.
-  const url = String(process.env.TURSO_DATABASE_URL || "").trim().replace(/^turso:\/\//, "libsql://");
+  const { url: rawUrl, token } = env();
+  const url = String(rawUrl || "").trim().replace(/^turso:\/\//, "libsql://");
   if (!url) throw new Error("not configured");
   // The web client talks to Turso over HTTPS with no native code; a file: URL (local tests) needs the full client.
   const { createClient } = url.startsWith("file:") ? await import("@libsql/client") : await import("@libsql/client/web");
-  client = createClient({ url, authToken: String(process.env.TURSO_AUTH_TOKEN || "").trim() || undefined });
+  client = createClient({ url, authToken: String(token || "").trim() || undefined });
   return client;
 }
 
@@ -29,9 +38,10 @@ async function setup() {
     `CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, created_at TEXT NOT NULL, expires_at INTEGER NOT NULL)`,
     `CREATE INDEX IF NOT EXISTS sessions_user ON sessions (user_id)`,
     `CREATE TABLE IF NOT EXISTS attempts (k TEXT PRIMARY KEY, n INTEGER NOT NULL, since INTEGER NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS kv (path TEXT PRIMARY KEY, data TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`,
   ], "write");
   // Databases made before staff roles existed get the two new columns. Rows without a role can't log in.
-  for (const col of ["role TEXT", "disabled_at TEXT"]) {
+  for (const col of ["role TEXT", "disabled_at TEXT", "perms TEXT"]) {
     try { await c.execute(`ALTER TABLE users ADD COLUMN ${col}`); } catch {}
   }
   return c;
@@ -139,4 +149,31 @@ export async function setPassword(id, password) {
 export async function removeStaff(id) {
   await endSessionsOf(id);
   await (await sql()).execute({ sql: "DELETE FROM users WHERE id = ?", args: [id] });
+}
+
+// ---------- tickets, orders and settings (the kv table) ----------
+// Works like the old Blob store: one JSON document per path, listed by path prefix.
+// putDoc without overwrite fails when the path exists, which is how a payment or a code is claimed once.
+const prefixArgs = prefix => [prefix.length, prefix];
+export async function getDoc(path) {
+  const r = await (await sql()).execute({ sql: "SELECT data FROM kv WHERE path = ?", args: [path] });
+  return r.rows[0] ? JSON.parse(String(r.rows[0].data)) : null;
+}
+export async function putDoc(path, data, overwrite = false) {
+  const now = new Date().toISOString(), body = JSON.stringify(data);
+  await (await sql()).execute(overwrite
+    ? { sql: "INSERT INTO kv (path, data, created_at, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(path) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at", args: [path, body, now, now] }
+    : { sql: "INSERT INTO kv (path, data, created_at, updated_at) VALUES (?, ?, ?, ?)", args: [path, body, now, now] });
+}
+export async function delDoc(path) {
+  await (await sql()).execute({ sql: "DELETE FROM kv WHERE path = ?", args: [path] });
+}
+// [{ pathname, uploadedAt }] under a prefix, or with data too ([{ pathname, uploadedAt, data }]).
+export async function listDocs(prefix, withData = false) {
+  const r = await (await sql()).execute({ sql: `SELECT path, created_at${withData ? ", data" : ""} FROM kv WHERE substr(path, 1, ?) = ? ORDER BY path`, args: prefixArgs(prefix) });
+  return r.rows.map(x => ({ pathname: String(x.path), uploadedAt: String(x.created_at), ...(withData ? { data: JSON.parse(String(x.data)) } : {}) }));
+}
+export async function countDocs(prefix) {
+  const r = await (await sql()).execute({ sql: "SELECT COUNT(*) AS n FROM kv WHERE substr(path, 1, ?) = ?", args: prefixArgs(prefix) });
+  return Number(r.rows[0].n);
 }

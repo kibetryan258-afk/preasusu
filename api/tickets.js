@@ -43,6 +43,7 @@ export async function GET(req) {
     const tiers = s.tiers.filter(t => !t.custom || t.on).map(t => ({ id: t.id, name: t.name, prefix: t.prefix, custom: t.custom, perks: t.perks, price: t.price, open: t.open, waiting: t.waiting, soldOut: t.left === 0, until: t.until, max: Math.min(MAX_QTY, t.left) }));
     return json({ tiers, payments: paymentsMode() });
   } catch (e) {
+    console.error("tickets GET failed:", e && e.code, String((e && e.message) || e).slice(0, 200));
     return json({ error: "Tickets are unavailable right now. Try again in a minute." }, 503);
   }
 }
@@ -75,6 +76,7 @@ export async function POST(req) {
     const r = await issue(order, { testMode: body.testMode });
     return json(r.body, r.status);
   } catch (e) {
+    console.error("tickets " + String(body && body.action).slice(0, 20) + " failed:", e && e.code, String((e && e.message) || e).slice(0, 200));
     return json({ error: "Something went wrong on our side. If you were charged, email noctranbo@gmail.com with your payment reference." }, 500);
   }
 }

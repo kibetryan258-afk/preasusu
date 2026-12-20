@@ -1,16 +1,17 @@
 // Shared Act 1 ticket logic for api/tickets.js (the page) and api/paystack-webhook.js (Paystack).
 // Files starting with "_" are not routes on Vercel.
-// Blob layout (private store):
-//   act1/tickets/<tier>/<code>.json  one file per ticket
+// Storage: the kv table in Turso (see _db.js), one JSON row per path. Paths:
+//   act1/tickets/<tier>/<code>.json  one per ticket
 //   act1/refs/<paystack ref>.json    one per payment: {status:"issuing"|"done"|"problem", tickets?}
 //   act1/used/<code>.json            written at the door when a ticket is scanned in
 //   act1/void/<tier>/<code>.json     a cancelled ticket (refunded): frees its place, the door refuses it
 //   act1/crew/<code>.json            a crew pass (CR- code): lets its holder in and out, uses no ticket place
 //   act1/settings.json               prices, how many of each type are on sale, on/off, end dates, event total,
 //                                    and any extra ticket types staff made ({custom:true, name, prefix, perks})
-import { put, get, list, del } from "@vercel/blob";
+//   site/settings.json               the main site's countdown, ticket sales open/closed, shop on/off (see _site.js)
+// Tickets used to live in Vercel Blob; that store was suspended, so nothing could be saved after a payment.
 import crypto from "node:crypto";
-import { currentUser } from "./_db.js";
+import { currentUser, getDoc, putDoc, delDoc, listDocs, countDocs } from "./_db.js";
 
 // Starting values. Staff change prices, numbers on sale and dates on the admin page (act1/settings.json).
 export const TIERS = {
@@ -28,15 +29,10 @@ const ALPHA = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 export const json = (data, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 
-export const readJson = async p => {
-  try {
-    const r = await get(p, { access: "private", useCache: false });
-    if (!r || r.statusCode !== 200) return null;
-    return await new Response(r.stream).json();
-  } catch { return null; }
-};
-export const save = (p, data, overwrite = false) =>
-  put(p, JSON.stringify(data), { access: "private", contentType: "application/json", addRandomSuffix: false, allowOverwrite: overwrite, cacheControlMaxAge: 60 });
+// null when the path doesn't exist. A database error is thrown, so a fault is never taken for "not there".
+export const readJson = p => getDoc(p);
+// Without overwrite, fails if the path exists (claims a payment reference or a code once).
+export const save = (p, data, overwrite = false) => putDoc(p, data, overwrite);
 
 export function newCode(prefix) {
   const b = crypto.randomBytes(8);
@@ -54,19 +50,10 @@ export const tierOfCode = (code, cfg) => {
   return Object.keys(all).find(k => all[k].prefix === m[1]) || null;
 };
 
-// Every blob under a prefix: [{ pathname, uploadedAt }].
-export async function listAll(prefix) {
-  const out = [];
-  let cursor;
-  do {
-    const r = await list({ prefix, cursor, limit: 1000 });
-    out.push(...r.blobs);
-    cursor = r.hasMore ? r.cursor : undefined;
-  } while (cursor);
-  return out;
-}
-const countPrefix = async prefix => (await listAll(prefix)).length;
-export const remove = p => del(p);
+// Every document under a prefix: [{ pathname, uploadedAt }], with { data } too when asked.
+export const listAll = (prefix, withData = false) => listDocs(prefix, withData);
+const countPrefix = prefix => countDocs(prefix);
+export const remove = p => delDoc(p);
 
 export function adminOk(req) {
   const k = req.headers.get("x-admin-key") || "";
@@ -304,6 +291,8 @@ export async function issue(o, { paid = null, testMode = true } = {}) {
   const prev = await readJson(refPath);
   if (prev) {
     if (prev.status === "done" && emailOk(prev, o.email)) return answer(prev);
+    // A claim left half-way (the function stopped mid-order) is finished here instead of blocking the buyer for good.
+    if (prev.status === "issuing" && Date.now() - Date.parse(prev.at) > STUCK_MS && emailOk(prev, o.email)) return answer(await finishOrder(o.ref, prev, cfg));
     if (prev.status === "issuing") return { status: 503, body: { error: "Finishing your tickets…" } };
     if (prev.status === "problem") return { status: 409, body: { error: prev.message } };
     return { status: 409, body: { error: "This payment has already been used." } };
@@ -337,19 +326,27 @@ export async function issue(o, { paid = null, testMode = true } = {}) {
     return { status: 409, body: { error: message } };
   }
 
-  const tickets = [];
-  for (let i = 0; i < o.qty; i++) {
+  return answer(await finishOrder(o.ref, { status: "issuing", tier: o.tier, qty: o.qty, each: price, name: o.name, email: o.email, phone: o.phone, at, verified, test }, cfg));
+}
+
+const STUCK_MS = 90e3;
+// Makes the tickets an order still lacks (all of them, or the rest after a stop half-way) and marks it done.
+async function finishOrder(ref, rec, cfg) {
+  const T = cfg.tiers[rec.tier];
+  const made = (await listAll(`act1/tickets/${rec.tier}/`, true)).filter(b => b.data && b.data.ref === ref).map(b => b.data.code);
+  const tickets = made.slice(0, rec.qty);
+  while (tickets.length < rec.qty) {
     let code, tries = 0;
     for (;;) {
       code = newCode(T.prefix);
-      try { await save(`act1/tickets/${o.tier}/${code}.json`, { code, tier: o.tier, each: price, name: o.name, email: o.email, phone: o.phone, ref: o.ref, at, verified, test }); break; }
+      try { await save(`act1/tickets/${rec.tier}/${code}.json`, { code, tier: rec.tier, each: rec.each, name: rec.name, email: rec.email, phone: rec.phone, ref, at: rec.at, verified: rec.verified, test: rec.test }); break; }
       catch (e) { if (++tries > 4) throw e; }
     }
     tickets.push(code);
   }
-  const rec = { status: "done", tier: o.tier, qty: o.qty, each: price, name: o.name, email: o.email, phone: o.phone, at, verified, test, tickets };
-  await save(refPath, rec, true);
-  return answer(rec);
+  const done = { ...rec, status: "done", tickets };
+  await save(`act1/refs/${ref}.json`, done, true);
+  return done;
 }
 
 // Finds the tickets of a payment, for a buyer who lost them (needs the email used to pay).
