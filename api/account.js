@@ -1,9 +1,14 @@
-// Staff logins (Turso): log in, log out, change your own password.
-// GET  -> { user: { name, email, role, perms }, enabled, setup } for the logged-in browser, or { user: null }
-// POST -> { action: "login" | "logout" | "password" | "setup", ... }
-// No sign-up: people with Staff logins access add staff on the admin page. The one exception is
+// Staff logins (Turso): log in, log out, change your own password, forgot password, invite links.
+// GET  -> { user: { name, email, role, perms }, enabled, setup, mail } for the logged-in browser, or { user: null }
+// POST -> { action: "login" | "logout" | "password" | "setup" | "forgot" | "link" | "link_use", ... }
+// No open sign-up (anyone could make themselves staff): people with Staff logins access invite staff on
+// the admin page, and the invite link lets the new person pick their own password. The one exception is
 // "setup", which makes the very first admin while no staff login exists at all.
-import { dbConfigured, sql, checkPassword, DUMMY_HASH, ROLES, permsOf, noStaffYet, addFirstAdmin, newSession, currentUser, endSession, sessionCookie, clearCookie, limited, hit, clearHits, setPassword } from "./_db.js";
+// forgot:   { email } -> emails a reset link if that email has a login. Same answer either way.
+// link:     { token } -> { kind, name, email } if an invite or reset link is still good.
+// link_use: { token, password } -> sets the password, uses the link up and logs in.
+import { dbConfigured, sql, checkPassword, DUMMY_HASH, ROLES, permsOf, noStaffYet, addFirstAdmin, newSession, currentUser, endSession, sessionCookie, clearCookie, limited, hit, clearHits, setPassword, newToken, readToken, useToken } from "./_db.js";
+import { mailConfigured, sendStaffLink, SITE } from "./_mail.js";
 
 const reply = (data, status = 200, cookie) => {
   const headers = { "content-type": "application/json", "cache-control": "no-store" };
@@ -29,7 +34,7 @@ export async function GET(req) {
   }
   try {
     const user = await currentUser(req);
-    return reply({ user: user ? view(user) : null, enabled: true, setup: user ? false : await noStaffYet() });
+    return reply({ user: user ? view(user) : null, enabled: true, setup: user ? false : await noStaffYet(), mail: mailConfigured() });
   } catch (e) {
     console.error("staff GET failed:", why(e));
     return reply({ error: "Couldn't check your login. Try again in a minute." }, 503);
@@ -69,6 +74,41 @@ export async function POST(req) {
       if (!id) return reply({ error: "The first admin has already been made. Log in instead." }, 409);
       console.log("first admin login made:", email.replace(/^(.).*@/, "$1***@"));
       return reply({ ok: true, user: { name, email, role: "admin", perms: permsOf("admin") } }, 200, sessionCookie(await newSession(id)));
+    }
+
+    if (b.action === "forgot") {
+      const email = clean(b.email, 120).toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return reply({ error: "Enter the email you log in with." }, 400);
+      if (await limited("forgot:" + email, 3, 60 * MIN) || await limited("forgotip:" + ip, 10, 60 * MIN)) return reply({ error: "Too many reset emails asked for. Wait an hour, or ask an admin for a reset link." }, 429);
+      await hit("forgot:" + email, 60 * MIN); await hit("forgotip:" + ip, 60 * MIN);
+      if (!mailConfigured()) return reply({ error: "This site can't send emails yet. Ask an admin to make you a reset link on the admin page (Staff tab)." }, 503);
+      const r = await (await sql()).execute({ sql: "SELECT id, name, email, role, disabled_at FROM users WHERE email = ?", args: [email] });
+      const u = r.rows[0];
+      // Only real, switched-on staff logins get an email, but the answer is the same, so this can't be used to find out who is staff.
+      if (u && !u.disabled_at && ROLES.includes(String(u.role))) {
+        const token = await newToken(String(u.id), "reset", 60 * MIN);
+        const sent = await sendStaffLink({ to: String(u.email), name: String(u.name), link: `${SITE()}/staff/?link=${token}`, kind: "reset" });
+        if (!sent.sent) console.error("reset email failed for", email.replace(/^(.).*@/, "$1***@"), (sent.errors || []).join(" · "));
+      }
+      return reply({ ok: true });
+    }
+
+    if (b.action === "link" || b.action === "link_use") {
+      const k = "link:" + ip;
+      if (await limited(k, 20, 15 * MIN)) return reply({ error: "Too many tries. Wait 15 minutes, then try again." }, 429);
+      const token = String(b.token || "").slice(0, 120);
+      if (b.action === "link") {
+        const t = await readToken(token);
+        if (!t) { await hit(k, 15 * MIN); return reply({ error: "This link has expired or was already used. Ask for a new one." }, 410); }
+        return reply({ ok: true, kind: t.kind, name: t.name, email: t.email });
+      }
+      const pw = String(b.password || "");
+      if (pw.length < 8) return reply({ error: "Use at least 8 characters for the password." }, 400);
+      if (pw.length > 200) return reply({ error: "That password is too long." }, 400);
+      const t = await useToken(token, pw);
+      if (!t) { await hit(k, 15 * MIN); return reply({ error: "This link has expired or was already used. Ask for a new one." }, 410); }
+      await clearHits("login:" + t.email.toLowerCase());
+      return reply({ ok: true, kind: t.kind, user: { name: t.name, email: t.email, role: t.role, perms: t.perms } }, 200, sessionCookie(await newSession(t.id)));
     }
 
     if (b.action === "logout") {

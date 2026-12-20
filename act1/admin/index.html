@@ -132,7 +132,7 @@
   @media (max-width:640px) { .sbar { bottom:6px; padding:10px 12px; } .sbar > div:first-child { flex-basis:100%; } .sbar .info { display:none; } .sbar button { flex:1; padding:13px; } .sg-body .grid2 { grid-template-columns:1fr; } .sg-body { padding-left:16px; } .grid3 { grid-template-columns:1fr; } .sgroup summary { flex-wrap:wrap; row-gap:4px; } .sg-state { order:5; flex-basis:100%; padding-left:44px; } .sg-state:empty { display:none; } .ghostlink { display:none; } }
   .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
   .full { grid-column:1 / -1; }
-  .drow { display:flex; gap:10px; margin-top:16px; justify-content:flex-end; }
+  .drow { display:flex; gap:10px; margin-top:16px; justify-content:flex-end; flex-wrap:wrap; }
   .codes { font:700 16px ui-monospace, Menlo, Consolas, monospace; letter-spacing:.08em; background:var(--night); border-radius:10px; padding:12px; margin-top:10px; white-space:pre-wrap; }
   #toast { position:fixed; left:50%; bottom:22px; transform:translateX(-50%); background:var(--bone); color:var(--night); font-weight:600; font-size:14px; padding:11px 16px; border-radius:10px; box-shadow:0 8px 30px rgba(0,0,0,.4); z-index:9; max-width:calc(100% - 30px); }
 
@@ -484,13 +484,25 @@
     <div class="grid2">
       <div class="full"><label for="f-name">Name</label><input id="f-name" required maxlength="60"></div>
       <div class="full"><label for="f-email">Email (they log in with this)</label><input id="f-email" type="email" required maxlength="120" autocomplete="off"></div>
-      <div class="full" id="f-passrow"><label for="f-pass">Password</label><input id="f-pass" required minlength="8" maxlength="200" autocomplete="new-password" spellcheck="false"></div>
+      <div class="full" id="f-howrow"><label class="sw-inline" style="display:flex;gap:8px;align-items:center;text-transform:none;letter-spacing:0;font-size:14px;color:var(--bone)"><input type="checkbox" id="f-own" style="width:auto"> I'll set their password myself</label></div>
+      <div class="full" id="f-passrow" hidden><label for="f-pass">Password</label><input id="f-pass" minlength="8" maxlength="200" autocomplete="new-password" spellcheck="false"></div>
       <fieldset class="full perms"><legend>What they can do</legend><div id="f-perms"></div>
         <p class="hint" style="margin-top:8px"><a href="#" data-preset="all" style="color:var(--bone)">Everything (admin)</a> · <a href="#" data-preset="door" style="color:var(--bone)">Door only</a> · <a href="#" data-preset="box" style="color:var(--bone)">Box office</a></p></fieldset>
     </div>
-    <p class="hint" id="f-hint">Send them the email and password yourself. They can change the password after logging in at /staff/. <a href="#" id="f-gen" style="color:var(--bone)">Make a password for me</a></p>
+    <p class="hint" id="f-hint">They get an email with a link to pick their own password. You'll also get the link, to send on WhatsApp if the email doesn't arrive.</p>
+    <p class="hint" id="f-hint2" hidden>Send them the email and password yourself. They can change it after logging in at /staff/. <a href="#" id="f-gen" style="color:var(--bone)">Make a password for me</a></p>
     <p class="msg" id="fmsg"></p>
     <div class="drow"><button type="button" class="ghost" id="fclose">Cancel</button><button type="submit" id="fgo">Add login</button></div>
+  </form>
+</dialog>
+
+<dialog id="linkdlg">
+  <form method="dialog">
+    <h3 id="ld-title">Invite link</h3>
+    <p class="count" id="ld-msg" style="line-height:1.5"></p>
+    <label for="ld-link">Link</label><input id="ld-link" readonly spellcheck="false" style="font-size:13px">
+    <p class="hint" id="ld-life"></p>
+    <div class="drow"><button type="button" class="ghost" id="ld-wa">Send on WhatsApp</button><button type="button" class="ghost" id="ld-copy">Copy link</button><button type="submit">Done</button></div>
   </form>
 </dialog>
 
@@ -1017,15 +1029,17 @@
       const an = accessName(u);
       nm.appendChild(el("span", "pill " + (u.disabledAt ? "p-void" : an === "Admin" ? "p-live" : "p-crew"), u.disabledAt ? "Switched off" : an));
       if (u.id === meId) nm.appendChild(el("span", "pill p-test", "You"));
+      if (u.invited && !u.disabledAt) nm.appendChild(el("span", "pill p-test", "Invited, not set up yet"));
       who.append(nm, el("div", null, u.email));
       if (an !== "Admin") { const pp = el("div", "permpills"); u.perms.forEach(x => pp.appendChild(el("span", "pill", permLabel(x)))); who.appendChild(pp); }
-      meta.append(el("div", null, u.lastLogin ? "Last login " + when(u.lastLogin) : "Never logged in"), el("div", null, "Added " + when(u.createdAt)));
+      meta.append(el("div", null, u.lastLogin ? "Last login " + when(u.lastLogin) : u.invited ? "Hasn't opened the invite yet" : "Never logged in"), el("div", null, "Added " + when(u.createdAt)));
       head.append(who, meta); card.appendChild(head);
       const foot = el("div", "ofoot");
       if (u.id !== meId) {
         if (!u.disabledAt) {
           foot.appendChild(btn("Change access", "ghost sm", () => openStaff(u)));
-          foot.appendChild(btn("New password", "ghost sm", () => {
+          foot.appendChild(btn(u.invited ? "Resend invite" : "Send reset link", "ghost sm", b => staffLinkFor(u, b)));
+          if (!u.invited) foot.appendChild(btn("Set password", "ghost sm", () => {
             const pw = prompt("New password for " + u.name + " (8 or more characters).\nThey'll be logged out everywhere.", makePass());
             if (pw === null) return;
             staffAct({ action: "staff_password", id: u.id, password: pw }, "Password changed. Tell " + u.name + " the new one.");
@@ -1037,6 +1051,28 @@
       card.appendChild(foot);
       box.appendChild(card);
     });
+  }
+  // A new invite or reset link for someone, emailed and shown to copy.
+  async function staffLinkFor(u, b) {
+    if (!confirm((u.invited ? "Send " + u.name + " a new invite link?" : "Send " + u.name + " a link to pick a new password?\nTheir current password keeps working until they use it.") + "\nOlder links for them stop working.")) return;
+    b.disabled = true;
+    const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify({ action: "staff_link", id: u.id }) });
+    b.disabled = false;
+    if (!r.ok) { if (r.status !== 401 && r.status !== 403) toast(d.error || "Didn't work."); return; }
+    data.staff = d.staff; renderStaff(); showLink(d);
+  }
+  function showLink(d) {
+    const invite = d.kind === "invite", first = String(d.name || "").split(" ")[0];
+    $("ld-title").textContent = invite ? "Invite for " + d.name : "Reset link for " + d.name;
+    $("ld-msg").textContent = d.emailed ? "Emailed to " + d.to + ". If it doesn't arrive (tell them to check Spam), send them this link yourself."
+      : data.summary.mail ? "The email didn't send" + (d.mailError ? " (" + d.mailError + ")" : "") + ". Send " + first + " this link yourself."
+      : "This site can't send emails yet, so send " + first + " this link yourself.";
+    $("ld-link").value = d.link;
+    $("ld-life").textContent = (invite ? "Works for 7 days" : "Works for 24 hours") + ", once. Anyone with the link can set the password, so only send it to " + first + ".";
+    const msg = (invite ? "Hi " + first + ", here's your NOCTRA staff login. Open this link and pick a password: " : "Hi " + first + ", here's a link to reset your NOCTRA staff password: ") + d.link;
+    $("ld-wa").onclick = () => window.open("https://wa.me/?text=" + encodeURIComponent(msg), "_blank", "noopener");
+    $("ld-copy").onclick = async () => { try { await navigator.clipboard.writeText(d.link); toast("Link copied"); } catch { $("ld-link").select(); document.execCommand("copy"); toast("Link copied"); } };
+    $("linkdlg").showModal(); $("ld-link").select();
   }
   async function staffAct(body, okMsg) {
     const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify(body) });
@@ -1068,25 +1104,35 @@
     $("f-title").textContent = u ? "Access for " + u.name : "New staff login";
     $("f-name").value = u ? u.name : ""; $("f-email").value = u ? u.email : "";
     $("f-name").disabled = $("f-email").disabled = !!u;
-    $("f-passrow").hidden = !!u; $("f-pass").required = !u; $("f-hint").hidden = !!u;
-    $("fgo").textContent = u ? "Save access" : "Add login";
+    $("f-howrow").hidden = !!u; $("f-own").checked = false; ownPass();
+    if (u) { $("f-hint").hidden = true; $("f-hint2").hidden = true; }
     permBoxes(u ? u.perms : ["door"]);
     $("staffdlg").showModal(); (u ? document.querySelector("#f-perms input") : $("f-name")).focus();
   }
   $("addstaff").onclick = () => openStaff(null);
   $("fclose").onclick = () => $("staffdlg").close();
   $("f-gen").onclick = e => { e.preventDefault(); $("f-pass").value = makePass(); };
+  // Invite by email (default), or type a password yourself.
+  function ownPass() {
+    const own = $("f-own").checked;
+    $("f-passrow").hidden = !own; $("f-pass").required = own; $("f-hint").hidden = own; $("f-hint2").hidden = !own;
+    $("fgo").textContent = editingStaff ? "Save access" : own ? "Add login" : "Send invite";
+  }
+  $("f-own").onchange = ownPass;
   $("staffform").addEventListener("submit", async e => {
     e.preventDefault(); $("fmsg").textContent = ""; $("fgo").disabled = true;
     const perms = tickedPerms();
     if (!perms.length) { $("fgo").disabled = false; $("fmsg").textContent = "Tick at least one thing they can do."; return; }
     const body = editingStaff ? { action: "staff_perms", id: editingStaff.id, perms }
-      : { action: "staff_add", name: $("f-name").value, email: $("f-email").value, password: $("f-pass").value, perms };
+      : { action: "staff_add", name: $("f-name").value, email: $("f-email").value, password: $("f-own").checked ? $("f-pass").value : "", perms };
+    if (!editingStaff && $("f-own").checked && $("f-pass").value.length < 8) { $("fgo").disabled = false; $("fmsg").textContent = "Use at least 8 characters for the password, or untick it to send an invite."; return; }
     const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify(body) });
     $("fgo").disabled = false;
     if (!r.ok) { $("fmsg").textContent = d.error || "Didn't work."; return; }
-    $("staffdlg").close(); toast(editingStaff ? "Access saved for " + editingStaff.name + ". It applies on their next click." : "Login added for " + body.name + ". Send them the email and password.");
+    $("staffdlg").close();
     data.staff = d.staff; renderStaff(); badges();
+    if (d.link) return showLink(d);
+    toast(editingStaff ? "Access saved for " + editingStaff.name + ". It applies on their next click." : "Login added for " + body.name + ". Send them the email and password.");
   });
 
   // ---------- login ----------

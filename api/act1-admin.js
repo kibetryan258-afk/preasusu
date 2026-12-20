@@ -2,11 +2,13 @@
 // GET  -> every order with its tickets, check-ins and cancellations, plus totals.
 // POST -> { action: "uncheckin" | "void" | "unvoid" | "comp" | "edit" | "retier"
 //            | "settings" | "type_add" | "type_delete" | "crew_add" | "crew_revoke" | "crew_restore"
-//            | "staff_add" | "staff_role" | "staff_off" | "staff_on" | "staff_password" | "staff_delete", ... }
+//            | "staff_add" | "staff_role" | "staff_off" | "staff_on" | "staff_password" | "staff_link" | "staff_delete", ... }
+//   staff_add without a password invites them: they get an email with a link to pick their own.
+//   staff_link makes a new invite or reset link (emailed, and returned so it can be sent by WhatsApp too).
 import crypto from "node:crypto";
 import { MAX_QTY, json, readJson, save, remove, listAll, stats, paymentsMode, tierOfCode, newCode, staffOf, loadSettings, saveSettings, addType, deleteType, isCrewCode, readCrew, saveCrew, mailOrder, isAdminRole, can } from "./_act1.js";
-import { mailConfigured, mailProviders, sendCrew, sendTest } from "./_mail.js";
-import { dbConfigured, PERMS, ALL_PERMS, cleanPerms, listStaff, getStaff, addStaff, setPerms, setDisabled, setPassword, removeStaff } from "./_db.js";
+import { mailConfigured, mailProviders, sendCrew, sendTest, sendStaffLink, SITE } from "./_mail.js";
+import { dbConfigured, PERMS, ALL_PERMS, cleanPerms, listStaff, getStaff, addStaff, setPerms, setDisabled, setPassword, removeStaff, newToken, INVITED } from "./_db.js";
 import { loadSite, saveSite } from "./_site.js";
 
 const codeOf = pathname => pathname.split("/").pop().replace(/\.json$/, "");
@@ -317,6 +319,18 @@ function pwErr(pw) {
   return "";
 }
 const permsIn = b => cleanPerms(b.perms);
+// A one-time link for a login: invite (7 days) or reset (24 hours from the admin page). Emailed when the
+// site can send email; always returned too, so the admin can copy it into WhatsApp.
+async function staffLink(u, kind, me) {
+  const token = await newToken(u.id, kind, kind === "invite" ? 7 * 864e5 : 864e5);
+  const link = `${SITE()}/staff/?link=${token}`;
+  let emailed = false, mailError = "";
+  if (mailConfigured()) {
+    const r = await sendStaffLink({ to: u.email, name: u.name, link, kind, by: kind === "invite" ? (me && me.name) || "" : "" });
+    emailed = !!r.sent; mailError = (r.errors || []).join(" · ");
+  }
+  return { link, kind, emailed, mailError, to: u.email, name: u.name };
+}
 async function staffAction(b, me) {
   if (!dbConfigured()) return [{ error: "Staff logins aren't switched on. Add TURSO_DATABASE_URL and TURSO_AUTH_TOKEN in Vercel." }, 503];
   if (b.action === "staff_add") {
@@ -324,19 +338,21 @@ async function staffAction(b, me) {
     if (name.length < 2) return [{ error: "Enter their name." }, 400];
     if (!emailOk(email)) return [{ error: "Enter a valid email." }, 400];
     if (!perms.length) return [{ error: "Tick at least one thing they can do." }, 400];
-    const e = pwErr(pw); if (e) return [{ error: e }, 400];
-    try { await addStaff({ name, email, password: pw, perms }); }
+    if (pw) { const e = pwErr(pw); if (e) return [{ error: e }, 400]; }
+    let id;
+    try { id = await addStaff({ name, email, password: pw, perms }); }
     catch (err) {
       if (/UNIQUE/i.test(String(err && err.message))) return [{ error: "Someone already logs in with that email." }, 409];
       throw err;
     }
-    return [{ ok: true, staff: await listStaff() }, 200];
+    if (pw) return [{ ok: true, staff: await listStaff() }, 200];
+    return [{ ok: true, ...(await staffLink({ id, name, email }, "invite", me)), staff: await listStaff() }, 200];
   }
   const u = await getStaff(b.id);
   if (!u) return [{ error: "Staff login not found." }, 404];
   const self = me.via === "login" && me.id === String(u.id);
   // Stops anyone locking themselves out by accident: there is no master key to get back in.
-  if (self && b.action !== "staff_password") return [{ error: "You can't change your own access. Ask another person with Staff logins access." }, 409];
+  if (self && b.action !== "staff_password" && b.action !== "staff_link") return [{ error: "You can't change your own access. Ask another person with Staff logins access." }, 409];
   if (b.action === "staff_perms" || b.action === "staff_role") {
     // staff_role (older pages): "admin" = everything, "door" = scanner only.
     const perms = b.action === "staff_role" ? (b.role === "admin" ? ALL_PERMS.slice() : b.role === "door" ? ["door"] : []) : permsIn(b);
@@ -349,6 +365,9 @@ async function staffAction(b, me) {
   } else if (b.action === "staff_password") {
     const pw = String(b.password || ""), e = pwErr(pw); if (e) return [{ error: e }, 400];
     await setPassword(String(u.id), pw);
+  } else if (b.action === "staff_link") {
+    const kind = String(u.pass) === INVITED ? "invite" : "reset";
+    return [{ ok: true, ...(await staffLink({ id: String(u.id), name: String(u.name), email: String(u.email) }, kind, me)), staff: await listStaff() }, 200];
   } else if (b.action === "staff_delete") {
     await removeStaff(String(u.id));
   } else return [{ error: "Unknown action." }, 400];

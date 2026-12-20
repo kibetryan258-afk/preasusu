@@ -6,6 +6,7 @@
 //   users        one row per staff member (email + scrypt password hash, role admin|door|staff, perms)
 //   sessions     logged-in browsers; only a SHA-256 of the cookie token is stored
 //   attempts     counters that slow down password guessing
+//   tokens       one-time links: "invite" (a new login picks its password) and "reset" (forgot password); only a SHA-256 is stored
 //   kv           tickets, orders, crew passes and settings, one JSON row per path (was Vercel Blob)
 import crypto from "node:crypto";
 
@@ -39,6 +40,7 @@ async function setup() {
     `CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, created_at TEXT NOT NULL, expires_at INTEGER NOT NULL)`,
     `CREATE INDEX IF NOT EXISTS sessions_user ON sessions (user_id)`,
     `CREATE TABLE IF NOT EXISTS attempts (k TEXT PRIMARY KEY, n INTEGER NOT NULL, since INTEGER NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS tokens (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, kind TEXT NOT NULL, created_at TEXT NOT NULL, expires_at INTEGER NOT NULL)`,
     `CREATE TABLE IF NOT EXISTS kv (path TEXT PRIMARY KEY, data TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`,
   ], "write");
   // Older databases get the newer columns. Only the missing ones are added, so a warm database
@@ -151,17 +153,49 @@ export const clearHits = async k => (await sql()).execute({ sql: "DELETE FROM at
 
 // ---------- staff list (managed on the admin page) ----------
 export async function listStaff() {
-  const r = await (await sql()).execute("SELECT id, email, name, role, perms, created_at, disabled_at, (SELECT MAX(created_at) FROM sessions WHERE user_id = users.id) AS last_login FROM users WHERE role IS NOT NULL ORDER BY created_at");
-  return r.rows.map(u => ({ id: String(u.id), email: String(u.email), name: String(u.name), role: String(u.role), perms: permsOf(String(u.role), u.perms), createdAt: String(u.created_at), disabledAt: u.disabled_at ? String(u.disabled_at) : null, lastLogin: u.last_login ? String(u.last_login) : null }));
+  const r = await (await sql()).execute("SELECT id, email, name, role, perms, created_at, disabled_at, pass = 'invited' AS invited, (SELECT MAX(created_at) FROM sessions WHERE user_id = users.id) AS last_login FROM users WHERE role IS NOT NULL ORDER BY created_at");
+  return r.rows.map(u => ({ id: String(u.id), email: String(u.email), name: String(u.name), role: String(u.role), perms: permsOf(String(u.role), u.perms), createdAt: String(u.created_at), disabledAt: u.disabled_at ? String(u.disabled_at) : null, lastLogin: u.last_login ? String(u.last_login) : null, invited: !!Number(u.invited) }));
 }
 export async function getStaff(id) {
-  const r = await (await sql()).execute({ sql: "SELECT id, email, name, role, perms, disabled_at FROM users WHERE id = ? AND role IS NOT NULL", args: [String(id || "")] });
+  const r = await (await sql()).execute({ sql: "SELECT id, email, name, role, perms, disabled_at, pass FROM users WHERE id = ? AND role IS NOT NULL", args: [String(id || "")] });
   return r.rows[0] || null;
 }
+// Without a password the login is "invited": it can't log in until the person opens their invite link
+// and picks one. INVITED is not a valid hash, so checkPassword always says no to it.
+export const INVITED = "invited";
 export async function addStaff({ name, email, password, perms }) {
   const id = "u_" + crypto.randomBytes(9).toString("base64url");
-  await (await sql()).execute({ sql: "INSERT INTO users (id, email, name, pass, created_at, role, perms) VALUES (?, ?, ?, ?, ?, ?, ?)", args: [id, email, name, await hashPassword(password), new Date().toISOString(), roleFor(perms), JSON.stringify(perms)] });
+  await (await sql()).execute({ sql: "INSERT INTO users (id, email, name, pass, created_at, role, perms) VALUES (?, ?, ?, ?, ?, ?, ?)", args: [id, email, name, password ? await hashPassword(password) : INVITED, new Date().toISOString(), roleFor(perms), JSON.stringify(perms)] });
   return id;
+}
+
+// ---------- one-time links (invite and forgot password) ----------
+// Makes a new link for a login and cancels its older ones. Returns the token for the link (only its hash is kept).
+export async function newToken(userId, kind, ms) {
+  const c = await sql(), token = crypto.randomBytes(32).toString("base64url"), now = Date.now();
+  await c.batch([
+    { sql: "DELETE FROM tokens WHERE user_id = ? OR expires_at < ?", args: [userId, now] },
+    { sql: "INSERT INTO tokens (token_hash, user_id, kind, created_at, expires_at) VALUES (?, ?, ?, ?, ?)", args: [sha(token), userId, kind, new Date(now).toISOString(), now + ms] },
+  ], "write");
+  return token;
+}
+// The login a link belongs to, if the link is still good: { id, name, email, kind, role, perms }.
+export async function readToken(token) {
+  if (!/^[A-Za-z0-9_-]{30,100}$/.test(String(token || ""))) return null;
+  const r = await (await sql()).execute({ sql: "SELECT t.kind, t.expires_at, u.id, u.name, u.email, u.role, u.perms, u.disabled_at FROM tokens t JOIN users u ON u.id = t.user_id WHERE t.token_hash = ?", args: [sha(String(token))] });
+  const t = r.rows[0];
+  if (!t || Number(t.expires_at) < Date.now() || t.disabled_at || !ROLES.includes(String(t.role))) return null;
+  return { id: String(t.id), name: String(t.name), email: String(t.email), kind: String(t.kind), role: String(t.role), perms: permsOf(String(t.role), t.perms) };
+}
+// Sets the password from a link, once: the link (and any other for this login) stops working.
+export async function useToken(token, password) {
+  const t = await readToken(token);
+  if (!t) return null;
+  const r = await (await sql()).execute({ sql: "DELETE FROM tokens WHERE token_hash = ?", args: [sha(String(token))] });
+  if (!r.rowsAffected) return null; // someone else used it a moment ago
+  await (await sql()).execute({ sql: "DELETE FROM tokens WHERE user_id = ?", args: [t.id] });
+  await setPassword(t.id, password);
+  return t;
 }
 // True while no staff login exists at all: /staff/ then offers to make the first admin.
 export async function noStaffYet() {
@@ -196,6 +230,7 @@ export async function setPassword(id, password) {
 }
 export async function removeStaff(id) {
   await endSessionsOf(id);
+  await (await sql()).execute({ sql: "DELETE FROM tokens WHERE user_id = ?", args: [id] });
   await (await sql()).execute({ sql: "DELETE FROM users WHERE id = ?", args: [id] });
 }
 

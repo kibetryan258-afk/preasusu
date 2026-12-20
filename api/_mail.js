@@ -180,3 +180,30 @@ export function sendCrew({ to, name, role, code, noQr }) {
   const text = `Your NOCTRA Act 1 crew pass${role ? ` (${role})` : ""}: ${code}\n\nSaturday 17 April 2027, Nairobi. ${noQr ? "Your name is on the door list." : "Show the QR code at the door; it gets you in and out all night. Don't share it."}`;
   return send({ to, subject: "Your NOCTRA Act 1 crew pass", text, html, attachments: a ? [a] : [] });
 }
+
+// A staff link: "invite" (a new login picks its password) or "reset" (forgot password).
+export function sendStaffLink({ to, name, link, kind, by }) {
+  const invite = kind === "invite", first = String(name || "").trim().split(/\s+/)[0] || "there";
+  const gold = "#b8955a", ink = "#efe9df", dim = "#8f97a6", page = "#0d0f14", card = "#181b22";
+  const title = invite ? "You&rsquo;re on the NOCTRA crew" : "Reset your password";
+  const lead = invite
+    ? `${by ? esc(by) + " added you" : "You&rsquo;ve been added"} as NOCTRA staff. Pick a password to finish setting up your login.`
+    : "Someone asked to reset the password for your NOCTRA staff login. Pick a new one below.";
+  const button = invite ? "Set my password" : "Pick a new password";
+  const life = invite ? "This link works for 7 days, once." : "This link works for 1 hour, once. If you didn&rsquo;t ask for it, ignore this email: your password stays the same.";
+  const html = `<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark light"></head>
+<body style="margin:0;padding:0;background:${page}">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${page}" style="background:${page}"><tr><td align="center" style="padding:28px 12px">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${card}" style="max-width:460px;background:${card};border:1px solid #2b2f39;border-radius:18px;font-family:Arial,Helvetica,sans-serif;color:${ink}">
+    <tr><td style="padding:26px 26px 0;font-size:11px;letter-spacing:5px;color:${gold}">NOCTRA &middot; STAFF</td></tr>
+    <tr><td style="padding:14px 26px 0;font-family:Georgia,'Times New Roman',serif;font-size:26px;line-height:1.2">${title}</td></tr>
+    <tr><td style="padding:12px 26px 0;font-size:14px;line-height:1.6;color:#c9c3b8">Hi ${esc(first)}, ${lead}</td></tr>
+    <tr><td style="padding:22px 26px 0"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td bgcolor="${gold}" style="border-radius:999px;background:${gold}">
+      <a href="${esc(link)}" style="display:inline-block;padding:13px 26px;font-size:14px;font-weight:700;letter-spacing:1px;color:#111111;text-decoration:none;border-radius:999px">${button}</a></td></tr></table></td></tr>
+    <tr><td style="padding:16px 26px 0;font-size:12px;line-height:1.6;color:${dim}">${life}</td></tr>
+    <tr><td style="padding:14px 26px 0;font-size:12px;line-height:1.6;color:${dim}">You log in with this email address: <b style="color:${ink}">${esc(to)}</b></td></tr>
+    <tr><td style="padding:14px 26px 26px;font-size:11px;line-height:1.6;color:${dim};word-break:break-all">Button not working? Copy this into your browser:<br>${esc(link)}</td></tr>
+  </table></td></tr></table></body></html>`;
+  const text = `Hi ${first},\n\n${invite ? (by ? by + " added you" : "You've been added") + " as NOCTRA staff. Pick a password to finish setting up your login" : "Someone asked to reset the password for your NOCTRA staff login. Pick a new one"} here:\n\n${link}\n\n${invite ? "This link works for 7 days, once." : "This link works for 1 hour, once. If you didn't ask for it, ignore this email."}\nYou log in with: ${to}`;
+  return send({ to, subject: invite ? "Set up your NOCTRA staff login" : "Reset your NOCTRA staff password", text, html });
+}

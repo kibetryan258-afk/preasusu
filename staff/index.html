@@ -50,6 +50,17 @@
   .go a:hover { border-color:var(--steel); }
   .role { display:inline-block; font-size:11px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; padding:3px 8px; border-radius:6px; background:rgba(229,72,77,.15); color:#ff9a9d; margin-left:8px; vertical-align:2px; }
   .pw { max-width:440px; }
+  .pwbox { position:relative; }
+  .pwbox input { padding-right:74px; }
+  .pwbox .eye { position:absolute; right:6px; top:50%; transform:translateY(-50%); background:transparent; color:var(--steel); border:0; padding:8px 10px; font-size:11px; letter-spacing:.12em; border-radius:8px; }
+  .pwbox .eye:hover { color:var(--bone); }
+  .linkbtn { background:none; border:0; padding:0; color:var(--bone); font:inherit; font-size:14px; font-weight:600; letter-spacing:0; text-transform:none; text-decoration:underline; text-underline-offset:3px; cursor:pointer; }
+  .row2 { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-top:14px; flex-wrap:wrap; }
+  .meter { height:4px; border-radius:4px; background:var(--line); margin-top:8px; overflow:hidden; }
+  .meter i { display:block; height:100%; width:0; background:var(--red); transition:width .2s, background .2s; }
+  .hint2 { font-size:12px; color:var(--steel); margin-top:6px; }
+  .note { margin-top:16px; padding:14px 16px; border:1px dashed var(--line); border-radius:12px; font-size:13px; color:var(--steel); line-height:1.5; }
+  .note b { color:var(--bone); }
   .pw button[type=submit] { margin-top:18px; }
 </style>
 </head>
@@ -65,16 +76,57 @@
   <!-- logged out -->
   <section id="out" hidden>
     <h1>Staff login</h1>
-    <p class="sub">For the NOCTRA crew. Your login is made by an admin on the admin page.</p>
+    <p class="sub">For the NOCTRA crew.</p>
     <div class="auth">
       <form class="card" id="login" novalidate>
         <label for="l-email">Email</label><input id="l-email" type="email" autocomplete="username" required maxlength="120">
         <label for="l-pass">Password</label><input id="l-pass" type="password" autocomplete="current-password" required maxlength="200">
         <button type="submit" id="l-go">Log in</button>
         <p class="msg" id="l-msg" role="alert"></p>
-        <p class="fine">Forgot your password? Ask an admin to set a new one for you.</p>
+        <div class="row2"><button type="button" class="linkbtn" id="to-forgot">Forgot password?</button><button type="button" class="linkbtn" id="to-new">New to the crew?</button></div>
+      </form>
+      <div class="note" id="newnote" hidden><b>Getting a login is easy.</b> Ask an admin to add you on the admin page. You'll get an email called "Set up your NOCTRA staff login". Open the link in it, pick a password, and you're in. No email? The admin can send you the link on WhatsApp instead.</div>
+    </div>
+  </section>
+
+  <!-- forgot password -->
+  <section id="forgot" hidden>
+    <h1>Forgot password</h1>
+    <p class="sub">Type the email you log in with. We'll email you a link to pick a new password.</p>
+    <div class="auth">
+      <form class="card" id="forgotform" novalidate>
+        <label for="f-email">Email</label><input id="f-email" type="email" autocomplete="username" required maxlength="120">
+        <button type="submit" id="f-go">Email me a reset link</button>
+        <p class="msg" id="f-msg" role="alert"></p>
+        <div class="row2"><button type="button" class="linkbtn" data-back>Back to login</button></div>
+      </form>
+      <p class="fine">Email not coming? Look in Spam. Or ask an admin: they can make you a reset link on the admin page (Staff tab) and send it on WhatsApp.</p>
+    </div>
+  </section>
+
+  <!-- invite or reset link: pick a password -->
+  <section id="linkset" hidden>
+    <h1 id="k-title">Pick a password</h1>
+    <p class="sub" id="k-sub"></p>
+    <div class="auth">
+      <form class="card" id="linkform" novalidate>
+        <label>Your login</label><input id="k-email" type="email" autocomplete="username" readonly>
+        <label for="k-pass">New password (8 or more characters)</label><input id="k-pass" type="password" autocomplete="new-password" required minlength="8" maxlength="200">
+        <div class="meter"><i id="k-meter"></i></div><div class="hint2" id="k-hint">Tip: three or four random words make a strong password that's easy to remember.</div>
+        <button type="submit" id="k-go">Save and log in</button>
+        <p class="msg" id="k-msg" role="alert"></p>
       </form>
     </div>
+  </section>
+
+  <!-- the link didn't work -->
+  <section id="linkbad" hidden>
+    <h1>Link not working</h1>
+    <p class="sub" id="b-msg">This link has expired or was already used.</p>
+    <div class="auth"><div class="card">
+      <p class="sub" style="margin:0 0 14px">Forgot your password? Ask for a new reset link. Joining the crew? Ask the admin who added you to send your invite again.</p>
+      <div class="row2" style="margin:0"><button type="button" id="b-forgot">Get a new reset link</button><button type="button" class="ghost" data-back>Back to login</button></div>
+    </div></div>
   </section>
 
   <!-- first run: no staff login exists yet -->
@@ -99,6 +151,7 @@
       <button type="button" class="ghost" id="logout">Log out</button>
     </div>
 
+    <p class="msg ok" id="welcome" hidden></p>
     <h2>Go to</h2>
     <div class="go">
       <a href="/act1/door/" id="go-door"><b>Door scanner</b><span>Scan tickets and crew passes at the door.</span></a>
@@ -113,6 +166,7 @@
       <label for="p-new">New password (8 or more characters)</label><input id="p-new" type="password" autocomplete="new-password" required minlength="8" maxlength="200">
       <button type="submit" id="p-go">Change password</button>
       <p class="msg" id="p-msg" role="alert"></p>
+      <p class="fine">Don't know your current password? Log out and use "Forgot password?".</p>
     </form>
   </section>
 </div>
@@ -137,7 +191,7 @@
   }
 
   function showIn(u) {
-    $("loading").hidden = true; $("out").hidden = true; $("in").hidden = false;
+    only("in");
     $("hi").textContent = "Hi " + String(u.name || "").split(" ")[0];
     $("who").textContent = u.email;
     $("role").textContent = ROLE[u.role] || u.role;
@@ -147,13 +201,76 @@
     const what = p.filter(x => WHAT[x]).map(x => WHAT[x]);
     if (u.role !== "admin" && what.length) $("go-admin-what").textContent = what.join(", ").replace(/^./, c => c.toUpperCase()) + ".";
   }
-  function showOut() { $("loading").hidden = true; $("in").hidden = true; $("out").hidden = false; }
+  const SECTIONS = ["loading", "out", "forgot", "linkset", "linkbad", "setup", "in"];
+  function only(id) { SECTIONS.forEach(s => $(s).hidden = s !== id); window.scrollTo(0, 0); }
+  function showOut() { only("out"); $("welcome").hidden = true; }
+
+  // A "Show" button inside every password box.
+  document.querySelectorAll('input[type=password]').forEach(i => {
+    const box = document.createElement("div"); box.className = "pwbox"; i.parentNode.insertBefore(box, i); box.appendChild(i);
+    const b = document.createElement("button"); b.type = "button"; b.className = "eye"; b.textContent = "Show"; b.setAttribute("aria-label", "Show password");
+    b.onclick = () => { const show = i.type === "password"; i.type = show ? "text" : "password"; b.textContent = show ? "Hide" : "Show"; b.setAttribute("aria-label", show ? "Hide password" : "Show password"); i.focus(); };
+    box.appendChild(b);
+  });
+  // A rough strength bar for a new password.
+  function strength(pw) {
+    let s = Math.min(pw.length, 20) / 20 * 60;
+    if (/[a-z]/.test(pw) && /[A-Z]/.test(pw)) s += 12; if (/\d/.test(pw)) s += 12; if (/[^A-Za-z0-9]/.test(pw)) s += 16;
+    if (/^(.)\1+$/.test(pw) || /^(password|12345678|qwerty)/i.test(pw)) s = 10;
+    return pw.length < 8 ? Math.min(s, 30) : Math.min(100, s);
+  }
+  $("k-pass").addEventListener("input", () => {
+    const pw = $("k-pass").value, v = strength(pw), m = $("k-meter");
+    m.style.width = (pw ? Math.max(8, v) : 0) + "%"; m.style.background = v < 40 ? "var(--red)" : v < 70 ? "var(--amber)" : "var(--green)";
+    $("k-hint").textContent = !pw ? "Tip: three or four random words make a strong password that's easy to remember." : pw.length < 8 ? (8 - pw.length) + " more character" + (pw.length === 7 ? "" : "s") + " to go." : v < 40 ? "OK, but a longer one is safer." : v < 70 ? "Good." : "Strong.";
+  });
+
+  $("to-forgot").onclick = () => { $("f-email").value = $("l-email").value; $("f-msg").textContent = ""; $("f-msg").className = "msg"; $("f-go").disabled = false; only("forgot"); $("f-email").focus(); };
+  $("to-new").onclick = () => { $("newnote").hidden = !$("newnote").hidden; };
+  document.querySelectorAll("[data-back]").forEach(b => b.onclick = () => { history.replaceState(null, "", location.pathname + (next ? "?next=" + encodeURIComponent(next) : "")); showOut(); $("l-email").focus(); });
+  $("b-forgot").onclick = () => $("to-forgot").onclick();
+
+  $("forgotform").addEventListener("submit", async e => {
+    e.preventDefault(); const m = $("f-msg"); m.className = "msg"; m.textContent = "";
+    $("f-go").disabled = true;
+    const { r, d } = await call("POST", { action: "forgot", email: $("f-email").value });
+    if (!r.ok) { $("f-go").disabled = false; m.className = "msg err"; m.textContent = d.error || "Couldn't send it. Try again."; return; }
+    m.className = "msg ok"; m.textContent = "Done. If " + $("f-email").value.trim() + " has a staff login, a reset link is on its way. It works for 1 hour. Check Spam if you can't see it.";
+    $("f-go").textContent = "Sent";
+    $("l-email").value = $("f-email").value;
+  });
+
+  // Opened from an invite or reset email: /staff/?link=TOKEN
+  let linkToken = params.get("link") || "";
+  async function openLink() {
+    const { r, d } = await call("POST", { action: "link", token: linkToken });
+    if (!r.ok) { $("b-msg").textContent = d.error || "This link has expired or was already used."; only("linkbad"); return; }
+    const first = String(d.name || "").split(" ")[0];
+    $("k-title").textContent = d.kind === "invite" ? "Welcome, " + first : "New password";
+    $("k-sub").textContent = d.kind === "invite" ? "Pick a password for your NOCTRA staff login. You'll use it with your email to log in from now on." : "Hi " + first + ". Pick a new password and you're back in. You'll be logged out on your other phones and computers.";
+    $("k-go").textContent = d.kind === "invite" ? "Create my login" : "Save and log in";
+    $("k-email").value = d.email;
+    only("linkset"); $("k-pass").focus();
+  }
+  $("linkform").addEventListener("submit", async e => {
+    e.preventDefault(); const m = $("k-msg"); m.className = "msg"; m.textContent = "";
+    if ($("k-pass").value.length < 8) { m.className = "msg err"; m.textContent = "Use at least 8 characters."; return; }
+    $("k-go").disabled = true;
+    const { r, d } = await call("POST", { action: "link_use", token: linkToken, password: $("k-pass").value });
+    $("k-go").disabled = false;
+    if (!r.ok) { if (r.status === 410) { $("b-msg").textContent = d.error; only("linkbad"); return; } m.className = "msg err"; m.textContent = d.error || "Couldn't save it."; return; }
+    $("k-pass").value = ""; linkToken = "";
+    history.replaceState(null, "", location.pathname); // the link is used up; don't leave it in the address bar
+    showIn(d.user);
+    const w = $("welcome"); w.textContent = d.kind === "invite" ? "You're in. Your login is ready: next time, log in with your email and this password." : "Password saved. You're logged in."; w.hidden = false;
+  });
 
   async function load() {
     const { r, d } = await call("GET");
     if (!r.ok) { $("loading").textContent = d.error || "Couldn't load. Refresh to try again."; $("loading").className = "msg err"; return; }
     if (d.enabled === false) { $("loading").textContent = "Staff logins aren't switched on yet: the database isn't connected in Vercel."; return; }
-    if (d.user) showIn(d.user); else if (d.setup) { $("loading").hidden = true; $("setup").hidden = false; $("s-name").focus(); } else showOut();
+    if (linkToken) return openLink();
+    if (d.user) showIn(d.user); else if (d.setup) { only("setup"); $("s-name").focus(); } else showOut();
   }
 
   $("login").addEventListener("submit", async e => {
@@ -174,10 +291,10 @@
     $("s-go").disabled = false;
     if (!r.ok) {
       m.className = "msg err"; m.textContent = d.error || "Couldn't create the login.";
-      if (r.status === 409) { $("setup").hidden = true; showOut(); }
+      if (r.status === 409) showOut();
       return;
     }
-    $("s-pass").value = ""; $("setup").hidden = true;
+    $("s-pass").value = "";
     showIn(d.user);
   });
   $("logout").onclick = async () => {
