@@ -132,6 +132,9 @@
   @media (max-width:640px) { .sbar { bottom:6px; padding:10px 12px; } .sbar > div:first-child { flex-basis:100%; } .sbar .info { display:none; } .sbar button { flex:1; padding:13px; } .sg-body .grid2 { grid-template-columns:1fr; } .sg-body { padding-left:16px; } .grid3 { grid-template-columns:1fr; } .sgroup summary { flex-wrap:wrap; row-gap:4px; } .sg-state { order:5; flex-basis:100%; padding-left:44px; } .sg-state:empty { display:none; } .ghostlink { display:none; } }
   .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
   .full { grid-column:1 / -1; }
+  .joinh { font-size:15px; letter-spacing:.06em; text-transform:uppercase; margin:6px 0 4px; }
+  .joinh span { color:var(--amber, #d9a441); }
+  .order.ask { border-color:rgba(217,164,65,.55); }
   .drow { display:flex; gap:10px; margin-top:16px; justify-content:flex-end; flex-wrap:wrap; }
   .codes { font:700 16px ui-monospace, Menlo, Consolas, monospace; letter-spacing:.08em; background:var(--night); border-radius:10px; padding:12px; margin-top:10px; white-space:pre-wrap; }
   #toast { position:fixed; left:50%; bottom:22px; transform:translateX(-50%); background:var(--bone); color:var(--night); font-weight:600; font-size:14px; padding:11px 16px; border-radius:10px; box-shadow:0 8px 30px rgba(0,0,0,.4); z-index:9; max-width:calc(100% - 30px); }
@@ -386,6 +389,11 @@
     <div class="sethead">
       <p class="count">Staff logins. Tick what each person can do: someone with every box ticked is an admin, someone with only Door scanner can just scan. Staff log in at <a href="/staff/" target="_blank" rel="noopener" style="color:var(--bone)">/staff/</a>, and change their own password there.</p>
       <button type="button" id="addstaff">+ Staff login</button>
+    </div>
+    <div id="joinbox" hidden>
+      <h3 class="joinh">Asked to join <span id="joinn"></span></h3>
+      <p class="count">People who filled in "Ask to join" on the staff login page. They can't log in until you approve them. Only approve people you know.</p>
+      <div class="orders" id="joinlist"></div>
     </div>
     <p class="count" id="staffcount"></p>
     <div class="orders" id="stafflist"></div>
@@ -1014,7 +1022,32 @@
   const PRESETS = { all: null, door: ["door"], box: ["find", "edit", "guests", "crew", "door"] };
   const permLabel = id => (data.perms && data.perms[id]) || id;
   const accessName = u => u.perms.length === Object.keys(data.perms || {}).length ? "Admin" : u.perms.length === 1 && u.perms[0] === "door" ? "Door" : "Staff";
+  // "Ask to join" requests: Approve opens the new-login form filled in; Decline removes the request.
+  let approving = null;
+  function renderJoin() {
+    const list = data.requests || [], box = $("joinlist"); box.textContent = "";
+    $("joinbox").hidden = !list.length || !can("staff"); $("joinn").textContent = list.length ? "(" + list.length + ")" : "";
+    list.forEach(q => {
+      const card = el("div", "order ask"), head = el("div", "head"), who = el("div", "who"), meta = el("div", "meta");
+      who.append(el("b", null, q.name), el("div", null, q.email));
+      if (q.note) who.appendChild(el("div", "count", "\u201c" + q.note + "\u201d"));
+      meta.appendChild(el("div", null, "Asked " + when(q.at)));
+      head.append(who, meta); card.appendChild(head);
+      const foot = el("div", "ofoot");
+      foot.appendChild(btn("Approve", "sm", () => { approving = q; openStaff(null, q); }));
+      foot.appendChild(btn("Decline", "ghost sm", async b => {
+        if (!confirm("Decline " + q.name + "'s request? They aren't told, and can ask again.")) return;
+        b.disabled = true;
+        const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify({ action: "staff_decline", rid: q.id }) });
+        b.disabled = false;
+        if (!r.ok) { if (r.status !== 401 && r.status !== 403) toast(d.error || "Didn't work."); if (r.status === 404) load(); return; }
+        data.staff = d.staff; data.requests = d.requests; renderStaff(); badges(); toast(q.name + "'s request declined");
+      }));
+      card.appendChild(foot); box.appendChild(card);
+    });
+  }
   function renderStaff() {
+    renderJoin();
     const box = $("stafflist"); box.textContent = "";
     $("addstaff").disabled = !data.logins;
     if (!data.logins) { $("staffcount").textContent = ""; box.appendChild(el("div", "card empty", "Staff logins aren't switched on. Add TURSO_DATABASE_URL and TURSO_AUTH_TOKEN in Vercel, then redeploy.")); return; }
@@ -1098,11 +1131,12 @@
     document.querySelectorAll("#f-perms input").forEach(i => i.checked = p.includes(i.value));
   });
   // New login (u empty), or change an existing one's access.
-  function openStaff(u) {
-    editingStaff = u || null;
+  function openStaff(u, ask) {
+    editingStaff = u || null; if (!ask) approving = null;
     $("staffform").reset(); $("fmsg").textContent = "";
     $("f-title").textContent = u ? "Access for " + u.name : "New staff login";
-    $("f-name").value = u ? u.name : ""; $("f-email").value = u ? u.email : "";
+    $("f-name").value = u ? u.name : ask ? ask.name : ""; $("f-email").value = u ? u.email : ask ? ask.email : "";
+    if (ask) $("f-title").textContent = "Approve " + ask.name;
     $("f-name").disabled = $("f-email").disabled = !!u;
     $("f-howrow").hidden = !!u; $("f-own").checked = false; ownPass();
     if (u) { $("f-hint").hidden = true; $("f-hint2").hidden = true; }
@@ -1130,7 +1164,8 @@
     $("fgo").disabled = false;
     if (!r.ok) { $("fmsg").textContent = d.error || "Didn't work."; return; }
     $("staffdlg").close();
-    data.staff = d.staff; renderStaff(); badges();
+    data.staff = d.staff; if (d.requests) data.requests = d.requests; renderStaff(); badges();
+    approving = null;
     if (d.link) return showLink(d);
     toast(editingStaff ? "Access saved for " + editingStaff.name + ". It applies on their next click." : "Login added for " + body.name + ". Send them the email and password.");
   });
@@ -1242,7 +1277,9 @@
     bo.title = probs ? probs + " need" + (probs === 1 ? "s" : "") + " a refund" : orders.length + " orders";
     const crew = (data.crew || []).filter(c => !c.revokedAt).length;
     $("b-crew").textContent = crew || "";
-    $("b-staff").textContent = (data.staff || []).filter(u => !u.disabledAt).length || "";
+    const asks = (data.requests || []).length, bst = $("b-staff");
+    bst.textContent = asks || (data.staff || []).filter(u => !u.disabledAt).length || ""; bst.className = asks ? "alert" : "";
+    bst.title = asks ? asks + " asked to join" : "";
     const bs = $("b-settings"); bs.className = setDirty ? "dot" : ""; bs.title = setDirty ? "Unsaved changes" : "";
   }
   // Opens the Orders tab with a search already typed in.

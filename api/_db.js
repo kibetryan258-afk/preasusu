@@ -6,6 +6,7 @@
 //   users        one row per staff member (email + scrypt password hash, role admin|door|staff, perms)
 //   sessions     logged-in browsers; only a SHA-256 of the cookie token is stored
 //   attempts     counters that slow down password guessing
+//   requests     "Ask to join" requests from /staff/, waiting for someone with Staff logins access to approve or decline
 //   tokens       one-time links: "invite" (a new login picks its password) and "reset" (forgot password); only a SHA-256 is stored
 //   kv           tickets, orders, crew passes and settings, one JSON row per path (was Vercel Blob)
 import crypto from "node:crypto";
@@ -40,6 +41,7 @@ async function setup() {
     `CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, created_at TEXT NOT NULL, expires_at INTEGER NOT NULL)`,
     `CREATE INDEX IF NOT EXISTS sessions_user ON sessions (user_id)`,
     `CREATE TABLE IF NOT EXISTS attempts (k TEXT PRIMARY KEY, n INTEGER NOT NULL, since INTEGER NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS requests (id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE COLLATE NOCASE, name TEXT NOT NULL, note TEXT, created_at TEXT NOT NULL)`,
     `CREATE TABLE IF NOT EXISTS tokens (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, kind TEXT NOT NULL, created_at TEXT NOT NULL, expires_at INTEGER NOT NULL)`,
     `CREATE TABLE IF NOT EXISTS kv (path TEXT PRIMARY KEY, data TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`,
   ], "write");
@@ -166,7 +168,35 @@ export const INVITED = "invited";
 export async function addStaff({ name, email, password, perms }) {
   const id = "u_" + crypto.randomBytes(9).toString("base64url");
   await (await sql()).execute({ sql: "INSERT INTO users (id, email, name, pass, created_at, role, perms) VALUES (?, ?, ?, ?, ?, ?, ?)", args: [id, email, name, password ? await hashPassword(password) : INVITED, new Date().toISOString(), roleFor(perms), JSON.stringify(perms)] });
+  await (await sql()).execute({ sql: "DELETE FROM requests WHERE email = ?", args: [email] }); // approved: the request is done
   return id;
+}
+
+// ---------- "Ask to join" requests ----------
+// Returns "added", "again" (same email asked before: the request is refreshed), "staff" (already has a login) or "full".
+export async function addRequest({ name, email, note }) {
+  const c = await sql();
+  if ((await c.execute({ sql: "SELECT 1 FROM users WHERE email = ? AND role IS NOT NULL", args: [email] })).rows.length) return "staff";
+  const old = (await c.execute({ sql: "SELECT id FROM requests WHERE email = ?", args: [email] })).rows[0];
+  if (old) { await c.execute({ sql: "UPDATE requests SET name = ?, note = ?, created_at = ? WHERE id = ?", args: [name, note, new Date().toISOString(), String(old.id)] }); return "again"; }
+  // A cap, so a flood of fake requests can't fill the database.
+  if (Number((await c.execute("SELECT COUNT(*) AS n FROM requests")).rows[0].n) >= 100) return "full";
+  await c.execute({ sql: "INSERT INTO requests (id, email, name, note, created_at) VALUES (?, ?, ?, ?, ?)", args: ["r_" + crypto.randomBytes(9).toString("base64url"), email, name, note, new Date().toISOString()] });
+  return "added";
+}
+export async function listRequests() {
+  const r = await (await sql()).execute("SELECT id, email, name, note, created_at FROM requests ORDER BY created_at DESC");
+  return r.rows.map(q => ({ id: String(q.id), email: String(q.email), name: String(q.name), note: q.note ? String(q.note) : "", at: String(q.created_at) }));
+}
+export async function getRequest(id) {
+  return (await (await sql()).execute({ sql: "SELECT id, email, name FROM requests WHERE id = ?", args: [String(id || "")] })).rows[0] || null;
+}
+export async function deleteRequest(id) {
+  await (await sql()).execute({ sql: "DELETE FROM requests WHERE id = ?", args: [String(id || "")] });
+}
+// Emails of the people who can approve requests (Staff logins access, switched on).
+export async function approverEmails() {
+  return (await listStaff()).filter(u => !u.disabledAt && !u.invited && u.perms.includes("staff")).map(u => u.email);
 }
 
 // ---------- one-time links (invite and forgot password) ----------

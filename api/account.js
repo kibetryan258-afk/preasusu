@@ -7,8 +7,10 @@
 // forgot:   { email } -> emails a reset link if that email has a login. Same answer either way.
 // link:     { token } -> { kind, name, email } if an invite or reset link is still good.
 // link_use: { token, password } -> sets the password, uses the link up and logs in.
-import { dbConfigured, sql, checkPassword, DUMMY_HASH, ROLES, permsOf, noStaffYet, addFirstAdmin, newSession, currentUser, endSession, sessionCookie, clearCookie, limited, hit, clearHits, setPassword, newToken, readToken, useToken } from "./_db.js";
-import { mailConfigured, sendStaffLink, SITE } from "./_mail.js";
+// join:     { name, email, note } -> an "Ask to join" request. Shows up in Admin > Staff for approval;
+//           approving sends the usual invite email. Nobody gets in without an approval.
+import { dbConfigured, sql, checkPassword, DUMMY_HASH, ROLES, permsOf, noStaffYet, addFirstAdmin, newSession, currentUser, endSession, sessionCookie, clearCookie, limited, hit, clearHits, setPassword, newToken, readToken, useToken, addRequest, approverEmails } from "./_db.js";
+import { mailConfigured, sendStaffLink, sendJoinRequest, SITE } from "./_mail.js";
 
 const reply = (data, status = 200, cookie) => {
   const headers = { "content-type": "application/json", "cache-control": "no-store" };
@@ -90,6 +92,24 @@ export async function POST(req) {
         const sent = await sendStaffLink({ to: String(u.email), name: String(u.name), link: `${SITE()}/staff/?link=${token}`, kind: "reset" });
         if (!sent.sent) console.error("reset email failed for", email.replace(/^(.).*@/, "$1***@"), (sent.errors || []).join(" · "));
       }
+      return reply({ ok: true });
+    }
+
+    if (b.action === "join") {
+      const name = clean(b.name, 60), email = clean(b.email, 120).toLowerCase(), note = clean(b.note, 200);
+      if (name.length < 2) return reply({ error: "Enter your name." }, 400);
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return reply({ error: "Enter a valid email." }, 400);
+      if (String(b.website || "")) return reply({ ok: true }); // a hidden box only bots fill in
+      if (await limited("joinip:" + ip, 5, 60 * MIN)) return reply({ error: "Too many requests from here. Try again in an hour." }, 429);
+      await hit("joinip:" + ip, 60 * MIN);
+      const r = await addRequest({ name, email, note });
+      if (r === "full") return reply({ error: "Too many people are waiting right now. Ask an admin to add you directly." }, 503);
+      // Tell the approvers about new requests (not repeats, not people who already have a login).
+      if (r === "added" && mailConfigured()) {
+        try { for (const to of (await approverEmails()).slice(0, 15)) await sendJoinRequest({ to, name, email, note }); }
+        catch (e) { console.error("join request email failed:", why(e)); }
+      }
+      // The same answer whatever happened, so this can't be used to find out who is staff.
       return reply({ ok: true });
     }
 

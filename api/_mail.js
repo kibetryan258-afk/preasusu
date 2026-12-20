@@ -207,3 +207,20 @@ export function sendStaffLink({ to, name, link, kind, by }) {
   const text = `Hi ${first},\n\n${invite ? (by ? by + " added you" : "You've been added") + " as NOCTRA staff. Pick a password to finish setting up your login" : "Someone asked to reset the password for your NOCTRA staff login. Pick a new one"} here:\n\n${link}\n\n${invite ? "This link works for 7 days, once." : "This link works for 1 hour, once. If you didn't ask for it, ignore this email."}\nYou log in with: ${to}`;
   return send({ to, subject: invite ? "Set up your NOCTRA staff login" : "Reset your NOCTRA staff password", text, html });
 }
+
+// Tells the people who can approve that someone asked to join.
+export function sendJoinRequest({ to, name, email, note }) {
+  const gold = "#b8955a", ink = "#efe9df", dim = "#8f97a6", page = "#0d0f14", card = "#181b22", link = `${SITE()}/act1/admin/#staff`;
+  const html = `<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;padding:0;background:${page}">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${page}" style="background:${page}"><tr><td align="center" style="padding:28px 12px">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${card}" style="max-width:460px;background:${card};border:1px solid #2b2f39;border-radius:18px;font-family:Arial,Helvetica,sans-serif;color:${ink}">
+    <tr><td style="padding:26px 26px 0;font-size:11px;letter-spacing:5px;color:${gold}">NOCTRA &middot; STAFF</td></tr>
+    <tr><td style="padding:14px 26px 0;font-family:Georgia,'Times New Roman',serif;font-size:24px;line-height:1.2">${esc(name)} asked to join the crew</td></tr>
+    <tr><td style="padding:12px 26px 0;font-size:14px;line-height:1.6;color:#c9c3b8">Email: <b style="color:${ink}">${esc(email)}</b>${note ? `<br>What they said: &ldquo;${esc(note)}&rdquo;` : ""}</td></tr>
+    <tr><td style="padding:12px 26px 0;font-size:13px;line-height:1.6;color:${dim}">They can&rsquo;t log in until someone approves them. Only approve people you know.</td></tr>
+    <tr><td style="padding:20px 26px 26px"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td bgcolor="${gold}" style="border-radius:999px;background:${gold}">
+      <a href="${esc(link)}" style="display:inline-block;padding:13px 26px;font-size:14px;font-weight:700;letter-spacing:1px;color:#111111;text-decoration:none;border-radius:999px">Approve or decline</a></td></tr></table></td></tr>
+  </table></td></tr></table></body></html>`;
+  const text = `${name} (${email}) asked to join the NOCTRA crew.${note ? `\nWhat they said: "${note}"` : ""}\n\nThey can't log in until someone approves them. Approve or decline in Admin, Staff tab: ${link}`;
+  return send({ to, subject: `${name} asked to join the NOCTRA crew`, text, html });
+}

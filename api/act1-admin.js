@@ -2,13 +2,14 @@
 // GET  -> every order with its tickets, check-ins and cancellations, plus totals.
 // POST -> { action: "uncheckin" | "void" | "unvoid" | "comp" | "edit" | "retier"
 //            | "settings" | "type_add" | "type_delete" | "crew_add" | "crew_revoke" | "crew_restore"
-//            | "staff_add" | "staff_role" | "staff_off" | "staff_on" | "staff_password" | "staff_link" | "staff_delete", ... }
+//            | "staff_add" | "staff_role" | "staff_off" | "staff_on" | "staff_password" | "staff_link" | "staff_decline" | "staff_delete", ... }
+//   staff_decline { rid } removes an "Ask to join" request; approving one is staff_add with their name and email.
 //   staff_add without a password invites them: they get an email with a link to pick their own.
 //   staff_link makes a new invite or reset link (emailed, and returned so it can be sent by WhatsApp too).
 import crypto from "node:crypto";
 import { MAX_QTY, json, readJson, save, remove, listAll, stats, paymentsMode, tierOfCode, newCode, staffOf, loadSettings, saveSettings, addType, deleteType, isCrewCode, readCrew, saveCrew, mailOrder, isAdminRole, can } from "./_act1.js";
 import { mailConfigured, mailProviders, sendCrew, sendTest, sendStaffLink, SITE } from "./_mail.js";
-import { dbConfigured, PERMS, ALL_PERMS, cleanPerms, listStaff, getStaff, addStaff, setPerms, setDisabled, setPassword, removeStaff, newToken, INVITED } from "./_db.js";
+import { dbConfigured, PERMS, ALL_PERMS, cleanPerms, listStaff, getStaff, addStaff, setPerms, setDisabled, setPassword, removeStaff, newToken, INVITED, listRequests, getRequest, deleteRequest } from "./_db.js";
 import { loadSite, saveSite } from "./_site.js";
 
 const codeOf = pathname => pathname.split("/").pop().replace(/\.json$/, "");
@@ -74,9 +75,10 @@ export async function GET(req) {
 
     const crewIn = crew.filter(c => c.scans && !c.revokedAt).length;
     let staff = null;
-    if (dbConfigured() && can(me, "staff")) { try { staff = await listStaff(); } catch (e) { console.error("staff list failed:", e && e.code, String((e && e.message) || e).slice(0, 200)); staff = null; } }
+    let requests = [];
+    if (dbConfigured() && can(me, "staff")) { try { staff = await listStaff(); requests = await listRequests(); } catch (e) { console.error("staff list failed:", e && e.code, String((e && e.message) || e).slice(0, 200)); staff = null; } }
     const seesOrders = can(me, "find", "edit", "guests");
-    return json({ me: meView(me), perms: PERMS, logins: dbConfigured(), staff: can(me, "staff") ? staff : null, site: can(me, "site") ? await loadSite() : null, summary: { tiers: s.tiers, total: s.total, totalSold: s.totalSold, revenue, tickets, inside, comps, test, crew: crew.filter(c => !c.revokedAt).length, crewIn, payments: paymentsMode(), mail: mailConfigured(), mailVia: mailProviders(), now: new Date().toISOString() }, orders: seesOrders ? orders : [], crew: can(me, "crew") ? crew : [] });
+    return json({ me: meView(me), perms: PERMS, logins: dbConfigured(), staff: can(me, "staff") ? staff : null, requests: can(me, "staff") ? requests : [], site: can(me, "site") ? await loadSite() : null, summary: { tiers: s.tiers, total: s.total, totalSold: s.totalSold, revenue, tickets, inside, comps, test, crew: crew.filter(c => !c.revokedAt).length, crewIn, payments: paymentsMode(), mail: mailConfigured(), mailVia: mailProviders(), now: new Date().toISOString() }, orders: seesOrders ? orders : [], crew: can(me, "crew") ? crew : [] });
   } catch {
     return json({ error: "Couldn't load the orders. Try again in a minute." }, 503);
   }
@@ -333,6 +335,12 @@ async function staffLink(u, kind, me) {
 }
 async function staffAction(b, me) {
   if (!dbConfigured()) return [{ error: "Staff logins aren't switched on. Add TURSO_DATABASE_URL and TURSO_AUTH_TOKEN in Vercel." }, 503];
+  if (b.action === "staff_decline") {
+    const q = await getRequest(b.rid);
+    if (!q) return [{ error: "That request is already gone." }, 404];
+    await deleteRequest(String(q.id));
+    return [{ ok: true, staff: await listStaff(), requests: await listRequests() }, 200];
+  }
   if (b.action === "staff_add") {
     const name = clean(b.name, 60), email = clean(b.email, 120).toLowerCase(), pw = String(b.password || ""), perms = permsIn(b);
     if (name.length < 2) return [{ error: "Enter their name." }, 400];
@@ -345,8 +353,8 @@ async function staffAction(b, me) {
       if (/UNIQUE/i.test(String(err && err.message))) return [{ error: "Someone already logs in with that email." }, 409];
       throw err;
     }
-    if (pw) return [{ ok: true, staff: await listStaff() }, 200];
-    return [{ ok: true, ...(await staffLink({ id, name, email }, "invite", me)), staff: await listStaff() }, 200];
+    if (pw) return [{ ok: true, staff: await listStaff(), requests: await listRequests() }, 200];
+    return [{ ok: true, ...(await staffLink({ id, name, email }, "invite", me)), staff: await listStaff(), requests: await listRequests() }, 200];
   }
   const u = await getStaff(b.id);
   if (!u) return [{ error: "Staff login not found." }, 404];
