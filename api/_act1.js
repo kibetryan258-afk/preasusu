@@ -13,6 +13,7 @@
 import crypto from "node:crypto";
 import { currentUser, getDoc, putDoc, delDoc, listDocs, countDocs } from "./_db.js";
 import { mailConfigured, sendTickets } from "./_mail.js";
+import { loadSite } from "./_site.js";
 
 // Starting values. Staff change prices, numbers on sale and dates on the admin page (act1/settings.json).
 export const TIERS = {
@@ -340,7 +341,9 @@ export async function mailOrder(ref, rec, cfg, force = false) {
     if (!tickets.length) return rec;
     const live = tickets.length, each = rec.each || (cfg.tiers[rec.tier] || {}).price || 0;
     const total = rec.comp ? "Guest list" : rec.test ? "" : "KSh " + (each * live).toLocaleString("en-KE");
-    const r = await sendTickets({ to: rec.email, name: rec.name, ref, tickets, test: !!rec.test, total });
+    let ev = {};
+    try { const st = await loadSite(); ev = { name: st.eventName, date: st.eventDate, place: st.eventPlace, instagram: st.instagramUrl }; } catch {}
+    const r = await sendTickets({ to: rec.email, name: rec.name, ref, tickets, test: !!rec.test, total, ev });
     if (!r.sent) return { ...rec, mailError: (r.errors || []).join(" · ") };
     const next = { ...(await readJson(`act1/refs/${ref}.json`) || rec), emailedAt: new Date().toISOString() };
     await save(`act1/refs/${ref}.json`, next, true);
