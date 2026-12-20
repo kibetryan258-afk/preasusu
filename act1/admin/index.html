@@ -182,6 +182,13 @@
   .srow .nm small { color:var(--steel); font-size:12px; }
   .onsw { display:flex; align-items:center; gap:8px; font-size:12px; color:var(--steel); text-transform:uppercase; letter-spacing:.1em; white-space:nowrap; padding-bottom:10px; }
   .onsw input { width:20px; height:20px; accent-color:var(--red); }
+  .lucky { border:1px solid var(--line, #3a3f4b); border-radius:14px; padding:16px 18px; margin:14px 0; }
+  .lucky > b { letter-spacing:.14em; text-transform:uppercase; font-size:13px; }
+  .lucky .hint { margin:6px 0 12px; }
+  .lrow { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-bottom:10px; }
+  .lrow input { width:120px; }
+  .lrow select { width:auto; min-width:200px; }
+  .lrow span { font-size:13px; color:#8C95A6; }
   .sfoot { display:flex; gap:12px; align-items:end; flex-wrap:wrap; margin-top:12px; }
   .sfoot > div { width:170px; }
   .sfoot .info { flex:1; font-size:13px; color:var(--steel); min-width:180px; padding-bottom:10px; }
@@ -276,9 +283,14 @@
     </div>
     <form class="card" id="setform" novalidate>
       <div class="sett" id="setrows"></div>
+      <div class="lucky">
+        <b>✦ Lucky customers</b>
+        <p class="hint" id="s-luckyinfo"></p>
+        <div id="luckyrows"></div>
+        <button type="button" class="ghost sm" id="luckyadd">+ Add a lucky number</button>
+      </div>
       <div class="sfoot">
         <div><label for="s-total">Event total (all types)</label><input id="s-total" type="number" min="1" max="100000" step="1" required></div>
-        <div><label for="s-lucky">Free ticket for customer no.</label><input id="s-lucky" maxlength="80" placeholder="100, 1000, 2000"><p class="hint" id="s-luckyinfo">Leave empty for none.</p></div>
         <div class="info" id="s-info"></div>
         <button type="button" class="ghost" id="s-undo">Undo changes</button>
         <button type="submit" id="s-save">Save settings</button>
@@ -985,12 +997,28 @@
       box.appendChild(row);
     });
     $("s-total").value = s.total;
-    $("s-lucky").value = (s.milestones || []).join(", ");
-    const nextLucky = (s.milestones || []).find(m => m > (s.customers || 0));
-    $("s-luckyinfo").textContent = (s.customers || 0) + " paying customer" + (s.customers === 1 ? "" : "s") + " so far." + (nextLucky ? " Next free ticket: customer no. " + nextLucky + "." : "") + " The lucky one gets a free ticket of the type they bought, by email.";
+    $("luckyrows").textContent = "";
+    (s.milestones || []).forEach(m => luckyRow(m));
+    const nextLucky = (s.milestones || []).find(m => m.n > (s.customers || 0));
+    const tn = id => (s.tiers.find(t => t.id === id) || {}).name;
+    $("s-luckyinfo").textContent = (s.customers || 0) + " paying customer" + (s.customers === 1 ? "" : "s") + " so far (test and guest-list orders don't count)." + (nextLucky ? " Next: customer no. " + nextLucky.n.toLocaleString("en-KE") + " gets a free " + (tn(nextLucky.tier) || "ticket of the type they bought") + "." : "") + " It's emailed to them and shown on their screen.";
     $("s-info").textContent = s.totalSold + " of " + s.total.toLocaleString("en-KE") + " places taken across all types. The public page shows prices and Sold out, never how many are left.";
     $("smsg").textContent = ""; setDirty = false;
   }
+  // One row per lucky number: which customer, and which ticket type they get free.
+  function luckyRow(m) {
+    const row = el("div", "lrow");
+    const n = el("input"); n.type = "number"; n.min = 1; n.max = 100000; n.step = 1; n.value = m ? m.n : ""; n.placeholder = "e.g. 500"; n.dataset.l = "n"; n.setAttribute("aria-label", "Customer number");
+    const sel = el("select"); sel.dataset.l = "tier"; sel.setAttribute("aria-label", "Free ticket type");
+    sel.add(new Option("Same type they bought", ""));
+    data.summary.tiers.forEach(t => sel.add(new Option(t.name + (t.people > 1 ? " (group of " + t.people + ")" : ""), t.id)));
+    sel.value = m ? m.tier || "" : "";
+    const x = btn("Remove", "ghost sm", () => { row.remove(); setDirty = true; badges(); });
+    row.append(el("span", null, "Customer no."), n, el("span", null, "gets a free"), sel, x);
+    $("luckyrows").appendChild(row);
+    return row;
+  }
+  $("luckyadd").onclick = () => { luckyRow(null).querySelector("input").focus(); setDirty = true; badges(); };
   $("setform").addEventListener("input", () => { setDirty = true; $("smsg").textContent = ""; badges(); });
   $("s-undo").onclick = () => { setDirty = false; renderSettings(true); badges(); };
   $("addtype").onclick = () => {
@@ -1035,7 +1063,7 @@
     const lower = data.summary.tiers.filter(t => Number(tiers[t.id].cap) < t.sold);
     if (lower.length && !confirm(lower.map(t => t.name).join(", ") + ": fewer on sale than already sold. No tickets are taken back; it just stops selling. Save?")) return;
     $("s-save").disabled = true;
-    const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify({ action: "settings", total: $("s-total").value, milestones: $("s-lucky").value, tiers }) });
+    const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify({ action: "settings", total: $("s-total").value, milestones: [...document.querySelectorAll("#luckyrows .lrow")].map(r => ({ n: r.querySelector("[data-l=n]").value, tier: r.querySelector("[data-l=tier]").value })).filter(x => x.n !== ""), tiers }) });
     $("s-save").disabled = false;
     if (!r.ok) { $("smsg").textContent = d.error || "Didn't save."; return; }
     setDirty = false; badges(); toast("Settings saved. The ticket page uses them now.");

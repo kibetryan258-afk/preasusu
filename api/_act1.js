@@ -93,16 +93,30 @@ export async function loadSettings() {
       tiers[id] = { custom: true, prefix: o.prefix, name: String(o.name || id), perks: String(o.perks || ""), createdAt: o.createdAt || null,
         people: Math.min(MAX_PEOPLE, Math.max(1, int(o.people, 1))), price: int(o.price, 1000), cap: int(o.cap, 0), on: o.on !== false, until: o.until || null };
     });
-  return { tiers, total: int(s.total, DEFAULT_TOTAL), milestones: Array.isArray(s.milestones) ? s.milestones : DEFAULT_MILESTONES, updatedAt: s.updatedAt || null };
+  return { tiers, total: int(s.total, DEFAULT_TOTAL), milestones: luckyList(Array.isArray(s.milestones) ? s.milestones : DEFAULT_MILESTONES, tiers), updatedAt: s.updatedAt || null };
 }
-// Lucky customers: the 100th, 1000th and 2000th paying customer get a free ticket. Staff change the numbers in Settings.
-export const DEFAULT_MILESTONES = [100, 1000, 2000];
-function parseMilestones(v) {
-  const list = (Array.isArray(v) ? v : String(v || "").split(/[^\d]+/)).map(x => Math.floor(Number(x))).filter(n => Number.isFinite(n) && n > 0);
-  if (list.some(n => n > 100000)) return { error: "Lucky customer numbers go up to 100,000." };
-  const uniq = [...new Set(list)].sort((a, b) => a - b);
-  if (uniq.length > 10) return { error: "Up to 10 lucky customer numbers." };
-  return { list: uniq };
+// Lucky customers: the 100th paying customer gets a free Regular ticket, the 1000th VIP and the 2000th VVIP.
+// Each entry is { n, tier }; tier "" means the type they bought. Staff change them in Settings.
+export const DEFAULT_MILESTONES = [{ n: 100, tier: "regular" }, { n: 1000, tier: "vip" }, { n: 2000, tier: "@VVIP" }];
+// Cleans the stored list. Plain numbers (the first version) get the default prize for that number.
+// "@Name" finds a type by its name (VVIP is a type staff added, so its id isn't known in advance).
+function luckyList(list, tiers) {
+  const byName = nm => (Object.entries(tiers).find(([, t]) => t.name.toLowerCase() === nm.toLowerCase()) || [""])[0];
+  return list.map(x => typeof x === "object" && x ? x : (DEFAULT_MILESTONES.find(d => d.n === Number(x)) || { n: Number(x), tier: "" }))
+    .map(x => { let tier = String(x.tier || ""); if (tier.startsWith("@")) tier = byName(tier.slice(1)); return { n: Math.floor(Number(x.n)), tier: tiers[tier] ? tier : "" }; })
+    .filter(x => x.n > 0).sort((a, b) => a.n - b.n);
+}
+function parseMilestones(v, tiers) {
+  let list = v;
+  if (typeof list === "string") list = list.split(/[^\d]+/).filter(Boolean).map(n => ({ n, tier: "" }));
+  if (!Array.isArray(list)) return { error: "Bad lucky customer list." };
+  list = list.slice(0, 20).map(x => typeof x === "object" && x ? { n: Math.floor(Number(x.n)), tier: String(x.tier || "") } : { n: Math.floor(Number(x)), tier: "" })
+    .filter(x => Number.isFinite(x.n) && x.n > 0);
+  if (list.some(x => x.n > 100000)) return { error: "Lucky customer numbers go up to 100,000." };
+  if (list.some(x => x.tier && !tiers[x.tier])) return { error: "Pick a ticket type for each lucky customer." };
+  if (new Set(list.map(x => x.n)).size !== list.length) return { error: "Each lucky customer number can only be there once." };
+  if (list.length > 10) return { error: "Up to 10 lucky customer numbers." };
+  return { list: list.sort((a, b) => a.n - b.n) };
 }
 const plain = (s, n) => String(s || "").replace(/[\u0000-\u001f<>]/g, "").replace(/\s+/g, " ").trim().slice(0, n);
 // The stored form of the settings, ready to write back.
@@ -161,7 +175,7 @@ export async function saveSettings(b) {
     cur.total = t;
   }
   if (b.milestones !== undefined) {
-    const m = parseMilestones(b.milestones);
+    const m = parseMilestones(b.milestones, cur.tiers);
     if (m.error) return m.error;
     cur.milestones = m.list;
   }
@@ -487,16 +501,18 @@ export async function mailOrder(ref, rec, cfg, force = false) {
 }
 
 // Numbers each real paying customer once (test and guest-list orders don't count). The order that makes the
-// 100th (1000th, 2000th…) customer claims that number and gets one free ticket of the type they bought first,
+// 100th (1000th, 2000th…) customer claims that number and gets one free ticket of that number's prize type
+// (Regular, VIP, VVIP by default; or the type they bought first if none is set),
 // emailed to them as a guest-list order. Each number is claimed once, even if two orders finish together.
 async function luckyCheck(ref, rec, cfg) {
   try {
     if (!rec || rec.status !== "done" || rec.test || rec.comp || rec.gift) return rec;
     try { await save(`act1/seq/${ref}.json`, { at: new Date().toISOString() }); } catch {} // already counted
     const n = await countPrefix("act1/seq/");
-    for (const M of (cfg.milestones || []).filter(m => n >= m && n - m < 5)) { // a little slack if orders finish together
+    for (const L of (cfg.milestones || []).filter(m => n >= m.n && n - m.n < 5)) { // a little slack if orders finish together
+      const M = L.n;
       try { await save(`act1/lucky/${M}.json`, { ref, n, at: new Date().toISOString() }); } catch { continue; } // someone else got it
-      const tier = itemsOf(rec)[0].tier, T = cfg.tiers[tier];
+      const tier = L.tier && cfg.tiers[L.tier] ? L.tier : itemsOf(rec)[0].tier, T = cfg.tiers[tier];
       if (!T) return rec;
       const giftRef = "COMP-" + crypto.randomBytes(5).toString("hex").toUpperCase();
       const at = new Date().toISOString(), ppl = T.people || 1;
