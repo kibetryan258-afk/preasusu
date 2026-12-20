@@ -3,7 +3,7 @@
 // names them NOCTRA_TURSO_DATABASE_URL and NOCTRA_TURSO_AUTH_TOKEN; TURSO_DATABASE_URL / TURSO_AUTH_TOKEN also work.
 // There is no public sign-up: an admin adds staff on the admin page.
 // Tables:
-//   users        one row per staff member (email + scrypt password hash, role admin|door)
+//   users        one row per staff member (email + scrypt password hash, role admin|door|staff, perms)
 //   sessions     logged-in browsers; only a SHA-256 of the cookie token is stored
 //   attempts     counters that slow down password guessing
 //   kv           tickets, orders, crew passes and settings, one JSON row per path (was Vercel Blob)
@@ -85,16 +85,42 @@ export function cookieOf(req) {
   const m = new RegExp("(?:^|;\\s*)" + COOKIE + "=([A-Za-z0-9_-]{20,100})").exec(req.headers.get("cookie") || "");
   return m ? m[1] : "";
 }
-export const ROLES = ["admin", "door"];
+export const ROLES = ["admin", "door", "staff"];
+// What each staff login may do, ticked per person on the admin page.
+export const PERMS = {
+  find: "Find tickets",       // orders, search, CSV, overview
+  edit: "Edit tickets",       // edit details, change type, cancel/restore, undo check-in, resend
+  guests: "Guest list",       // free tickets
+  crew: "Crew passes",        // make, revoke, email and print crew tags
+  door: "Door scanner",       // scan tickets and crew passes in
+  settings: "Ticket settings",// prices, numbers on sale, ticket types
+  site: "Main website",       // home page countdown, close ticket sales, shop on/off
+  staff: "Staff logins",      // add staff and change their access
+};
+export const ALL_PERMS = Object.keys(PERMS);
+// Admin rows have every permission; door rows the scanner; "staff" rows what was ticked.
+export function permsOf(role, perms) {
+  if (role === "admin") return ALL_PERMS.slice();
+  let list = [];
+  try { list = JSON.parse(perms || "[]"); } catch {}
+  list = Array.isArray(list) ? ALL_PERMS.filter(p => list.includes(p)) : [];
+  if (role === "door" && !list.length) list = ["door"];
+  return list;
+}
+// The role stored with a set of permissions, so older pages keep working.
+export const roleFor = perms => perms.length === ALL_PERMS.length ? "admin" : perms.length === 1 && perms[0] === "door" ? "door" : "staff";
+export const cleanPerms = list => ALL_PERMS.filter(p => Array.isArray(list) && list.includes(p));
 // The logged-in staff member for this request, or null. Switched-off staff and rows with no role don't count.
 export async function currentUser(req) {
   const token = cookieOf(req);
   if (!token || !dbConfigured()) return null;
   const c = await sql();
-  const r = await c.execute({ sql: "SELECT u.id, u.email, u.name, u.created_at, u.role FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ? AND u.disabled_at IS NULL", args: [sha(token), Date.now()] });
+  const r = await c.execute({ sql: "SELECT u.id, u.email, u.name, u.created_at, u.role, u.perms FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ? AND u.disabled_at IS NULL", args: [sha(token), Date.now()] });
   const u = r.rows[0];
   if (!u || !ROLES.includes(String(u.role))) return null;
-  return { id: String(u.id), email: String(u.email), name: String(u.name), createdAt: String(u.created_at), role: String(u.role) };
+  const perms = permsOf(String(u.role), u.perms);
+  if (!perms.length) return null;
+  return { id: String(u.id), email: String(u.email), name: String(u.name), createdAt: String(u.created_at), role: String(u.role), perms };
 }
 export async function endSession(req) {
   const token = cookieOf(req);
@@ -119,17 +145,20 @@ export const clearHits = async k => (await sql()).execute({ sql: "DELETE FROM at
 
 // ---------- staff list (managed on the admin page) ----------
 export async function listStaff() {
-  const r = await (await sql()).execute("SELECT id, email, name, role, created_at, disabled_at, (SELECT MAX(created_at) FROM sessions WHERE user_id = users.id) AS last_login FROM users WHERE role IS NOT NULL ORDER BY created_at");
-  return r.rows.map(u => ({ id: String(u.id), email: String(u.email), name: String(u.name), role: String(u.role), createdAt: String(u.created_at), disabledAt: u.disabled_at ? String(u.disabled_at) : null, lastLogin: u.last_login ? String(u.last_login) : null }));
+  const r = await (await sql()).execute("SELECT id, email, name, role, perms, created_at, disabled_at, (SELECT MAX(created_at) FROM sessions WHERE user_id = users.id) AS last_login FROM users WHERE role IS NOT NULL ORDER BY created_at");
+  return r.rows.map(u => ({ id: String(u.id), email: String(u.email), name: String(u.name), role: String(u.role), perms: permsOf(String(u.role), u.perms), createdAt: String(u.created_at), disabledAt: u.disabled_at ? String(u.disabled_at) : null, lastLogin: u.last_login ? String(u.last_login) : null }));
 }
 export async function getStaff(id) {
-  const r = await (await sql()).execute({ sql: "SELECT id, email, name, role, disabled_at FROM users WHERE id = ? AND role IS NOT NULL", args: [String(id || "")] });
+  const r = await (await sql()).execute({ sql: "SELECT id, email, name, role, perms, disabled_at FROM users WHERE id = ? AND role IS NOT NULL", args: [String(id || "")] });
   return r.rows[0] || null;
 }
-export async function addStaff({ name, email, password, role }) {
+export async function addStaff({ name, email, password, perms }) {
   const id = "u_" + crypto.randomBytes(9).toString("base64url");
-  await (await sql()).execute({ sql: "INSERT INTO users (id, email, name, pass, created_at, role) VALUES (?, ?, ?, ?, ?, ?)", args: [id, email, name, await hashPassword(password), new Date().toISOString(), role] });
+  await (await sql()).execute({ sql: "INSERT INTO users (id, email, name, pass, created_at, role, perms) VALUES (?, ?, ?, ?, ?, ?, ?)", args: [id, email, name, await hashPassword(password), new Date().toISOString(), roleFor(perms), JSON.stringify(perms)] });
   return id;
+}
+export async function setPerms(id, perms) {
+  await (await sql()).execute({ sql: "UPDATE users SET role = ?, perms = ? WHERE id = ?", args: [roleFor(perms), JSON.stringify(perms), id] });
 }
 export async function endSessionsOf(userId) {
   await (await sql()).execute({ sql: "DELETE FROM sessions WHERE user_id = ?", args: [userId] });

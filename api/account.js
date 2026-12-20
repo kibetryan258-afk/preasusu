@@ -2,7 +2,7 @@
 // GET  -> { user: { name, email, role }, enabled } for the logged-in browser, or { user: null }
 // POST -> { action: "login" | "logout" | "password", ... }
 // There is no sign-up here: an admin adds staff on the admin page (see act1-admin.js).
-import { dbConfigured, sql, checkPassword, DUMMY_HASH, ROLES, newSession, currentUser, endSession, sessionCookie, clearCookie, limited, hit, clearHits, setPassword } from "./_db.js";
+import { dbConfigured, sql, checkPassword, DUMMY_HASH, ROLES, permsOf, newSession, currentUser, endSession, sessionCookie, clearCookie, limited, hit, clearHits, setPassword } from "./_db.js";
 
 const reply = (data, status = 200, cookie) => {
   const headers = { "content-type": "application/json", "cache-control": "no-store" };
@@ -13,7 +13,7 @@ const OFF = () => reply({ error: "Staff logins aren't switched on yet. Use the a
 const clean = (s, n) => String(s || "").replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, n);
 const ipOf = req => String(req.headers.get("x-forwarded-for") || req.headers.get("x-real-ip") || "local").split(",")[0].trim().slice(0, 64);
 const MIN = 60e3;
-const view = u => ({ name: u.name, email: u.email, role: u.role });
+const view = u => ({ name: u.name, email: u.email, role: u.role, perms: u.perms });
 
 // The error's code and a short reason, for logs and the health check. Never the URL or token.
 const why = e => [e && e.code, (e && e.message) || String(e), e && e.cause && (e.cause.code || e.cause.message)]
@@ -47,13 +47,13 @@ export async function POST(req) {
       const email = clean(b.email, 120).toLowerCase(), pw = String(b.password || "").slice(0, 200);
       const ek = "login:" + email, ik = "loginip:" + ip;
       if (await limited(ek, 8, 15 * MIN) || await limited(ik, 30, 15 * MIN)) return reply({ error: "Too many tries. Wait 15 minutes, then try again." }, 429);
-      const r = await (await sql()).execute({ sql: "SELECT id, name, email, pass, role, disabled_at FROM users WHERE email = ?", args: [email] });
+      const r = await (await sql()).execute({ sql: "SELECT id, name, email, pass, role, perms, disabled_at FROM users WHERE email = ?", args: [email] });
       const u = r.rows[0];
       const good = await checkPassword(pw, u ? String(u.pass) : DUMMY_HASH);
       // Same answer for a wrong email, a wrong password, a switched-off login or a row with no staff role.
-      if (!u || !good || u.disabled_at || !ROLES.includes(String(u.role))) { await hit(ek, 15 * MIN); await hit(ik, 15 * MIN); return reply({ error: "Wrong email or password." }, 401); }
+      if (!u || !good || u.disabled_at || !ROLES.includes(String(u.role)) || !permsOf(String(u.role), u.perms).length) { await hit(ek, 15 * MIN); await hit(ik, 15 * MIN); return reply({ error: "Wrong email or password." }, 401); }
       await clearHits(ek);
-      return reply({ ok: true, user: { name: String(u.name), email: String(u.email), role: String(u.role) } }, 200, sessionCookie(await newSession(String(u.id))));
+      return reply({ ok: true, user: { name: String(u.name), email: String(u.email), role: String(u.role), perms: permsOf(String(u.role), u.perms) } }, 200, sessionCookie(await newSession(String(u.id))));
     }
 
     if (b.action === "logout") {

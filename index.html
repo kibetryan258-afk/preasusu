@@ -85,7 +85,9 @@
   @media (max-width: 860px) { .cd { display: grid; grid-template-columns: repeat(4, auto); justify-content: start; gap: 14px; } .cd-n { font-size: clamp(1.5rem, 7.6vw, 3.4rem); } .cd-l { font-size: .62rem; letter-spacing: .12em; } }
   .cd-title { font-weight: 900; font-stretch: var(--stretch); font-size: clamp(1.5rem, 3.4vw, 3rem); line-height: 1; letter-spacing: -.01em; color: var(--bone); margin: 0 0 clamp(18px, 3vw, 34px); }
   /* No clothes on show until April: hide the drop, showcase, shop and every way into them */
-  #drop, #showcase, #shop, .big-cta, .skip, #cart, nav.main a[href="#shop"], footer .fgrid > div:nth-child(2) { display: none !important; }
+  /* Staff switch the shop on from the admin page (Site tab), which adds .shop-open to <body> */
+  body:not(.shop-open) :is(#drop, #showcase, #shop, .big-cta, .skip, #cart, nav.main a[href="#shop"], footer .fgrid > div.fshop) { display: none !important; }
+  body.no-act1 .act1-cta { display: none; }
   .tag { margin-top: 32px; display: flex; justify-content: space-between; align-items: end; gap: 24px; flex-wrap: wrap; }
   /* Computers: headline, tagline and buttons stay in the left column; the shirt has the right side to itself */
   @media (min-width: 861px) { .hero .wrap { width: 100%; } .hero .tag { flex-direction: column; align-items: flex-start; max-width: 560px; } }
@@ -738,7 +740,7 @@
         <div class="logo">NOCTRA</div>
         <p style="margin-top:10px">Discipline in the dark. Timeless · Elevated.</p>
       </div>
-      <div><h4>Shop</h4><ul><li><a href="#shop">All products</a></li></ul></div>
+      <div class="fshop"><h4>Shop</h4><ul><li><a href="#shop">All products</a></li></ul></div>
       <div><h4>Brand</h4><ul><li><a href="#story">Story</a></li><li><a href="#top">Home</a></li><li><a href="#join">Newsletter</a></li><li><a href="#trackorder" role="button">Track your order</a></li></ul></div>
       <div><h4>Follow</h4><ul><li><a href="https://www.instagram.com/noctra.nbo" target="_blank" rel="noopener">Instagram</a></li></ul></div>
       <div><h4>Staff</h4><ul><li><a href="/act1/admin/" rel="nofollow">Act 1 tickets</a></li><li><a href="/act1/door/" rel="nofollow">Door scanner</a></li><li><a href="admin.html" rel="nofollow">Shop orders</a></li><li><a href="/staff/" rel="nofollow">Staff login</a></li></ul></div>
@@ -891,18 +893,21 @@
   })();
 
 
-  // ---- Countdown to 1 April 2027, 00:00 Nairobi time (UTC+3) ----
+  // ---- Countdown, 1 April 2027 00:00 Nairobi time (UTC+3) unless staff set another date on the admin page ----
   (function () {
     const el = document.getElementById("countdown"); if (!el) return;
-    const target = Date.parse("2027-04-01T00:00:00+03:00");
-    // The nights are counted from 1 December 2026 in Nairobi time (121 nights), whatever the visitor's own time zone
-    const START = Date.parse("2026-12-01T00:00:00+03:00"), DAY = 864e5, NIGHTS = Math.round((target - START) / DAY);
+    const vol = el.closest(".wrap").querySelector(".vol");
+    let target = Date.parse("2027-04-01T00:00:00+03:00"), doneLabel = "April is here";
+    // The nights are counted from 1 December 2026 in Nairobi time, whatever the visitor's own time zone
+    const START = Date.parse("2026-12-01T00:00:00+03:00"), DAY = 864e5;
+    let NIGHTS = Math.round((target - START) / DAY);
+    const month = () => new Date(target).toLocaleDateString("en-GB", { month: "long", timeZone: "Africa/Nairobi" });
     const n = {}; el.querySelectorAll(".cd-n").forEach(x => n[x.dataset.u] = x);
     const pad = v => String(v).padStart(2, "0");
     const nightEl = document.getElementById("cdNight");
-    let shown = -1;
+    let shown = -1, t = 0;
     function drawNights(night, done) {
-      if (nightEl) nightEl.innerHTML = done ? "<strong>All " + NIGHTS + " nights</strong> \u00B7 April is here." : "<strong>Night " + night + " of " + NIGHTS + "</strong> until April.";
+      if (nightEl) nightEl.innerHTML = done ? "<strong>All " + NIGHTS + " nights</strong> \u00B7 " + doneLabel.replace(/[<>&]/g, "") + "." : "<strong>Night " + night + " of " + NIGHTS + "</strong> until " + month() + ".";
     }
     function tick() {
       const t0 = Date.now(), left = Math.max(0, target - t0), s = Math.floor(left / 1000);
@@ -910,9 +915,23 @@
       n.m.textContent = pad(Math.floor(s / 60) % 60); n.s.textContent = pad(s % 60);
       const night = Math.min(NIGHTS, Math.max(1, Math.floor((t0 - START) / DAY) + 1)), key = left ? night : NIGHTS + 1;
       if (key !== shown) { shown = key; drawNights(night, !left); }
-      if (!left) { el.closest(".wrap").querySelector(".vol").textContent = "April is here"; clearInterval(t); }
+      if (!left) { vol.textContent = doneLabel; clearInterval(t); }
     }
-    const t = setInterval(tick, 1000); tick();
+    t = setInterval(tick, 1000); tick();
+
+    // What staff set on the admin page (Site tab): countdown, wording, tickets button, shop.
+    fetch("/api/site", { cache: "no-cache" }).then(r => r.ok ? r.json() : null).then(st => {
+      if (!st) return;
+      const to = Date.parse(st.countdownTo);
+      if (Number.isFinite(to) && to !== target) { target = to; NIGHTS = Math.max(1, Math.round((target - START) / DAY)); shown = -1; clearInterval(t); t = setInterval(tick, 1000); }
+      if (st.doneLabel) doneLabel = st.doneLabel;
+      if (st.countdownLabel && Date.now() < target) vol.textContent = st.countdownLabel;
+      const h = document.querySelector(".hero .cd-title"); if (h && st.headline) h.textContent = st.headline;
+      el.setAttribute("aria-label", "Time left until " + new Date(target).toLocaleString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Nairobi" }));
+      document.body.classList.toggle("no-act1", st.ticketsButton === false);
+      document.body.classList.toggle("shop-open", !!st.shopOpen);
+      tick();
+    }).catch(() => {});
   })();
 
   // ---- Nairobi night clock: the hero follows real Nairobi time and today's sunset ----

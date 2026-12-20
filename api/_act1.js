@@ -11,7 +11,7 @@
 //   site/settings.json               the main site's countdown, ticket sales open/closed, shop on/off (see _site.js)
 // Tickets used to live in Vercel Blob; that store was suspended, so nothing could be saved after a payment.
 import crypto from "node:crypto";
-import { currentUser, getDoc, putDoc, delDoc, listDocs, countDocs } from "./_db.js";
+import { currentUser, ALL_PERMS, getDoc, putDoc, delDoc, listDocs, countDocs } from "./_db.js";
 import { mailConfigured, sendTickets } from "./_mail.js";
 
 // Starting values. Staff change prices, numbers on sale and dates on the admin page (act1/settings.json).
@@ -62,17 +62,18 @@ export function adminOk(req) {
   if (!want || k.length !== want.length) return false;
   return crypto.timingSafeEqual(Buffer.from(k), Buffer.from(want));
 }
-// Who is asking: "admin" (the admin key, or a staff login with the admin role), "door"
-// (a door-staff login: scanner only), or null. Logins only count on GETs and JSON posts,
-// so a form on another site can't use someone's login.
+// Who is asking, with what they may do ({ perms }), or null. The admin key may do everything.
+// Logins only count on GETs and JSON posts, so a form on another site can't use someone's login.
 export async function staffOf(req) {
-  if (adminOk(req)) return { role: "admin", via: "key" };
+  if (adminOk(req)) return { role: "admin", via: "key", perms: ALL_PERMS.slice() };
   if (req.method !== "GET" && !String(req.headers.get("content-type") || "").includes("application/json")) return null;
   try {
     const u = await currentUser(req);
-    return u ? { role: u.role, via: "login", id: u.id, name: u.name, email: u.email } : null;
+    return u ? { role: u.role, via: "login", id: u.id, name: u.name, email: u.email, perms: u.perms } : null;
   } catch (e) { console.error("staff login check failed:", e && e.code, String((e && e.message) || e).slice(0, 200)); return null; }
 }
+// True when the staff member has at least one of the permissions.
+export const can = (me, ...perms) => !!me && perms.some(p => (me.perms || []).includes(p));
 export const countUsed = () => countPrefix("act1/used/");
 
 // ---------- settings (set by staff on the admin page) ----------

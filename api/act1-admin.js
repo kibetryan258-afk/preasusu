@@ -4,21 +4,31 @@
 //            | "settings" | "type_add" | "type_delete" | "crew_add" | "crew_revoke" | "crew_restore"
 //            | "staff_add" | "staff_role" | "staff_off" | "staff_on" | "staff_password" | "staff_delete", ... }
 import crypto from "node:crypto";
-import { MAX_QTY, json, readJson, save, remove, listAll, stats, paymentsMode, tierOfCode, newCode, staffOf, loadSettings, saveSettings, addType, deleteType, isCrewCode, readCrew, saveCrew, mailOrder, isAdminRole } from "./_act1.js";
+import { MAX_QTY, json, readJson, save, remove, listAll, stats, paymentsMode, tierOfCode, newCode, staffOf, loadSettings, saveSettings, addType, deleteType, isCrewCode, readCrew, saveCrew, mailOrder, isAdminRole, can } from "./_act1.js";
 import { mailConfigured, sendCrew } from "./_mail.js";
-import { dbConfigured, ROLES, listStaff, getStaff, addStaff, setRole, setDisabled, setPassword, removeStaff } from "./_db.js";
+import { dbConfigured, PERMS, ALL_PERMS, cleanPerms, listStaff, getStaff, addStaff, setPerms, setDisabled, setPassword, removeStaff } from "./_db.js";
+import { loadSite, saveSite } from "./_site.js";
 
 const codeOf = pathname => pathname.split("/").pop().replace(/\.json$/, "");
 const iso = d => (d ? new Date(d).toISOString() : null);
 
-// Admins only. Door staff get a 403 so the page can send them to the scanner.
+// Staff with any admin-page permission. Door-only staff get a 403 so the page can send them to the scanner.
+const PAGE_PERMS = ALL_PERMS.filter(p => p !== "door");
 async function gate(req) {
   const me = await staffOf(req);
   if (!me) return { res: json({ error: "Wrong key." }, 401) };
-  if (me.role !== "admin") return { res: json({ error: "Your login is for the door scanner only.", role: me.role }, 403) };
+  if (!can(me, ...PAGE_PERMS)) return { res: json({ error: "Your login is for the door scanner only.", role: me.role }, 403) };
   return { me };
 }
-const meView = me => ({ via: me.via, name: me.name || "", email: me.email || "", id: me.id || null });
+const meView = me => ({ via: me.via, name: me.name || "", email: me.email || "", id: me.id || null, perms: me.perms });
+// Which permission each action needs.
+const NEEDS = {
+  uncheckin: "edit", void: "edit", unvoid: "edit", edit: "edit", retier: "edit", resend: "edit",
+  comp: "guests",
+  settings: "settings", type_add: "settings", type_delete: "settings",
+  crew_add: "crew", crew_revoke: "crew", crew_restore: "crew", crew_email: "crew",
+  site: "site",
+};
 
 export async function GET(req) {
   const { res, me } = await gate(req);
@@ -61,8 +71,9 @@ export async function GET(req) {
 
     const crewIn = crew.filter(c => c.scans && !c.revokedAt).length;
     let staff = null;
-    if (dbConfigured()) { try { staff = await listStaff(); } catch (e) { console.error("staff list failed:", e && e.code, String((e && e.message) || e).slice(0, 200)); staff = null; } }
-    return json({ me: meView(me), logins: dbConfigured(), staff, summary: { tiers: s.tiers, total: s.total, totalSold: s.totalSold, revenue, tickets, inside, comps, test, crew: crew.filter(c => !c.revokedAt).length, crewIn, payments: paymentsMode(), mail: mailConfigured(), now: new Date().toISOString() }, orders, crew });
+    if (dbConfigured() && can(me, "staff")) { try { staff = await listStaff(); } catch (e) { console.error("staff list failed:", e && e.code, String((e && e.message) || e).slice(0, 200)); staff = null; } }
+    const seesOrders = can(me, "find", "edit", "guests");
+    return json({ me: meView(me), perms: PERMS, logins: dbConfigured(), staff: can(me, "staff") ? staff : null, site: can(me, "site") ? await loadSite() : null, summary: { tiers: s.tiers, total: s.total, totalSold: s.totalSold, revenue, tickets, inside, comps, test, crew: crew.filter(c => !c.revokedAt).length, crewIn, payments: paymentsMode(), mail: mailConfigured(), now: new Date().toISOString() }, orders: seesOrders ? orders : [], crew: can(me, "crew") ? crew : [] });
   } catch {
     return json({ error: "Couldn't load the orders. Try again in a minute." }, 503);
   }
@@ -75,7 +86,15 @@ export async function POST(req) {
   if (res) return res;
   let b;
   try { b = await req.json(); } catch { return json({ error: "Bad request." }, 400); }
+  const need = String(b.action || "").startsWith("staff_") ? "staff" : NEEDS[b.action];
+  if (!need) return json({ error: "Unknown action." }, 400);
+  if (!can(me, need)) return json({ error: "Your login doesn't have " + PERMS[need] + " access. Ask someone with Staff logins access." }, 403);
   try {
+    if (b.action === "site") {
+      const r = await saveSite(b, me.name || me.email || "admin key");
+      if (r.error) return json({ error: r.error }, 400);
+      return json({ ok: true, site: r.site });
+    }
     if (String(b.action || "").startsWith("staff_")) return json(...await staffAction(b, me));
     if (b.action === "comp") return json(...await comp(b));
     if (b.action === "edit") return json(...await edit(b));
@@ -286,15 +305,16 @@ function pwErr(pw) {
   if (pw.length > 200) return "That password is too long.";
   return "";
 }
+const permsIn = b => cleanPerms(b.perms);
 async function staffAction(b, me) {
   if (!dbConfigured()) return [{ error: "Staff logins aren't switched on. Add TURSO_DATABASE_URL and TURSO_AUTH_TOKEN in Vercel." }, 503];
   if (b.action === "staff_add") {
-    const name = clean(b.name, 60), email = clean(b.email, 120).toLowerCase(), pw = String(b.password || ""), role = String(b.role || "");
+    const name = clean(b.name, 60), email = clean(b.email, 120).toLowerCase(), pw = String(b.password || ""), perms = permsIn(b);
     if (name.length < 2) return [{ error: "Enter their name." }, 400];
     if (!emailOk(email)) return [{ error: "Enter a valid email." }, 400];
-    if (!ROLES.includes(role)) return [{ error: "Pick Admin or Door." }, 400];
+    if (!perms.length) return [{ error: "Tick at least one thing they can do." }, 400];
     const e = pwErr(pw); if (e) return [{ error: e }, 400];
-    try { await addStaff({ name, email, password: pw, role }); }
+    try { await addStaff({ name, email, password: pw, perms }); }
     catch (err) {
       if (/UNIQUE/i.test(String(err && err.message))) return [{ error: "Someone already logs in with that email." }, 409];
       throw err;
@@ -306,9 +326,11 @@ async function staffAction(b, me) {
   const self = me.via === "login" && me.id === String(u.id);
   // Stops an admin locking themselves out by accident. The admin key can always do it.
   if (self && b.action !== "staff_password") return [{ error: "You can't change your own access. Ask another admin, or use the admin key." }, 409];
-  if (b.action === "staff_role") {
-    if (!ROLES.includes(String(b.role))) return [{ error: "Pick Admin or Door." }, 400];
-    await setRole(String(u.id), String(b.role));
+  if (b.action === "staff_perms" || b.action === "staff_role") {
+    // staff_role (older pages): "admin" = everything, "door" = scanner only.
+    const perms = b.action === "staff_role" ? (b.role === "admin" ? ALL_PERMS.slice() : b.role === "door" ? ["door"] : []) : permsIn(b);
+    if (!perms.length) return [{ error: "Tick at least one thing they can do, or switch the login off." }, 400];
+    await setPerms(String(u.id), perms);
   } else if (b.action === "staff_off") {
     await setDisabled(String(u.id), true);
   } else if (b.action === "staff_on") {

@@ -33,7 +33,7 @@
   #login .row { margin-top:12px; display:flex; }
   #login button { flex:1; padding:14px; }
 
-  .tabs { position:sticky; top:0; z-index:5; display:grid; grid-template-columns:repeat(5, 1fr); gap:4px; padding:6px; margin:0 0 18px; background:rgba(20,22,28,.92); backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); border:1px solid var(--line); border-radius:13px; }
+  .tabs { position:sticky; top:0; z-index:5; display:grid; grid-auto-flow:column; grid-auto-columns:1fr; gap:4px; padding:6px; margin:0 0 18px; background:rgba(20,22,28,.92); backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); border:1px solid var(--line); border-radius:13px; }
   .tabs button { background:transparent; color:var(--steel); padding:11px 6px; border-radius:9px; display:flex; align-items:center; justify-content:center; gap:7px; }
   .tabs button:hover { color:var(--bone); }
   .tabs button[aria-selected="true"] { background:var(--coal2); color:var(--bone); box-shadow:inset 0 -2px 0 var(--red); }
@@ -118,6 +118,13 @@
   .sfoot { display:flex; gap:12px; align-items:end; flex-wrap:wrap; margin-top:12px; }
   .sfoot > div { width:170px; }
   .sfoot .info { flex:1; font-size:13px; color:var(--steel); min-width:180px; padding-bottom:10px; }
+  fieldset.perms { border:1px solid var(--line); border-radius:10px; padding:10px 12px 12px; margin:0; }
+  fieldset.perms legend { font-size:11px; letter-spacing:.14em; text-transform:uppercase; color:var(--steel); padding:0 6px; }
+  #f-perms { display:grid; grid-template-columns:1fr 1fr; gap:6px 12px; }
+  #f-perms label { display:flex; gap:8px; align-items:center; font-size:14px; letter-spacing:0; text-transform:none; color:var(--bone); margin:0; cursor:pointer; }
+  #f-perms input { width:18px; height:18px; accent-color:var(--red); flex:none; }
+  .permpills { display:flex; flex-wrap:wrap; gap:5px; margin-top:6px; }
+  .permpills .pill { color:var(--steel); margin:0 !important; }
   .crewtools { display:flex; gap:10px; align-items:end; }
   .crewtools > div { flex:1; }
   .p-crew { color:var(--blue); }
@@ -149,7 +156,7 @@
 <div class="wrap">
   <header>
     <h1>NOCTRA <span>Act 1</span> · Tickets</h1>
-    <div class="links" id="links" hidden><span id="mode"></span><a href="/">Main site</a><a href="/act1/door/">Door</a><a href="/act1/" target="_blank" rel="noopener">Ticket page</a><a href="#" id="out">Lock</a></div>
+    <div class="links" id="links" hidden><span id="mode"></span><a href="/">Main site</a><a href="/act1/door/" id="go-door">Door</a><a href="/act1/" target="_blank" rel="noopener">Ticket page</a><a href="#" id="out">Lock</a></div>
   </header>
 
   <form class="card" id="login">
@@ -165,6 +172,7 @@
     <button type="button" role="tab" data-tab="orders">Orders <i id="b-orders"></i></button>
     <button type="button" role="tab" data-tab="crew">Crew <i id="b-crew"></i></button>
     <button type="button" role="tab" data-tab="settings">Settings <i id="b-settings"></i></button>
+    <button type="button" role="tab" data-tab="site">Site <i id="b-site"></i></button>
     <button type="button" role="tab" data-tab="staff">Staff <i id="b-staff"></i></button>
   </nav>
 
@@ -212,6 +220,37 @@
     </form>
    </section>
 
+   <section class="pane" data-pane="site" role="tabpanel" hidden>
+    <p class="count">What the public sees on the home page and the ticket page. Changes show on the site within a minute of saving.</p>
+    <form class="card" id="siteform" novalidate>
+      <h2 style="margin-top:0">Ticket sales</h2>
+      <label class="onsw" style="padding:0"><input type="checkbox" id="st-closed"> Close ticket sales</label>
+      <div style="margin-top:10px"><label for="st-closedmsg">Message on the ticket page while closed</label><input id="st-closedmsg" maxlength="200"></div>
+      <p class="hint">Closing stops new payments on the ticket page straight away. Anyone mid-payment still gets their tickets, and the door, lookups and "find my tickets" keep working.</p>
+
+      <h2>Home page countdown</h2>
+      <div class="grid2">
+        <div><label for="st-to">Counts down to (Nairobi time)</label><input id="st-to" type="datetime-local" required></div>
+        <div><label for="st-label">Line above the headline</label><input id="st-label" maxlength="60"></div>
+        <div><label for="st-head">Headline</label><input id="st-head" maxlength="60" required></div>
+        <div><label for="st-done">Line once it reaches zero</label><input id="st-done" maxlength="60"></div>
+      </div>
+      <label class="onsw" style="padding:12px 0 0"><input type="checkbox" id="st-btn"> Show the "Act 1 · Get tickets" button under the countdown</label>
+
+      <h2>Shop</h2>
+      <label class="onsw" style="padding:0"><input type="checkbox" id="st-shop"> Show the shop on the home page</label>
+      <p class="hint">Shows the drop, product showcase, shop and bag. Only switch it on once the product photos are on the site.</p>
+
+      <div class="sfoot">
+        <div class="info" id="st-info"></div>
+        <a href="/" target="_blank" rel="noopener" class="count" style="padding-bottom:10px">Open the home page</a>
+        <button type="button" class="ghost" id="st-undo">Undo changes</button>
+        <button type="submit" id="st-save">Save</button>
+      </div>
+      <p class="msg" id="stmsg"></p>
+    </form>
+   </section>
+
    <section class="pane" data-pane="crew" role="tabpanel" hidden>
     <div class="crewtools">
       <div><label for="cq">Search crew</label><input id="cq" type="search" placeholder="Name, role or code" autocomplete="off"></div>
@@ -224,7 +263,7 @@
 
    <section class="pane" data-pane="staff" role="tabpanel" hidden>
     <div class="sethead">
-      <p class="count">Staff logins. <b>Admin</b> can do everything on this page. <b>Door</b> can only use the door scanner. Staff log in at <a href="/staff/" target="_blank" rel="noopener" style="color:var(--bone)">/staff/</a>, and change their own password there.</p>
+      <p class="count">Staff logins. Tick what each person can do: someone with every box ticked is an admin, someone with only Door scanner can just scan. Staff log in at <a href="/staff/" target="_blank" rel="noopener" style="color:var(--bone)">/staff/</a>, and change their own password there.</p>
       <button type="button" id="addstaff">+ Staff login</button>
     </div>
     <p class="count" id="staffcount"></p>
@@ -320,14 +359,15 @@
 
 <dialog id="staffdlg">
   <form id="staffform" method="dialog">
-    <h3>New staff login</h3>
+    <h3 id="f-title">New staff login</h3>
     <div class="grid2">
       <div class="full"><label for="f-name">Name</label><input id="f-name" required maxlength="60"></div>
       <div class="full"><label for="f-email">Email (they log in with this)</label><input id="f-email" type="email" required maxlength="120" autocomplete="off"></div>
-      <div><label for="f-role">Access</label><select id="f-role"><option value="door">Door: scanner only</option><option value="admin">Admin: everything</option></select></div>
-      <div><label for="f-pass">Password</label><input id="f-pass" required minlength="8" maxlength="200" autocomplete="new-password" spellcheck="false"></div>
+      <div class="full" id="f-passrow"><label for="f-pass">Password</label><input id="f-pass" required minlength="8" maxlength="200" autocomplete="new-password" spellcheck="false"></div>
+      <fieldset class="full perms"><legend>What they can do</legend><div id="f-perms"></div>
+        <p class="hint" style="margin-top:8px"><a href="#" data-preset="all" style="color:var(--bone)">Everything (admin)</a> · <a href="#" data-preset="door" style="color:var(--bone)">Door only</a> · <a href="#" data-preset="box" style="color:var(--bone)">Box office</a></p></fieldset>
     </div>
-    <p class="hint">Send them the email and password yourself. They can change the password after logging in at /staff/. <a href="#" id="f-gen" style="color:var(--bone)">Make a password for me</a></p>
+    <p class="hint" id="f-hint">Send them the email and password yourself. They can change the password after logging in at /staff/. <a href="#" id="f-gen" style="color:var(--bone)">Make a password for me</a></p>
     <p class="msg" id="fmsg"></p>
     <div class="drow"><button type="button" class="ghost" id="fclose">Cancel</button><button type="submit" id="fgo">Add login</button></div>
   </form>
@@ -372,6 +412,8 @@
   const why = () => key ? "Wrong key." : staff ? "Your login ran out. Log in again." : "";
   const EMAILJS = { service_id: "service_mpqcaof", template_id: "template_3bs7mzr", user_id: "OqswkUe3C76QUq_Ks" };
   const money = n => "KSh " + Number(n || 0).toLocaleString("en-KE");
+  // What this login may do (the admin key may do everything).
+  const can = (...p) => !!data && p.some(x => ((data.me && data.me.perms) || []).includes(x));
   const when = t => t ? new Date(t).toLocaleString("en-KE", { timeZone: "Africa/Nairobi", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
@@ -490,12 +532,12 @@
           : t.usedAt ? el("span", "s in", "Inside · " + when(t.usedAt)) : el("span", "s", "Not in yet");
         const acts = el("div", "acts");
         if (!t.voidAt) {
-          if (t.usedAt) acts.appendChild(btn("Undo check-in", "ghost sm", () => act("uncheckin", t.code, "Check-in undone for " + t.code)));
-          else acts.appendChild(btn("Let in", "ghost sm", () => checkin(t.code)));
-          acts.appendChild(btn("Cancel", "ghost sm", () => cancel(t.code)));
-        } else if (!t.movedTo) acts.appendChild(btn("Restore", "ghost sm", () => act("unvoid", t.code, t.code + " is valid again")));
+          if (t.usedAt) { if (can("edit")) acts.appendChild(btn("Undo check-in", "ghost sm", () => act("uncheckin", t.code, "Check-in undone for " + t.code))); }
+          else if (can("edit", "door")) acts.appendChild(btn("Let in", "ghost sm", () => checkin(t.code)));
+          if (can("edit")) acts.appendChild(btn("Cancel", "ghost sm", () => cancel(t.code)));
+        } else if (!t.movedTo && can("edit")) acts.appendChild(btn("Restore", "ghost sm", () => act("unvoid", t.code, t.code + " is valid again")));
         if (t.tier !== o.tier) s.textContent = t.tierName + " · " + s.textContent;
-        if (!t.voidAt && !t.usedAt && o.status === "done") acts.appendChild(btn("Change type", "ghost sm", () => retier(o, t)));
+        if (!t.voidAt && !t.usedAt && o.status === "done" && can("edit")) acts.appendChild(btn("Change type", "ghost sm", () => retier(o, t)));
         row.append(el("code", null, t.code), s, acts);
         tix.appendChild(row);
       });
@@ -503,8 +545,8 @@
     }
 
     const foot = el("div", "ofoot");
-    if (o.status !== "issuing") foot.appendChild(btn("Edit details", "ghost sm", () => editOrder(o)));
-    if (o.email && live.length) foot.appendChild(btn("Resend email", "ghost sm", b => resend(o, b)));
+    if (o.status !== "issuing" && can("edit")) foot.appendChild(btn("Edit details", "ghost sm", () => editOrder(o)));
+    if (o.email && live.length && can("edit")) foot.appendChild(btn("Resend email", "ghost sm", b => resend(o, b)));
     if (live.length) foot.appendChild(btn("Copy codes", "ghost sm", () => copy(live.map(t => t.code).join("\n"))));
     if (o.status === "problem") foot.appendChild(btn("Copy reference", "ghost sm", () => copy(o.ref)));
     if (foot.childNodes.length) card.appendChild(foot);
@@ -830,32 +872,32 @@
   });
 
   // ---------- staff logins ----------
-  const ROLE = { admin: "Admin", door: "Door" };
+  const PRESETS = { all: null, door: ["door"], box: ["find", "edit", "guests", "crew", "door"] };
+  const permLabel = id => (data.perms && data.perms[id]) || id;
+  const accessName = u => u.perms.length === Object.keys(data.perms || {}).length ? "Admin" : u.perms.length === 1 && u.perms[0] === "door" ? "Door" : "Staff";
   function renderStaff() {
     const box = $("stafflist"); box.textContent = "";
     $("addstaff").disabled = !data.logins;
     if (!data.logins) { $("staffcount").textContent = ""; box.appendChild(el("div", "card empty", "Staff logins aren't switched on. Add TURSO_DATABASE_URL and TURSO_AUTH_TOKEN in Vercel, then redeploy.")); return; }
     if (!data.staff) { $("staffcount").textContent = ""; box.appendChild(el("div", "card empty", "Couldn't load the staff list. Press Refresh in a minute.")); return; }
     const all = data.staff, on = all.filter(u => !u.disabledAt);
-    $("staffcount").textContent = on.filter(u => u.role === "admin").length + " admin · " + on.filter(u => u.role === "door").length + " door" + (all.length > on.length ? " · " + (all.length - on.length) + " switched off" : "");
+    $("staffcount").textContent = on.length + " active login" + (on.length === 1 ? "" : "s") + " · " + on.filter(u => accessName(u) === "Admin").length + " with full access" + (all.length > on.length ? " · " + (all.length - on.length) + " switched off" : "");
     if (!all.length) { box.appendChild(el("div", "card empty", "No staff logins yet. Add yourself as an Admin first, then the door crew.")); return; }
     const meId = data.me && data.me.id;
     all.forEach(u => {
       const card = el("div", "order"), head = el("div", "head"), who = el("div", "who"), meta = el("div", "meta");
       const nm = el("b", null, u.name + " ");
-      nm.appendChild(el("span", "pill " + (u.disabledAt ? "p-void" : u.role === "admin" ? "p-live" : "p-crew"), u.disabledAt ? "Switched off" : ROLE[u.role] || u.role));
+      const an = accessName(u);
+      nm.appendChild(el("span", "pill " + (u.disabledAt ? "p-void" : an === "Admin" ? "p-live" : "p-crew"), u.disabledAt ? "Switched off" : an));
       if (u.id === meId) nm.appendChild(el("span", "pill p-test", "You"));
       who.append(nm, el("div", null, u.email));
+      if (an !== "Admin") { const pp = el("div", "permpills"); u.perms.forEach(x => pp.appendChild(el("span", "pill", permLabel(x)))); who.appendChild(pp); }
       meta.append(el("div", null, u.lastLogin ? "Last login " + when(u.lastLogin) : "Never logged in"), el("div", null, "Added " + when(u.createdAt)));
       head.append(who, meta); card.appendChild(head);
       const foot = el("div", "ofoot");
       if (u.id !== meId) {
         if (!u.disabledAt) {
-          foot.appendChild(btn(u.role === "admin" ? "Make door only" : "Make admin", "ghost sm", () => {
-            const to = u.role === "admin" ? "door" : "admin";
-            if (to === "admin" && !confirm("Give " + u.name + " full admin access?")) return;
-            staffAct({ action: "staff_role", id: u.id, role: to }, u.name + " is now " + ROLE[to]);
-          }));
+          foot.appendChild(btn("Change access", "ghost sm", () => openStaff(u)));
           foot.appendChild(btn("New password", "ghost sm", () => {
             const pw = prompt("New password for " + u.name + " (8 or more characters).\nThey'll be logged out everywhere.", makePass());
             if (pw === null) return;
@@ -878,26 +920,96 @@
     const abc = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789", a = new Uint32Array(12);
     crypto.getRandomValues(a); return Array.from(a, n => abc[n % abc.length]).join("");
   }
-  $("addstaff").onclick = () => { $("staffform").reset(); $("fmsg").textContent = ""; $("staffdlg").showModal(); $("f-name").focus(); };
+  // The tick boxes, one per permission the server knows.
+  let editingStaff = null;
+  function permBoxes(checked) {
+    const box = $("f-perms"); box.textContent = "";
+    Object.entries(data.perms || {}).forEach(([id, label]) => {
+      const l = el("label"), i = el("input"); i.type = "checkbox"; i.value = id; i.checked = checked.includes(id);
+      l.append(i, label); box.appendChild(l);
+    });
+  }
+  const tickedPerms = () => [...document.querySelectorAll("#f-perms input:checked")].map(i => i.value);
+  document.querySelectorAll("[data-preset]").forEach(a => a.onclick = e => {
+    e.preventDefault(); const p = PRESETS[a.dataset.preset] || Object.keys(data.perms || {});
+    document.querySelectorAll("#f-perms input").forEach(i => i.checked = p.includes(i.value));
+  });
+  // New login (u empty), or change an existing one's access.
+  function openStaff(u) {
+    editingStaff = u || null;
+    $("staffform").reset(); $("fmsg").textContent = "";
+    $("f-title").textContent = u ? "Access for " + u.name : "New staff login";
+    $("f-name").value = u ? u.name : ""; $("f-email").value = u ? u.email : "";
+    $("f-name").disabled = $("f-email").disabled = !!u;
+    $("f-passrow").hidden = !!u; $("f-pass").required = !u; $("f-hint").hidden = !!u;
+    $("fgo").textContent = u ? "Save access" : "Add login";
+    permBoxes(u ? u.perms : ["door"]);
+    $("staffdlg").showModal(); (u ? document.querySelector("#f-perms input") : $("f-name")).focus();
+  }
+  $("addstaff").onclick = () => openStaff(null);
   $("fclose").onclick = () => $("staffdlg").close();
   $("f-gen").onclick = e => { e.preventDefault(); $("f-pass").value = makePass(); };
   $("staffform").addEventListener("submit", async e => {
     e.preventDefault(); $("fmsg").textContent = ""; $("fgo").disabled = true;
-    const body = { action: "staff_add", name: $("f-name").value, email: $("f-email").value, role: $("f-role").value, password: $("f-pass").value };
+    const perms = tickedPerms();
+    if (!perms.length) { $("fgo").disabled = false; $("fmsg").textContent = "Tick at least one thing they can do."; return; }
+    const body = editingStaff ? { action: "staff_perms", id: editingStaff.id, perms }
+      : { action: "staff_add", name: $("f-name").value, email: $("f-email").value, password: $("f-pass").value, perms };
     const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify(body) });
     $("fgo").disabled = false;
     if (!r.ok) { $("fmsg").textContent = d.error || "Didn't work."; return; }
-    $("staffdlg").close(); toast("Login added for " + body.name + ". Send them the email and password.");
+    $("staffdlg").close(); toast(editingStaff ? "Access saved for " + editingStaff.name + ". It applies on their next click." : "Login added for " + body.name + ". Send them the email and password.");
     data.staff = d.staff; renderStaff(); badges();
   });
 
   // ---------- login ----------
-  function render() { renderSummary(); renderSettings(); renderCrew(); renderOrders(); renderOverview(); renderStaff(); badges(); }
+  function render() {
+    renderSummary(); renderSettings(); renderCrew(); renderOrders(); renderOverview(); renderStaff(); renderSite(); badges();
+    // Only the tabs and buttons this login may use.
+    const show = { overview: can("find", "edit", "guests"), orders: can("find", "edit", "guests"), crew: can("crew"), settings: can("settings"), site: can("site"), staff: can("staff") };
+    document.querySelectorAll("#tabs [data-tab]").forEach(b => b.hidden = !show[b.dataset.tab]);
+    ["addcomp"].forEach(id => $(id).hidden = !can("guests"));
+    document.querySelectorAll('[data-do="addcomp"]').forEach(b => b.hidden = !can("guests"));
+    document.querySelectorAll('[data-do="addcrew"], [data-do="printtags"]').forEach(b => b.hidden = !can("crew"));
+    document.querySelectorAll('[data-do="csv"], #csv').forEach(b => b.hidden = !can("find", "edit"));
+    $("go-door").hidden = !can("door", "edit");
+  }
+
+  // ---------- main website (Site tab) ----------
+  let siteDirty = false;
+  function renderSite(force) {
+    if (!data.site || (siteDirty && !force)) return;
+    const st = data.site;
+    $("st-closed").checked = !!st.ticketsClosed; $("st-closedmsg").value = st.closedMessage || "";
+    $("st-to").value = toLocal(st.countdownTo); $("st-label").value = st.countdownLabel || ""; $("st-head").value = st.headline || ""; $("st-done").value = st.doneLabel || "";
+    $("st-btn").checked = !!st.ticketsButton; $("st-shop").checked = !!st.shopOpen;
+    $("st-info").textContent = st.updatedAt ? "Last saved " + when(st.updatedAt) + (st.updatedBy ? " by " + st.updatedBy : "") : "Not changed yet: the site uses its starting settings.";
+    $("stmsg").textContent = ""; siteDirty = false;
+    const b = $("b-site"); b.className = st.ticketsClosed ? "alert" : ""; b.textContent = st.ticketsClosed ? "!" : ""; b.title = st.ticketsClosed ? "Ticket sales are closed" : "";
+  }
+  $("siteform").addEventListener("input", () => { siteDirty = true; $("stmsg").textContent = ""; });
+  $("st-undo").onclick = () => { siteDirty = false; renderSite(true); };
+  $("siteform").addEventListener("submit", async e => {
+    e.preventDefault();
+    const closing = $("st-closed").checked && !data.site.ticketsClosed, opening = !$("st-closed").checked && data.site.ticketsClosed;
+    if (closing && !confirm("Close ticket sales? The ticket page stops taking payments straight away.")) return;
+    if (opening && !confirm("Open ticket sales again?")) return;
+    if ($("st-shop").checked && !data.site.shopOpen && !confirm("Show the shop on the home page? Make sure the product photos are on the site first.")) return;
+    $("st-save").disabled = true;
+    const body = { action: "site", ticketsClosed: $("st-closed").checked, closedMessage: $("st-closedmsg").value, countdownTo: fromLocal($("st-to").value),
+      countdownLabel: $("st-label").value, headline: $("st-head").value, doneLabel: $("st-done").value, ticketsButton: $("st-btn").checked, shopOpen: $("st-shop").checked };
+    const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify(body) });
+    $("st-save").disabled = false;
+    if (!r.ok) { $("stmsg").textContent = d.error || "Didn't save."; return; }
+    data.site = d.site; siteDirty = false; renderSite(true);
+    toast(d.site.ticketsClosed ? "Saved. Ticket sales are closed." : "Saved. The site shows it within a minute.");
+  });
 
   // ---------- tabs ----------
-  const TABS = ["overview", "orders", "crew", "settings", "staff"];
+  const TABS = ["overview", "orders", "crew", "settings", "site", "staff"];
+  const open_ = () => TABS.filter(t => !document.querySelector('#tabs [data-tab="' + t + '"]').hidden);
   function showTab(name, focus) {
-    if (!TABS.includes(name)) name = "overview";
+    if (!open_().includes(name)) name = open_()[0] || "overview";
     document.querySelectorAll("#tabs [data-tab]").forEach(b => { const on = b.dataset.tab === name; b.setAttribute("aria-selected", on); b.tabIndex = on ? 0 : -1; });
     document.querySelectorAll(".pane").forEach(p => p.hidden = p.dataset.pane !== name);
     if (location.hash.slice(1) !== name) history.replaceState(null, "", "#" + name);
@@ -907,8 +1019,8 @@
   $("tabs").addEventListener("click", e => { const b = e.target.closest("[data-tab]"); if (b) showTab(b.dataset.tab); });
   $("tabs").addEventListener("keydown", e => {
     if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
-    const i = TABS.indexOf(location.hash.slice(1)), n = (i + (e.key === "ArrowRight" ? 1 : TABS.length - 1)) % TABS.length;
-    e.preventDefault(); showTab(TABS[n], true);
+    const T = open_(), i = T.indexOf(location.hash.slice(1)), n = (i + (e.key === "ArrowRight" ? 1 : T.length - 1)) % T.length;
+    e.preventDefault(); showTab(T[n], true);
   });
   window.addEventListener("hashchange", () => showTab(location.hash.slice(1)));
   // Buttons on the Overview that do the same as the ones in the other tabs.
@@ -918,7 +1030,7 @@
     if (e.key !== "/" || $("app").hidden || document.querySelector("dialog[open]") || /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
     e.preventDefault(); showTab("orders"); $("q").focus();
   });
-  window.addEventListener("beforeunload", e => { if (setDirty) { e.preventDefault(); e.returnValue = ""; } });
+  window.addEventListener("beforeunload", e => { if (setDirty || siteDirty) { e.preventDefault(); e.returnValue = ""; } });
 
   function badges() {
     if (!data) return;

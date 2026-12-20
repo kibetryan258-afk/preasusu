@@ -1,7 +1,7 @@
 // NOCTRA Act 1 tickets (17 April 2027): the page's API. Logic lives in _act1.js.
 // Prices and caps live on the server; the browser never decides what a ticket costs.
 import { loadSite } from "./_site.js";
-import { MAX_QTY, json, readJson, save, tierOfCode, isCrewCode, readCrew, crewScan, stats, loadSettings, countUsed, paymentsMode, checkOrder, issue, findByRef, staffOf } from "./_act1.js";
+import { MAX_QTY, json, readJson, save, tierOfCode, isCrewCode, readCrew, crewScan, stats, loadSettings, countUsed, paymentsMode, checkOrder, issue, findByRef, staffOf, can } from "./_act1.js";
 
 const nameOf = (cfg, tier) => (cfg.tiers[tier] || {}).name || tier;
 
@@ -10,7 +10,9 @@ export async function GET(req) {
   const code = u.searchParams.get("code");
   try {
     if (u.searchParams.has("admin")) {
-      if (!(await staffOf(req))) return json({ error: "Wrong key." }, 401);
+      const me = await staffOf(req);
+      if (!me) return json({ error: "Wrong key." }, 401);
+      if (!can(me, "door", "find")) return json({ error: "Your login can't use the door scanner." }, 403);
       const s = await stats();
       const revenue = s.tiers.reduce((a, t) => a + t.sold * t.price, 0);
       return json({ ...s, used: await countUsed(), revenue, payments: paymentsMode() });
@@ -21,7 +23,9 @@ export async function GET(req) {
       return json(found);
     }
     if (code && isCrewCode(code)) {
-      if (!(await staffOf(req))) return json({ error: "Wrong key." }, 401);
+      const me = await staffOf(req);
+      if (!me) return json({ error: "Wrong key." }, 401);
+      if (!can(me, "door", "crew", "find")) return json({ error: "Your login can't look up crew passes." }, 403);
       const r = await readCrew(code);
       if (!r) return json({ error: "Crew pass not found." }, 404);
       return json({ crew: true, code: r.code, tierName: "Crew", name: r.name, role: r.role || "", email: r.email || "", phone: r.phone || "", lastScan: r.lastScan || null, scans: r.scans || 0, voidAt: r.revokedAt || null });
@@ -55,7 +59,9 @@ export async function POST(req) {
   try { body = await req.json(); } catch { return json({ error: "Bad request." }, 400); }
   try {
     if (body.action === "checkin") {
-      if (!(await staffOf(req))) return json({ error: "Wrong key." }, 401);
+      const me = await staffOf(req);
+      if (!me) return json({ error: "Wrong key." }, 401);
+      if (!can(me, "door", "edit")) return json({ error: "Your login can't let people in." }, 403);
       if (isCrewCode(body.code)) return json(...await crewScan(body.code));
       const cfg = await loadSettings();
       const tier = tierOfCode(body.code, cfg);
