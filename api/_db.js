@@ -157,6 +157,19 @@ export async function addStaff({ name, email, password, perms }) {
   await (await sql()).execute({ sql: "INSERT INTO users (id, email, name, pass, created_at, role, perms) VALUES (?, ?, ?, ?, ?, ?, ?)", args: [id, email, name, await hashPassword(password), new Date().toISOString(), roleFor(perms), JSON.stringify(perms)] });
   return id;
 }
+// True while no staff login exists at all: /staff/ then offers to make the first admin.
+export async function noStaffYet() {
+  const r = await (await sql()).execute("SELECT 1 FROM users WHERE role IS NOT NULL LIMIT 1");
+  return !r.rows.length;
+}
+// Makes the first admin login, only if there is still no staff login. Returns the new id, or null if
+// someone already exists (the check and the insert are one statement, so two people can't both do it).
+export async function addFirstAdmin({ name, email, password }) {
+  const id = "u_" + crypto.randomBytes(9).toString("base64url");
+  const r = await (await sql()).execute({ sql: "INSERT INTO users (id, email, name, pass, created_at, role, perms) SELECT ?, ?, ?, ?, ?, 'admin', ? WHERE NOT EXISTS (SELECT 1 FROM users WHERE role IS NOT NULL)",
+    args: [id, email, name, await hashPassword(password), new Date().toISOString(), JSON.stringify(ALL_PERMS)] });
+  return r.rowsAffected ? id : null;
+}
 export async function setPerms(id, perms) {
   await (await sql()).execute({ sql: "UPDATE users SET role = ?, perms = ? WHERE id = ?", args: [roleFor(perms), JSON.stringify(perms), id] });
 }

@@ -156,16 +156,14 @@
 <div class="wrap">
   <header>
     <h1>NOCTRA <span>Act 1</span> · Tickets</h1>
-    <div class="links" id="links" hidden><span id="mode"></span><a href="/">Main site</a><a href="/act1/door/" id="go-door">Door</a><a href="/act1/" target="_blank" rel="noopener">Ticket page</a><a href="#" id="out">Lock</a></div>
+    <div class="links" id="links" hidden><span id="mode"></span><a href="/">Main site</a><a href="/act1/door/" id="go-door">Door</a><a href="/act1/" target="_blank" rel="noopener">Ticket page</a><a href="#" id="out">Log out</a></div>
   </header>
 
-  <form class="card" id="login">
-    <label for="key">Admin key</label>
-    <input id="key" type="password" autocomplete="current-password" required>
-    <div class="row"><button type="submit">Open</button></div>
+  <div class="card" id="login" hidden>
+    <p class="count" style="margin-top:0">Log in with your staff account to use the admin page.</p>
+    <div class="row"><a href="/staff/?next=/act1/admin/" id="golog" style="flex:1;text-align:center;text-decoration:none;font-weight:700;font-size:13px;letter-spacing:.06em;text-transform:uppercase;background:var(--red);color:#fff;border-radius:9px;padding:14px">Log in</a></div>
     <p class="msg" id="lmsg"></p>
-    <p class="count" style="margin-top:12px;text-align:center"><a href="/staff/?next=/act1/admin/" style="color:var(--bone)">Log in with your staff account</a></p>
-  </form>
+  </div>
 
   <nav class="tabs" id="tabs" role="tablist" aria-label="Admin sections" hidden>
     <button type="button" role="tab" data-tab="overview">Overview</button>
@@ -405,14 +403,13 @@
 <script>
 (() => {
   const $ = id => document.getElementById(id);
-  const KEY = "noctra-door-key"; // same login as the door page
-  let key = sessionStorage.getItem(KEY) || "";
   let data = null, timer = null;
-  let staff = null; // the staff login this page was opened with, if not the key
-  const why = () => key ? "Wrong key." : staff ? "Your login ran out. Log in again." : "";
+  let staff = null; // the staff login this page was opened with
+  const why = () => staff ? "Your login ran out. Log in again." : "";
+  sessionStorage.removeItem("noctra-door-key"); // left over from the old admin key
   const EMAILJS = { service_id: "service_mpqcaof", template_id: "template_3bs7mzr", user_id: "OqswkUe3C76QUq_Ks" };
   const money = n => "KSh " + Number(n || 0).toLocaleString("en-KE");
-  // What this login may do (the admin key may do everything).
+  // What this login may do.
   const can = (...p) => !!data && p.some(x => ((data.me && data.me.perms) || []).includes(x));
   const when = t => t ? new Date(t).toLocaleString("en-KE", { timeZone: "Africa/Nairobi", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -420,7 +417,7 @@
   function toast(m) { const t = $("toast"); t.textContent = m; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 3200); }
 
   async function api(url, opt = {}) {
-    opt.headers = Object.assign({ "x-admin-key": key, "content-type": "application/json" }, opt.headers || {});
+    opt.headers = Object.assign({ "content-type": "application/json" }, opt.headers || {});
     opt.cache = "no-store";
     let r, d = {};
     try { r = await fetch(url, opt); d = await r.json().catch(() => ({})); }
@@ -1076,29 +1073,25 @@
     });
   }
   function lock(m) {
-    key = ""; staff = null; data = null; sessionStorage.removeItem(KEY); clearInterval(timer);
+    staff = null; data = null; clearInterval(timer);
     $("app").hidden = true; $("links").hidden = true; $("tabs").hidden = true; $("login").hidden = false; $("lmsg").textContent = m || "";
   }
   async function open() {
     if (!(await load())) return;
-    if (key) sessionStorage.setItem(KEY, key);
-    staff = data.me && data.me.via === "login" ? data.me : null;
-    $("out").textContent = staff ? "Log out " + String(staff.name).split(" ")[0] : "Lock";
+    staff = data.me;
+    $("out").textContent = "Log out " + String(staff.name || "").split(" ")[0];
     $("login").hidden = true; $("app").hidden = false; $("links").hidden = false; $("tabs").hidden = false;
     showTab(location.hash.slice(1));
     clearInterval(timer); timer = setInterval(() => { if (!document.hidden && !document.querySelector("dialog[open]")) load(); }, 30000);
   }
-  $("login").addEventListener("submit", e => { e.preventDefault(); key = $("key").value; $("lmsg").textContent = ""; open(); });
   $("out").onclick = e => {
     e.preventDefault();
-    if (staff) fetch("/api/account", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "logout" }) }).catch(() => {});
-    lock("");
+    fetch("/api/account", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "logout" }) }).catch(() => {}).then(() => lock("Logged out."));
   };
   $("refresh").onclick = () => load().then(ok => ok && toast("Up to date"));
   ["q", "ft", "fs"].forEach(id => $(id).addEventListener("input", () => data && renderOrders()));
-  // Opens straight away with the saved key, or with a staff login on this computer.
-  if (key) open();
-  else fetch("/api/account", { cache: "no-store", credentials: "same-origin" }).then(r => r.json()).then(d => { if (d && d.user && !key) { staff = d.user; open(); } }).catch(() => {});
+  // Opens with the staff login on this computer; otherwise shows the Log in button.
+  open().then(() => { if (!data && $("login").hidden) lock(""); });
 })();
 </script>
 </body>

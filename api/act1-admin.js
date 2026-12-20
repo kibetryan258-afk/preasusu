@@ -1,4 +1,4 @@
-// NOCTRA Act 1 ticket admin. Needs the ADMIN_KEY in the x-admin-key header, or a staff login with the admin role.
+// NOCTRA Act 1 ticket admin. Needs a staff login (made at /staff/) with the permission each action asks for.
 // GET  -> every order with its tickets, check-ins and cancellations, plus totals.
 // POST -> { action: "uncheckin" | "void" | "unvoid" | "comp" | "edit" | "retier"
 //            | "settings" | "type_add" | "type_delete" | "crew_add" | "crew_revoke" | "crew_restore"
@@ -91,7 +91,7 @@ export async function POST(req) {
   if (!can(me, need)) return json({ error: "Your login doesn't have " + PERMS[need] + " access. Ask someone with Staff logins access." }, 403);
   try {
     if (b.action === "site") {
-      const r = await saveSite(b, me.name || me.email || "admin key");
+      const r = await saveSite(b, me.name || me.email);
       if (r.error) return json({ error: r.error }, 400);
       return json({ ok: true, site: r.site });
     }
@@ -324,8 +324,8 @@ async function staffAction(b, me) {
   const u = await getStaff(b.id);
   if (!u) return [{ error: "Staff login not found." }, 404];
   const self = me.via === "login" && me.id === String(u.id);
-  // Stops an admin locking themselves out by accident. The admin key can always do it.
-  if (self && b.action !== "staff_password") return [{ error: "You can't change your own access. Ask another admin, or use the admin key." }, 409];
+  // Stops anyone locking themselves out by accident: there is no master key to get back in.
+  if (self && b.action !== "staff_password") return [{ error: "You can't change your own access. Ask another person with Staff logins access." }, 409];
   if (b.action === "staff_perms" || b.action === "staff_role") {
     // staff_role (older pages): "admin" = everything, "door" = scanner only.
     const perms = b.action === "staff_role" ? (b.role === "admin" ? ALL_PERMS.slice() : b.role === "door" ? ["door"] : []) : permsIn(b);

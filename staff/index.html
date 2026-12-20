@@ -77,6 +77,21 @@
     </div>
   </section>
 
+  <!-- first run: no staff login exists yet -->
+  <section id="setup" hidden>
+    <h1>Create the first admin</h1>
+    <p class="sub">There are no staff logins yet. Make yours now: it can do everything, and you add the rest of the crew from the admin page. This form disappears for good once one login exists.</p>
+    <div class="auth">
+      <form class="card" id="setupform" novalidate>
+        <label for="s-name">Your name</label><input id="s-name" autocomplete="name" required maxlength="60">
+        <label for="s-email">Email (you log in with this)</label><input id="s-email" type="email" autocomplete="username" required maxlength="120">
+        <label for="s-pass">Password (10 or more characters)</label><input id="s-pass" type="password" autocomplete="new-password" required minlength="10" maxlength="200">
+        <button type="submit" id="s-go">Create admin login</button>
+        <p class="msg" id="s-msg" role="alert"></p>
+      </form>
+    </div>
+  </section>
+
   <!-- logged in -->
   <section id="in" hidden>
     <div class="me">
@@ -137,8 +152,8 @@
   async function load() {
     const { r, d } = await call("GET");
     if (!r.ok) { $("loading").textContent = d.error || "Couldn't load. Refresh to try again."; $("loading").className = "msg err"; return; }
-    if (d.enabled === false) { $("loading").innerHTML = 'Staff logins aren\'t switched on yet. Use the admin key on the <a href="/act1/admin/">admin page</a>.'; return; }
-    if (d.user) showIn(d.user); else showOut();
+    if (d.enabled === false) { $("loading").textContent = "Staff logins aren't switched on yet: the database isn't connected in Vercel."; return; }
+    if (d.user) showIn(d.user); else if (d.setup) { $("loading").hidden = true; $("setup").hidden = false; $("s-name").focus(); } else showOut();
   }
 
   $("login").addEventListener("submit", async e => {
@@ -150,6 +165,19 @@
     $("l-pass").value = "";
     // Back to the page that sent them here, if their login may use it.
     if (next && canGo(d.user, next)) { location.href = next; return; }
+    showIn(d.user);
+  });
+  $("setupform").addEventListener("submit", async e => {
+    e.preventDefault(); const m = $("s-msg"); m.className = "msg"; m.textContent = "";
+    $("s-go").disabled = true;
+    const { r, d } = await call("POST", { action: "setup", name: $("s-name").value, email: $("s-email").value, password: $("s-pass").value });
+    $("s-go").disabled = false;
+    if (!r.ok) {
+      m.className = "msg err"; m.textContent = d.error || "Couldn't create the login.";
+      if (r.status === 409) { $("setup").hidden = true; showOut(); }
+      return;
+    }
+    $("s-pass").value = ""; $("setup").hidden = true;
     showIn(d.user);
   });
   $("logout").onclick = async () => {

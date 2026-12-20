@@ -51,13 +51,11 @@
 <div class="wrap">
   <h1>NOCTRA <span>Act 1</span> · Door</h1>
 
-  <form class="card" id="login">
-    <label for="key">Admin key</label>
-    <input id="key" type="password" autocomplete="current-password" required>
-    <div class="row"><button type="submit">Open the door</button></div>
+  <div class="card" id="login" hidden>
+    <p style="margin:0 0 12px;font-size:14px;color:var(--steel)">Log in with your staff account to open the door scanner.</p>
+    <div class="row"><a href="/staff/?next=/act1/door/" style="flex:1;text-align:center;text-decoration:none;font-weight:700;letter-spacing:.06em;text-transform:uppercase;background:var(--red);color:#fff;border-radius:10px;padding:14px">Log in</a></div>
     <p class="msg" id="lmsg"></p>
-    <p style="margin-top:12px;font-size:13px;text-align:center"><a href="/staff/?next=/act1/door/" style="color:var(--bone)">Log in with your staff account</a></p>
-  </form>
+  </div>
 
   <div id="app" hidden>
     <button type="button" class="scanbtn" id="scan">Scan tickets</button>
@@ -85,14 +83,13 @@
 <script>
 (() => {
   const $ = id => document.getElementById(id);
-  const KEY = "noctra-door-key";
-  let key = sessionStorage.getItem(KEY) || "";
-  let staff = null; // the staff login on this phone, if the door was opened with one
-  const why = () => key ? "Wrong key." : staff ? "Your login ran out. Log in again." : "";
+  let staff = null; // the staff login on this phone
+  const why = () => staff ? "Your login ran out. Log in again." : "";
+  sessionStorage.removeItem("noctra-door-key"); // left over from the old admin key
   const money = n => "KSh " + Number(n).toLocaleString("en-KE");
 
   async function api(url, opt = {}) {
-    opt.headers = Object.assign({ "x-admin-key": key, "content-type": "application/json" }, opt.headers || {});
+    opt.headers = Object.assign({ "content-type": "application/json" }, opt.headers || {});
     opt.cache = "no-store";
     let r;
     try { r = await fetch(url, opt); } catch { return { r: { ok: false, status: 0 }, d: { error: "No connection. Try again." } }; }
@@ -102,6 +99,7 @@
   async function loadStats() {
     const { r, d } = await api("/api/tickets?admin=1");
     if (r.status === 401) { lock(why()); return false; }
+    if (r.status === 403) { lock(d.error || "Your login can't use the door scanner."); return false; }
     if (!r.ok) { $("stats").textContent = d.error || "Couldn't load."; return true; }
     const s = $("stats"); s.textContent = "";
     const add = (k, v) => { const div = document.createElement("div"); const b = document.createElement("b"); b.textContent = v; div.append(b, k); s.appendChild(div); };
@@ -116,10 +114,10 @@
     lines.filter(Boolean).forEach(l => { const p = document.createElement("div"); p.textContent = l; el.appendChild(p); });
   }
   const when = t => t ? new Date(t).toLocaleString("en-KE", { timeZone: "Africa/Nairobi", dateStyle: "medium", timeStyle: "short" }) : "";
-  function lock(m) { key = ""; staff = null; sessionStorage.removeItem(KEY); $("app").hidden = true; $("login").hidden = false; $("lmsg").textContent = m || ""; }
+  function lock(m) { staff = null; $("app").hidden = true; $("login").hidden = false; $("lmsg").textContent = m || ""; }
   function opened() {
     $("login").hidden = true; $("app").hidden = false;
-    $("out").textContent = staff ? "Log out" : "Lock";
+    $("out").textContent = "Log out";
     $("whoami").hidden = !staff; $("whoami").textContent = staff ? "Logged in as " + staff.name : "";
   }
   async function whoIsIn() {
@@ -127,10 +125,6 @@
     catch { return null; }
   }
 
-  $("login").addEventListener("submit", async e => {
-    e.preventDefault(); key = $("key").value; $("lmsg").textContent = "";
-    if (await loadStats()) { sessionStorage.setItem(KEY, key); staff = null; opened(); $("code").focus(); }
-  });
   $("check").addEventListener("submit", async e => {
     e.preventDefault();
     const code = $("code").value.trim().toUpperCase(); if (!code) return;
@@ -156,8 +150,7 @@
   $("refresh").onclick = loadStats;
   $("out").onclick = () => {
     stopScan();
-    if (staff) fetch("/api/account", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "logout" }) }).catch(() => {});
-    lock("");
+    fetch("/api/account", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "logout" }) }).catch(() => {}).then(() => lock("Logged out."));
   };
 
   // ---------- QR scanner ----------
@@ -276,9 +269,10 @@
     $("torch").textContent = torchOn ? "Light off" : "Light";
   };
   document.addEventListener("visibilitychange", () => { if (document.hidden && running) stopScan(); });
-  // Opens straight away with the saved key, or with a staff login on this phone.
+  // Opens with the staff login on this phone; otherwise shows the Log in button.
   (async () => {
-    if (!key) { staff = await whoIsIn(); if (!staff) return; }
+    staff = await whoIsIn();
+    if (!staff) return lock("");
     if (await loadStats()) opened();
   })();
 })();

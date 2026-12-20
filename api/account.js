@@ -1,15 +1,16 @@
 // Staff logins (Turso): log in, log out, change your own password.
-// GET  -> { user: { name, email, role }, enabled } for the logged-in browser, or { user: null }
-// POST -> { action: "login" | "logout" | "password", ... }
-// There is no sign-up here: an admin adds staff on the admin page (see act1-admin.js).
-import { dbConfigured, sql, checkPassword, DUMMY_HASH, ROLES, permsOf, newSession, currentUser, endSession, sessionCookie, clearCookie, limited, hit, clearHits, setPassword } from "./_db.js";
+// GET  -> { user: { name, email, role, perms }, enabled, setup } for the logged-in browser, or { user: null }
+// POST -> { action: "login" | "logout" | "password" | "setup", ... }
+// No sign-up: people with Staff logins access add staff on the admin page. The one exception is
+// "setup", which makes the very first admin while no staff login exists at all.
+import { dbConfigured, sql, checkPassword, DUMMY_HASH, ROLES, permsOf, noStaffYet, addFirstAdmin, newSession, currentUser, endSession, sessionCookie, clearCookie, limited, hit, clearHits, setPassword } from "./_db.js";
 
 const reply = (data, status = 200, cookie) => {
   const headers = { "content-type": "application/json", "cache-control": "no-store" };
   if (cookie) headers["set-cookie"] = cookie;
   return new Response(JSON.stringify(data), { status, headers });
 };
-const OFF = () => reply({ error: "Staff logins aren't switched on yet. Use the admin key." }, 503);
+const OFF = () => reply({ error: "Staff logins aren't switched on yet: the database isn't connected in Vercel." }, 503);
 const clean = (s, n) => String(s || "").replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, n);
 const ipOf = req => String(req.headers.get("x-forwarded-for") || req.headers.get("x-real-ip") || "local").split(",")[0].trim().slice(0, 64);
 const MIN = 60e3;
@@ -28,7 +29,7 @@ export async function GET(req) {
   }
   try {
     const user = await currentUser(req);
-    return reply({ user: user ? view(user) : null, enabled: true });
+    return reply({ user: user ? view(user) : null, enabled: true, setup: user ? false : await noStaffYet() });
   } catch (e) {
     console.error("staff GET failed:", why(e));
     return reply({ error: "Couldn't check your login. Try again in a minute." }, 503);
@@ -54,6 +55,20 @@ export async function POST(req) {
       if (!u || !good || u.disabled_at || !ROLES.includes(String(u.role)) || !permsOf(String(u.role), u.perms).length) { await hit(ek, 15 * MIN); await hit(ik, 15 * MIN); return reply({ error: "Wrong email or password." }, 401); }
       await clearHits(ek);
       return reply({ ok: true, user: { name: String(u.name), email: String(u.email), role: String(u.role), perms: permsOf(String(u.role), u.perms) } }, 200, sessionCookie(await newSession(String(u.id))));
+    }
+
+    if (b.action === "setup") {
+      if (await limited("setup:" + ip, 10, 15 * MIN)) return reply({ error: "Too many tries. Wait 15 minutes, then try again." }, 429);
+      await hit("setup:" + ip, 15 * MIN);
+      const name = clean(b.name, 60), email = clean(b.email, 120).toLowerCase(), pw = String(b.password || "");
+      if (name.length < 2) return reply({ error: "Enter your name." }, 400);
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return reply({ error: "Enter a valid email." }, 400);
+      if (pw.length < 10) return reply({ error: "Use at least 10 characters for the password." }, 400);
+      if (pw.length > 200) return reply({ error: "That password is too long." }, 400);
+      const id = await addFirstAdmin({ name, email, password: pw });
+      if (!id) return reply({ error: "The first admin has already been made. Log in instead." }, 409);
+      console.log("first admin login made:", email.replace(/^(.).*@/, "$1***@"));
+      return reply({ ok: true, user: { name, email, role: "admin", perms: permsOf("admin") } }, 200, sessionCookie(await newSession(id)));
     }
 
     if (b.action === "logout") {

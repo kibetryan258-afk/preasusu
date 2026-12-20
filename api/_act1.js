@@ -11,7 +11,7 @@
 //   site/settings.json               the main site's countdown, ticket sales open/closed, shop on/off (see _site.js)
 // Tickets used to live in Vercel Blob; that store was suspended, so nothing could be saved after a payment.
 import crypto from "node:crypto";
-import { currentUser, ALL_PERMS, getDoc, putDoc, delDoc, listDocs, countDocs } from "./_db.js";
+import { currentUser, getDoc, putDoc, delDoc, listDocs, countDocs } from "./_db.js";
 import { mailConfigured, sendTickets } from "./_mail.js";
 
 // Starting values. Staff change prices, numbers on sale and dates on the admin page (act1/settings.json).
@@ -56,16 +56,9 @@ export const listAll = (prefix, withData = false) => listDocs(prefix, withData);
 const countPrefix = prefix => countDocs(prefix);
 export const remove = p => delDoc(p);
 
-export function adminOk(req) {
-  const k = req.headers.get("x-admin-key") || "";
-  const want = process.env.ADMIN_KEY || "";
-  if (!want || k.length !== want.length) return false;
-  return crypto.timingSafeEqual(Buffer.from(k), Buffer.from(want));
-}
-// Who is asking, with what they may do ({ perms }), or null. The admin key may do everything.
-// Logins only count on GETs and JSON posts, so a form on another site can't use someone's login.
+// Who is asking (a staff login), with what they may do ({ perms }), or null. There is no master key:
+// everyone logs in at /staff/. Logins only count on GETs and JSON posts, so a form on another site can't use them.
 export async function staffOf(req) {
-  if (adminOk(req)) return { role: "admin", via: "key", perms: ALL_PERMS.slice() };
   if (req.method !== "GET" && !String(req.headers.get("content-type") || "").includes("application/json")) return null;
   try {
     const u = await currentUser(req);
