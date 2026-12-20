@@ -29,7 +29,7 @@ const NEEDS = {
   uncheckin: "edit", void: "edit", unvoid: "edit", edit: "edit", retier: "edit", resend: "edit",
   comp: "guests",
   settings: "settings", type_add: "settings", type_delete: "settings",
-  crew_add: "crew", crew_revoke: "crew", crew_restore: "crew", crew_email: "crew",
+  crew_add: "crew", crew_revoke: "crew", crew_restore: "crew", crew_email: "crew", crew_email_many: "crew",
   mail_test: "settings",
   site: "site",
 };
@@ -43,7 +43,7 @@ export async function GET(req) {
     const [refBlobs, usedBlobs, voidBlobs, crewBlobs, s] = await Promise.all([listAll("act1/refs/", true), listAll("act1/used/"), listAll("act1/void/", true), listAll("act1/crew/", true), stats(cfg)]);
     const nowPrice = Object.fromEntries(s.tiers.map(t => [t.id, t.price]));
     const crew = crewBlobs.map(b => b.data).filter(Boolean)
-      .map(c => ({ code: c.code, name: c.name, role: c.role || "", email: c.email || "", phone: c.phone || "", note: c.note || "", at: c.at, lastScan: c.lastScan || null, scans: c.scans || 0, revokedAt: c.revokedAt || null, revokeReason: c.revokeReason || "" }))
+      .map(c => ({ code: c.code, name: c.name, role: c.role || "", email: c.email || "", phone: c.phone || "", note: c.note || "", at: c.at, lastScan: c.lastScan || null, scans: c.scans || 0, revokedAt: c.revokedAt || null, revokeReason: c.revokeReason || "", emailedAt: c.emailedAt || null }))
       .sort((a, b) => String(b.at).localeCompare(String(a.at)));
     const used = new Map(usedBlobs.map(b => [codeOf(b.pathname), iso(b.uploadedAt)]));
     const voidRecs = voidBlobs.map(b => b.data);
@@ -122,6 +122,7 @@ export async function POST(req) {
     if (b.action === "crew_add") return json(...await crewAdd(b));
     if (b.action === "resend") return json(...await resend(b));
     if (b.action === "crew_email") return json(...await crewEmail(b));
+    if (b.action === "crew_email_many") return json(...await crewEmailMany(b));
     if (b.action === "mail_test") return json(...await mailTest(b));
     if (b.action === "crew_revoke" || b.action === "crew_restore") {
       if (!isCrewCode(b.code)) return json({ error: "Not a crew pass code." }, 400);
@@ -229,7 +230,25 @@ async function crewEmail(b) {
   if (!c.email) return [{ error: "This pass has no email." }, 400];
   const r = await sendCrew({ to: c.email, name: c.name, role: c.role, code: c.code, noQr: isAdminRole(c.role) });
   if (!r.sent) return [{ error: "The email didn't send. " + ((r.errors || []).join(" · ") || "Try again in a minute.") }, 502];
+  await saveCrew({ ...c, emailedAt: new Date().toISOString() });
   return [{ ok: true, to: c.email }, 200];
+}
+// Emails several crew passes at once (the ticked ones). The page sends a few codes per call, so a big
+// crew doesn't run past the time limit. Revoked passes and ones without an email are skipped.
+async function crewEmailMany(b) {
+  if (!mailConfigured()) return [{ error: "Server email isn't set up, so passes can only be emailed one by one.", fallback: true }, 503];
+  const codes = [...new Set((Array.isArray(b.codes) ? b.codes : []).map(c => String(c || "").toUpperCase().trim()).filter(isCrewCode))].slice(0, 10);
+  if (!codes.length) return [{ error: "Tick at least one crew pass." }, 400];
+  const sent = [], skipped = [], failed = [];
+  for (const code of codes) {
+    const c = await readCrew(code);
+    if (!c || c.revokedAt || !c.email) { skipped.push({ code, name: c ? c.name : code, why: !c ? "not found" : c.revokedAt ? "revoked" : "no email" }); continue; }
+    const r = await sendCrew({ to: c.email, name: c.name, role: c.role, code: c.code, noQr: isAdminRole(c.role) });
+    if (!r.sent) { failed.push({ code, name: c.name, why: (r.errors || []).join(" · ") || "didn't send" }); continue; }
+    await saveCrew({ ...c, emailedAt: new Date().toISOString() });
+    sent.push({ code, name: c.name, to: c.email });
+  }
+  return [{ ok: true, sent, skipped, failed }, 200];
 }
 
 // Changes the name, email, phone or note on an order and on each of its tickets.

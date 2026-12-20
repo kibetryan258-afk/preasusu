@@ -135,6 +135,14 @@
   .joinh { font-size:15px; letter-spacing:.06em; text-transform:uppercase; margin:6px 0 4px; }
   .joinh span { color:var(--amber, #d9a441); }
   .order.ask { border-color:rgba(217,164,65,.55); }
+  .pickbar { display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin:6px 0 10px; padding:10px 14px; border:1px solid var(--line); border-radius:12px; background:rgba(255,255,255,.02); }
+  .pickbar .pickall { display:flex; align-items:center; gap:8px; margin:0; text-transform:none; letter-spacing:0; font-size:14px; color:var(--bone); cursor:pointer; }
+  .pickbar input, .order .pick input { width:18px; height:18px; accent-color:var(--red); }
+  .pickbar .linkish { background:none; border:0; padding:0; color:var(--bone); font:inherit; font-size:13px; text-decoration:underline; text-underline-offset:3px; cursor:pointer; letter-spacing:0; text-transform:none; font-weight:500; }
+  .pickbar .pk-n { color:var(--steel); font-size:13px; flex:1; }
+  .order .pick { display:inline-flex; align-items:center; margin:0 10px 0 0; vertical-align:-3px; cursor:pointer; }
+  .order.picked { border-color:var(--red); }
+  .sentpill { color:#7ee2a0; }
   .drow { display:flex; gap:10px; margin-top:16px; justify-content:flex-end; flex-wrap:wrap; }
   .codes { font:700 16px ui-monospace, Menlo, Consolas, monospace; letter-spacing:.08em; background:var(--night); border-radius:10px; padding:12px; margin-top:10px; white-space:pre-wrap; }
   #toast { position:fixed; left:50%; bottom:22px; transform:translateX(-50%); background:var(--bone); color:var(--night); font-weight:600; font-size:14px; padding:11px 16px; border-radius:10px; box-shadow:0 8px 30px rgba(0,0,0,.4); z-index:9; max-width:calc(100% - 30px); }
@@ -382,6 +390,13 @@
       <button type="button" id="addcrew">+ Crew pass</button>
     </div>
     <p class="count" id="crewcount"></p>
+    <div class="pickbar" id="pickbar">
+      <label class="pickall"><input type="checkbox" id="pk-all"> <span>Tick all</span></label>
+      <button type="button" class="linkish" id="pk-new">Tick not emailed yet</button>
+      <span class="pk-n" id="pk-n"></span>
+      <button type="button" id="pk-send" disabled>Email ticked passes</button>
+    </div>
+    <p class="msg" id="pk-msg"></p>
     <div class="orders" id="crewlist"></div>
    </section>
 
@@ -916,21 +931,72 @@
   });
 
   // ---------- crew passes ----------
+  // Ticking passes to email together. Only active passes with an email can be ticked.
+  const picked = new Set();
+  const pickable = c => !c.revokedAt && !!c.email;
+  let crewShown = [];
+  function pickState() {
+    const all = data.crew || [], ok = new Set(all.filter(pickable).map(c => c.code));
+    [...picked].forEach(c => { if (!ok.has(c)) picked.delete(c); });
+    const shown = crewShown.filter(pickable), n = picked.size;
+    $("pickbar").hidden = !ok.size;
+    $("pk-all").checked = shown.length > 0 && shown.every(c => picked.has(c.code));
+    $("pk-all").indeterminate = !$("pk-all").checked && shown.some(c => picked.has(c.code));
+    const notYet = all.filter(c => pickable(c) && !c.emailedAt).length;
+    $("pk-new").textContent = "Tick not emailed yet (" + notYet + ")"; $("pk-new").disabled = !notYet;
+    $("pk-n").textContent = n ? n + " ticked" : ok.size + " pass" + (ok.size === 1 ? "" : "es") + " with an email";
+    $("pk-send").disabled = !n || sendingPasses;
+    $("pk-send").textContent = n ? "Email " + n + " pass" + (n === 1 ? "" : "es") : "Email ticked passes";
+  }
+  $("pk-all").onchange = () => { crewShown.filter(pickable).forEach(c => $("pk-all").checked ? picked.add(c.code) : picked.delete(c.code)); renderCrew(); };
+  $("pk-new").onclick = () => { picked.clear(); (data.crew || []).filter(c => pickable(c) && !c.emailedAt).forEach(c => picked.add(c.code)); renderCrew(); };
+  let sendingPasses = false;
+  $("pk-send").onclick = async () => {
+    const codes = [...picked], m = $("pk-msg");
+    if (!codes.length) return;
+    if (!data.summary.mail) { m.className = "msg err"; m.textContent = "Server email isn't set up, so passes can only be emailed one by one (Email pass on each card)."; return; }
+    if (!confirm("Email " + codes.length + " crew pass" + (codes.length === 1 ? "" : "es") + " now? Each person gets their own pass.")) return;
+    sendingPasses = true; pickState();
+    const sent = [], skipped = [], failed = [];
+    for (let i = 0; i < codes.length; i += 5) {
+      m.className = "msg"; m.textContent = "Sending " + Math.min(i + 5, codes.length) + " of " + codes.length + "…";
+      const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify({ action: "crew_email_many", codes: codes.slice(i, i + 5) }) });
+      if (!r.ok) { failed.push(...codes.slice(i).map(code => ({ code, name: code, why: d.error || "didn't send" }))); break; }
+      sent.push(...d.sent); skipped.push(...d.skipped); failed.push(...d.failed);
+      d.sent.forEach(x => picked.delete(x.code));
+    }
+    sendingPasses = false;
+    m.className = failed.length ? "msg err" : "msg ok";
+    m.textContent = "Emailed " + sent.length + " pass" + (sent.length === 1 ? "" : "es") + "." +
+      (skipped.length ? " Skipped " + skipped.length + " (" + skipped.map(x => x.name + ": " + x.why).join(", ") + ")." : "") +
+      (failed.length ? " Didn't send " + failed.length + ": " + failed.map(x => x.name).join(", ") + ". They're still ticked: try again. " + (failed[0].why || "") : "");
+    toast("Emailed " + sent.length + " pass" + (sent.length === 1 ? "" : "es"));
+    await load();
+  };
   function renderCrew() {
     const all = data.crew || [], q = $("cq").value.trim().toLowerCase(), box = $("crewlist");
     const list = all.filter(c => !q || [c.name, c.role, c.code, c.email, c.note].some(v => String(v || "").toLowerCase().includes(q)));
+    crewShown = list;
     const active = all.filter(c => !c.revokedAt);
     $("crewcount").textContent = active.length + " active pass" + (active.length === 1 ? "" : "es") + " · " + active.filter(c => c.scans).length + " scanned in" + (all.length > active.length ? " · " + (all.length - active.length) + " revoked" : "");
     box.textContent = "";
+    pickState();
     if (!list.length) { box.appendChild(el("div", "card empty", all.length ? "Nothing matches." : "No crew passes yet. Make one for each person working the night.")); return; }
     list.forEach(c => {
       const card = el("div", "order"), head = el("div", "head"), who = el("div", "who"), meta = el("div", "meta");
       const nm = el("b", null, c.name + " ");
       nm.appendChild(el("span", "pill " + (c.revokedAt ? "p-void" : "p-crew"), c.revokedAt ? "Revoked" : (c.role || "Crew")));
+      if (pickable(c)) {
+        const lab = el("label", "pick"), cb = el("input"); cb.type = "checkbox"; cb.checked = picked.has(c.code);
+        cb.setAttribute("aria-label", "Tick " + c.name + " to email their pass");
+        cb.onchange = () => { cb.checked ? picked.add(c.code) : picked.delete(c.code); card.classList.toggle("picked", cb.checked); pickState(); };
+        lab.appendChild(cb); who.appendChild(lab); card.classList.toggle("picked", cb.checked);
+      }
       who.append(nm);
       if (c.email) who.appendChild(el("div", null, c.email));
       if (c.phone) who.appendChild(el("div", null, c.phone));
       if (c.note) who.appendChild(el("div", null, "“" + c.note + "”"));
+      if (c.emailedAt && !c.revokedAt) who.appendChild(el("div", "sentpill", "✓ Pass emailed " + when(c.emailedAt)));
       meta.append(el("b", null, c.code), el("div", null, c.revokedAt ? "Revoked " + when(c.revokedAt) + (c.revokeReason ? " · " + c.revokeReason : "") : c.scans ? "Last in " + when(c.lastScan) + " · " + c.scans + " scan" + (c.scans === 1 ? "" : "s") : "Not scanned yet"), el("div", null, "Made " + when(c.at)));
       head.append(who, meta); card.appendChild(head);
       const foot = el("div", "ofoot");
@@ -966,7 +1032,7 @@
     if (data.summary.mail) {
       const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify({ action: "crew_email", code: c.code }) });
       b.disabled = false;
-      if (r.ok) return toast("Sent to " + c.email);
+      if (r.ok) { toast("Sent to " + c.email); load(); return; }
       if (!d.fallback) return d.error && d.error.length > 60 ? alert(d.error) : toast(d.error || "Email didn't send. Try again.");
       b.disabled = true;
     }
