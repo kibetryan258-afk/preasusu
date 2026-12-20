@@ -88,6 +88,7 @@
   .pay:disabled { opacity:.5; cursor:not-allowed; }
   .msg { font-size:14px; min-height:1.2em; }
   .msg.err { color:#ff8f92; }
+  .msg.ok { color:#7ee2a0; }
   .fine { font-size:12px; color:var(--steel); line-height:1.5; }
 
   .ticket { position:relative; margin:18px 0; display:grid; grid-template-columns:1fr auto; background:linear-gradient(135deg, #22252f, #191b22); border:1px solid var(--line); border-radius:18px; overflow:hidden; }
@@ -114,6 +115,9 @@
   .lost { margin-top:26px; }
   .lost summary { cursor:pointer; color:var(--steel); font-size:14px; }
   .lost .fine { margin-top:10px; }
+  .lookup.recover { max-width:620px; flex-wrap:wrap; }
+  .lookup.recover input { flex:1 1 200px; min-width:0; }
+  .lookup.recover button { min-height:46px; }
   #recover { flex-wrap:wrap; max-width:640px; }
   #recover input { flex:1 1 200px; }
   .info { display:grid; grid-template-columns:repeat(3, 1fr); gap:16px; }
@@ -214,11 +218,11 @@
     <p class="msg" id="lmsg" role="status"></p>
     <details class="lost">
       <summary>Paid but lost your tickets?</summary>
-      <p class="fine">Use the email you paid with and the reference from your Paystack receipt (it starts with ACT1-).</p>
-      <form class="lookup" id="recover">
-        <input id="remail" type="email" placeholder="Email you paid with" aria-label="Email" maxlength="120">
-        <input id="rref" placeholder="ACT1-…" aria-label="Payment reference" maxlength="64" autocapitalize="characters">
-        <button type="submit">Find</button>
+      <p class="fine">Type the email you paid with and we'll email your tickets to it again. Have the reference from your Paystack receipt (e.g. ACT1-LZ4K2P-8F3QX)? Add it to see them here straight away.</p>
+      <form class="lookup recover" id="recover">
+        <input id="remail" type="email" placeholder="Email you paid with" aria-label="Email" maxlength="120" autocomplete="email">
+        <input id="rref" placeholder="Reference (optional)" aria-label="Payment reference, optional" maxlength="64" autocapitalize="characters">
+        <button type="submit" id="rgo">Find</button>
       </form>
       <p class="msg" id="rmsg" role="status"></p>
     </details>
@@ -531,7 +535,25 @@
     } catch (err) { $("lmsg").className = "msg err"; $("lmsg").textContent = err.message; }
   });
 
-  $("recover").addEventListener("submit", e => { e.preventDefault(); recover($("rref").value, $("remail").value); });
+  // A full reference shows the tickets here; with only the email (or half a reference) they're emailed instead.
+  const fullRef = r => /^ACT1-[A-Z0-9]{4,}-[A-Z0-9]{4,}$/.test(r);
+  const tidyRef = r => { r = String(r || "").toUpperCase().replace(/\s+/g, ""); if (r && !r.startsWith("ACT1-") && /^[A-Z0-9]{4,}-[A-Z0-9]{4,}$/.test(r)) r = "ACT1-" + r; return r; };
+  $("recover").addEventListener("submit", async e => {
+    e.preventDefault();
+    const m = $("rmsg"), email = $("remail").value.trim(), ref = tidyRef($("rref").value);
+    m.className = "msg";
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { m.className = "msg err"; m.textContent = "Enter the email you paid with."; $("remail").focus(); return; }
+    if (fullRef(ref)) { $("rref").value = ref; return recover(ref, email); }
+    $("rgo").disabled = true; m.textContent = "Sending…";
+    try {
+      const r = await fetch("/api/tickets", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "recover", email }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || "Couldn't send them. Try again.");
+      m.className = "msg ok";
+      m.textContent = (ref ? "That reference looks incomplete, so we used your email instead. " : "") + "If you bought tickets with " + email + ", we've just emailed them to you. Check Spam too. Nothing after a few minutes? Email noctranbo@gmail.com with your M-Pesa message.";
+    } catch (err) { m.className = "msg err"; m.textContent = err.message; }
+    finally { $("rgo").disabled = false; }
+  });
   async function recover(ref, email) {
     const m = $("rmsg"); m.className = "msg"; m.textContent = "Looking…";
     try {

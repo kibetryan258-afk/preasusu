@@ -375,6 +375,22 @@ async function finishOrder(ref, rec, cfg) {
 }
 
 // Finds the tickets of a payment, for a buyer who lost them (needs the email used to pay).
+// "Paid but lost your tickets?" with only an email: emails the tickets of every finished order on that
+// email (the buyer's or the Paystack one) to the address on the order. Nothing is shown on the page, so
+// knowing someone's email gets a stranger nothing. Returns how many orders were sent (the page doesn't say).
+export async function resendByEmail(email) {
+  const want = String(email || "").trim().toLowerCase();
+  if (!want) return 0;
+  const refs = (await listAll("act1/refs/", true)).filter(x => x.data && x.data.status === "done" && emailOk(x.data, want));
+  let sent = 0;
+  for (const x of refs.slice(-5)) { // newest few, in case of a flood
+    const ref = x.pathname.replace(/^act1\/refs\//, "").replace(/\.json$/, "");
+    const next = await mailOrder(ref, x.data, null, true);
+    if (next.emailedAt && next.emailedAt !== x.data.emailedAt) sent++;
+  }
+  return sent;
+}
+
 export async function findByRef(ref, email) {
   if (!/^ACT1-[A-Za-z0-9-]{6,40}$/.test(String(ref || ""))) return null;
   const rec = await readJson(`act1/refs/${ref}.json`);

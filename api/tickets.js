@@ -1,7 +1,9 @@
 // NOCTRA Act 1 tickets (17 April 2027): the page's API. Logic lives in _act1.js.
 // Prices and caps live on the server; the browser never decides what a ticket costs.
 import { loadSite } from "./_site.js";
-import { MAX_QTY, json, readJson, save, tierOfCode, isCrewCode, readCrew, crewScan, stats, loadSettings, countUsed, paymentsMode, checkOrder, issue, findByRef, staffOf, can } from "./_act1.js";
+import { MAX_QTY, json, readJson, save, tierOfCode, isCrewCode, readCrew, crewScan, stats, loadSettings, countUsed, paymentsMode, checkOrder, issue, findByRef, resendByEmail, staffOf, can } from "./_act1.js";
+import { limited, hit, dbConfigured } from "./_db.js";
+import { mailConfigured } from "./_mail.js";
 
 const nameOf = (cfg, tier) => (cfg.tiers[tier] || {}).name || tier;
 
@@ -19,7 +21,7 @@ export async function GET(req) {
     }
     if (u.searchParams.has("ref")) {
       const found = await findByRef(u.searchParams.get("ref"), u.searchParams.get("email"));
-      if (!found) return json({ error: "No tickets found for that reference and email." }, 404);
+      if (!found) return json({ error: "No order matches that reference and email. Check the reference on your Paystack receipt, or leave the reference empty and we'll email your tickets to you." }, 404);
       return json(found);
     }
     if (code && isCrewCode(code)) {
@@ -58,6 +60,17 @@ export async function POST(req) {
   let body;
   try { body = await req.json(); } catch { return json({ error: "Bad request." }, 400); }
   try {
+    // Lost tickets, email only: they're emailed to the address on the order. Same answer either way.
+    if (body.action === "recover") {
+      const email = String(body.email || "").trim().toLowerCase().slice(0, 120);
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: "Enter the email you paid with." }, 400);
+      if (!mailConfigured()) return json({ error: "We can't email tickets right now. Enter the reference from your Paystack receipt too (it starts with ACT1-), or email noctranbo@gmail.com." }, 503);
+      const ip = String(req.headers.get("x-forwarded-for") || "local").split(",")[0].trim().slice(0, 64);
+      if (dbConfigured() && (await limited("recover:" + email, 3, 3600e3) || await limited("recoverip:" + ip, 10, 3600e3))) return json({ error: "We've already sent these a few times. Wait an hour, check Spam, or email noctranbo@gmail.com." }, 429);
+      if (dbConfigured()) { await hit("recover:" + email, 3600e3); await hit("recoverip:" + ip, 3600e3); }
+      await resendByEmail(email);
+      return json({ ok: true });
+    }
     if (body.action === "checkin") {
       const me = await staffOf(req);
       if (!me) return json({ error: "Wrong key." }, 401);
