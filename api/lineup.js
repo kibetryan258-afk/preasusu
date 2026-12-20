@@ -1,7 +1,7 @@
 // "Guess the lineup" on the ticket page. Logic lives in _lineup.js.
 // GET            -> { on, title, text, slots } (hidden acts: no name, no photo)
 // GET ?img=<id>  -> the photo of a revealed act
-// POST { action: "guess", slot, name, email, guess, adult } -> saves the guess and emails a receipt
+// POST { action: "guess", slot, name, email, guess } -> saves the guess and emails a receipt
 import { json } from "./_act1.js";
 import { loadLineup, publicLineup, readImage, addGuess } from "./_lineup.js";
 import { limited, hit, dbConfigured } from "./_db.js";
@@ -28,7 +28,6 @@ export async function POST(req) {
   try { b = await req.json(); } catch { return json({ error: "Bad request." }, 400); }
   try {
     if (b.action !== "guess") return json({ error: "Unknown action." }, 400);
-    if (!b.adult) return json({ error: "The draw is for people aged 18 and over. Tick the box to confirm." }, 400);
     if (String(b.website || "")) return json({ ok: true, label: "" }); // a hidden box only bots fill in
     const ip = String(req.headers.get("x-forwarded-for") || "local").split(",")[0].trim().slice(0, 64);
     if (dbConfigured()) {

@@ -240,8 +240,8 @@ export function sendGuessReceipt({ to, name, label, guess, changed }) {
     <tr><td style="padding:18px 26px 0;font-size:14px;line-height:1.6;color:#c9c4bb">If you&rsquo;re right, you&rsquo;re in the draw when ${esc(label)} steps out of the dark. One right guess walks into Act 1 free, and the ticket comes to this email. Changed your mind? Guess again before the reveal: your latest guess is the one that counts.</td></tr>
     <tr><td style="padding:20px 26px 26px"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td bgcolor="${red}" style="border-radius:12px;background:${red}">
       <a href="${esc(link)}" style="display:inline-block;padding:12px 24px;font-size:14px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:#ffffff;text-decoration:none;border-radius:12px">See the shadows</a></td></tr></table>
-      <div style="font-size:11px;color:${dim};margin-top:14px">Discipline in the dark. 18+ only. Winners are also announced on our Instagram.</div></td></tr>
+      <div style="font-size:11px;color:${dim};margin-top:14px">Discipline in the dark. Winners are also announced on our Instagram.</div></td></tr>
   </table></td></tr></table></body></html>`;
-  const text = `Locked in, ${first}. Your guess for ${label}: "${guess}".\n\nIf you're right, you're in the draw when ${label} steps out of the dark. One right guess walks into Act 1 free, and the ticket comes to this email. You can change your guess before the reveal: ${link}\n\nDiscipline in the dark. 18+ only.`;
+  const text = `Locked in, ${first}. Your guess for ${label}: "${guess}".\n\nIf you're right, you're in the draw when ${label} steps out of the dark. One right guess walks into Act 1 free, and the ticket comes to this email. You can change your guess before the reveal: ${link}\n\nDiscipline in the dark.`;
   return send({ to, subject: `Locked in: your NOCTRA guess for ${label}`, text, html });
 }

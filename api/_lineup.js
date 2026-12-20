@@ -13,7 +13,7 @@ const clean = (s, n) => String(s == null ? "" : s).replace(/[\u0000-\u001f<>]/g,
 export const DEFAULTS = {
   on: false,
   title: "Who's in the dark?",
-  text: "Every time a shadow steps out of the dark, one right guess walks into Act 1 free. The ticket comes by email. 18+ only.",
+  text: "Every time a shadow steps out of the dark, one right guess walks into Act 1 free. The ticket comes by email.",
   slots: [1, 2, 3, 4, 5, 6].map(n => ({ id: "s" + n, label: "Shadow 0" + n, name: "", aliases: "", hint: "", revealed: false, img: false, winner: null })),
 };
 
@@ -21,12 +21,15 @@ export const DEFAULTS = {
 // anything staff typed themselves is kept.
 const OLD_TITLE = "Guess the lineup";
 const OLD_TEXT = "One winner every time a name is revealed. Winners get a free ticket by email. 18+ only.";
+// Saved wording that still says "18+ only": the event has no age limit, so that part is dropped.
+const AGE_NOTE = /\s*18\+ only\.?/gi;
 export async function loadLineup() {
   const c = await readJson(CONFIG);
   if (!c) return JSON.parse(JSON.stringify(DEFAULTS));
   const out = { ...DEFAULTS, ...c, slots: Array.isArray(c.slots) ? c.slots : DEFAULTS.slots };
   if (out.title === OLD_TITLE) out.title = DEFAULTS.title;
   if (out.text === OLD_TEXT) out.text = DEFAULTS.text;
+  if (typeof out.text === "string") out.text = out.text.replace(AGE_NOTE, "").trim();
   out.slots = out.slots.map(s => /^Act \d{2}$/.test(s.label || "") ? { ...s, label: "Shadow " + s.label.slice(4) } : s);
   return out;
 }

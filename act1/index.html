@@ -142,8 +142,6 @@
   .gdlg label { display:block; font-size:11px; letter-spacing:.16em; text-transform:uppercase; color:var(--steel); margin:14px 0 6px; }
   .gdlg input[type=text], .gdlg input[type=email] { width:100%; font:inherit; font-size:16px; color:var(--bone); background:var(--night); border:1px solid var(--line); border-radius:10px; padding:12px 13px; }
   .gdlg input:focus { outline:none; border-color:var(--red); }
-  .gdlg .adult { display:flex; gap:10px; align-items:flex-start; text-transform:none; letter-spacing:0; font-size:14px; color:var(--bone); }
-  .gdlg .adult input { width:18px; height:18px; accent-color:var(--red); margin-top:1px; }
   .gdlg .row { display:flex; gap:10px; margin-top:18px; justify-content:flex-end; }
   .gdlg button { font:inherit; font-weight:800; letter-spacing:.14em; text-transform:uppercase; font-size:14px; border-radius:12px; padding:13px 18px; cursor:pointer; border:0; background:var(--red); color:#fff; }
   .gdlg button.ghost { background:transparent; color:var(--bone); border:1px solid var(--line); }
@@ -283,7 +281,6 @@
       <label for="g-name">Your name</label><input type="text" id="g-name" maxlength="60" autocomplete="name" required>
       <label for="g-email">Your email (your free ticket lands here if you win)</label><input type="email" id="g-email" maxlength="120" autocomplete="email" required>
       <div style="position:absolute;left:-5000px" aria-hidden="true"><input type="text" id="g-web" tabindex="-1" autocomplete="off"></div>
-      <label class="adult"><input type="checkbox" id="g-adult"> I'm 18 or older.</label>
       <p class="msg" id="g-msg" role="status" style="margin-top:12px"></p>
       <div class="row"><button type="button" class="ghost" id="g-close">Not yet</button><button type="submit" id="g-go">Lock it in</button></div>
     </form>
@@ -717,10 +714,9 @@
     if (guess.length < 2) { m.textContent = "Type the artist you think it is."; return; }
     if (name.length < 2) { m.textContent = "Enter your name."; return; }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { m.textContent = "Enter a valid email."; return; }
-    if (!$("g-adult").checked) { m.textContent = "Tick the box to confirm you're 18 or older."; return; }
     $("g-go").disabled = true; m.className = "msg"; m.textContent = "Sending…";
     try {
-      const r = await fetch("/api/lineup", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "guess", slot: lineupSlot.id, guess, name, email, adult: true, website: $("g-web").value }) });
+      const r = await fetch("/api/lineup", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "guess", slot: lineupSlot.id, guess, name, email, website: $("g-web").value }) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.error || "Couldn't send it. Try again.");
       const g = myGuesses(); g[lineupSlot.id] = guess; try { localStorage.setItem(GUESS, JSON.stringify(g)); localStorage.setItem("noctra_guesser", JSON.stringify({ name, email })); } catch {}
