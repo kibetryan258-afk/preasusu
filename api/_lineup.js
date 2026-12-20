@@ -12,9 +12,9 @@ const CONFIG = "lineup/config.json";
 const clean = (s, n) => String(s == null ? "" : s).replace(/[\u0000-\u001f<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, n);
 export const DEFAULTS = {
   on: false,
-  title: "Guess the lineup",
-  text: "One winner every time a name is revealed. Winners get a free ticket by email. 18+ only.",
-  slots: [1, 2, 3, 4, 5, 6].map(n => ({ id: "s" + n, label: "Act 0" + n, name: "", aliases: "", hint: "", revealed: false, img: false, winner: null })),
+  title: "Who's in the dark?",
+  text: "Every time a shadow steps out of the dark, one right guess walks into Act 1 free. The ticket comes by email. 18+ only.",
+  slots: [1, 2, 3, 4, 5, 6].map(n => ({ id: "s" + n, label: "Shadow 0" + n, name: "", aliases: "", hint: "", revealed: false, img: false, winner: null })),
 };
 
 export async function loadLineup() {
@@ -42,10 +42,10 @@ export async function saveLineup(b) {
   const slots = (Array.isArray(b.slots) ? b.slots : []).slice(0, 24).map((s, i) => {
     const id = /^s[a-z0-9]{1,12}$/.test(String(s.id || "")) ? s.id : "s" + crypto.randomBytes(4).toString("hex");
     const prev = byId[id] || {};
-    return { id, label: clean(s.label, 30) || "Act " + String(i + 1).padStart(2, "0"), name: clean(s.name, 60), aliases: clean(s.aliases, 200), hint: clean(s.hint, 80),
+    return { id, label: clean(s.label, 30) || "Shadow " + String(i + 1).padStart(2, "0"), name: clean(s.name, 60), aliases: clean(s.aliases, 200), hint: clean(s.hint, 80),
       revealed: !!s.revealed, img: !!prev.img, imgV: prev.imgV, winner: prev.winner || null };
   });
-  for (const s of slots) if (s.revealed && !s.name) return { error: `${s.label} is marked revealed but has no name.` };
+  for (const s of slots) if (s.revealed && !s.name) return { error: `${s.label} is out of the dark but has no name. Add the artist name first.` };
   const next = { on: !!b.on, title: clean(b.title, 60) || DEFAULTS.title, text: clean(b.text, 240), slots };
   await saveConfig(next);
   // Photos of acts that were removed.
@@ -88,7 +88,7 @@ export async function addGuess({ slot: slotId, name, email, guess }) {
   if (!c.on) return { error: "The lineup game isn't open right now." };
   const s = c.slots.find(x => x.id === slotId);
   if (!s) return { error: "That act isn't in the lineup." };
-  if (s.revealed) return { error: `${s.label} has already been revealed.` };
+  if (s.revealed) return { error: `${s.label} is already out of the dark. Guessing is closed for this one.` };
   name = clean(name, 60); email = clean(email, 120).toLowerCase(); guess = clean(guess, 60);
   if (name.length < 2) return { error: "Enter your name." };
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "Enter a valid email. That's where we send a free ticket if you win." };

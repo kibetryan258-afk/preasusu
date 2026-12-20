@@ -405,8 +405,8 @@
 
    <section class="pane" data-pane="lineup" role="tabpanel" hidden>
     <div class="card lu-intro">
-      <b>Guess the lineup</b>
-      <p class="count">Hidden acts show on the ticket page as dark "?" cards. People tap one, type who they think it is, and get an email with their guess. When you switch an act to <b>Revealed</b>, its photo and name appear, and you can draw a winner from the right guesses: they get a free ticket by email. Hidden names and photos never reach the public page.</p>
+      <b>Who's in the dark? (guess the lineup)</b>
+      <p class="count">Hidden acts show on the ticket page as dark shadow cards with a "?". People tap one, type who they think it is, and get an email with their guess. When you switch an act to <b>Revealed</b>, its photo and name appear, and you can draw a winner from the right guesses: they get a free ticket by email. Hidden names and photos never reach the public page.</p>
       <label class="sw-row" style="margin-top:12px"><input type="checkbox" id="lu-on"> <span>Show the game on the ticket page</span></label>
       <div class="grid2" style="margin-top:6px">
         <div><label for="lu-title">Heading</label><input id="lu-title" maxlength="60"></div>
@@ -1304,7 +1304,7 @@
       left.append(ph, pb);
       const f = (lab, key, max, ph2) => { const w = el("div"), l = el("label", null, lab), inp = el("input"); inp.maxLength = max; inp.value = sl[key] || ""; if (ph2) inp.placeholder = ph2; inp.oninput = () => { sl[key] = inp.value; luMark(true); }; w.append(l, inp); return w; };
       const g = el("div", "grid2");
-      g.append(f("Card label", "label", 30, "Act 0" + (i + 1)), f("The right answer (artist name)", "name", 60, "Kept secret until revealed"),
+      g.append(f("Card label", "label", 30, "Shadow 0" + (i + 1)), f("The right answer (artist name)", "name", 60, "Kept secret until revealed"),
         f("Other spellings that count", "aliases", 200, "Comma separated, e.g. Big Wiz, Wiz"), f("Hint on the card (optional)", "hint", 80, "e.g. Lagos · Afrobeats"));
       const sw = el("label", "sw-row"), cb = el("input"); cb.type = "checkbox"; cb.checked = !!sl.revealed;
       cb.onchange = () => { if (cb.checked && !String(sl.name || "").trim()) { cb.checked = false; toast("Type the right answer first"); return; } sl.revealed = cb.checked; luMark(true); card.classList.toggle("rev", cb.checked); };
@@ -1330,7 +1330,7 @@
   }
   ["lu-on", "lu-title", "lu-text"].forEach(id => $(id).addEventListener("input", () => luMark(true)));
   $("lu-on").addEventListener("change", () => luMark(true));
-  $("lu-add").onclick = () => { const n = lu.slots.length + 1; lu.slots.push({ id: "", label: "Act " + String(n).padStart(2, "0"), name: "", aliases: "", hint: "", revealed: false, img: false, guesses: { total: 0, right: 0 } }); drawLineup(); luMark(true); };
+  $("lu-add").onclick = () => { const n = lu.slots.length + 1; lu.slots.push({ id: "", label: "Shadow " + String(n).padStart(2, "0"), name: "", aliases: "", hint: "", revealed: false, img: false, guesses: { total: 0, right: 0 } }); drawLineup(); luMark(true); };
   async function luPost(body, okMsg) {
     const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify(body) });
     if (!r.ok) { if (r.status !== 401 && r.status !== 403) { $("lu-msg").className = "msg err"; $("lu-msg").textContent = d.error || "Didn't work."; } return null; }

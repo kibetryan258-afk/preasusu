@@ -258,24 +258,24 @@
   </section>
 
   <section id="lineup" class="lineup" hidden>
-    <p class="kick">Win a free ticket</p>
-    <h2 id="l-title">Guess the lineup</h2>
-    <div class="lsteps"><div><b>01</b>Tap a face</div><div><b>02</b>Name the artist</div><div><b>03</b>Right answers go into the draw for a free ticket</div></div>
+    <p class="kick">Win your way in</p>
+    <h2 id="l-title">Who's in the dark?</h2>
+    <div class="lsteps"><div><b>01</b>Pick a shadow</div><div><b>02</b>Name who's behind it</div><div><b>03</b>Get it right and you could walk into Act 1 free</div></div>
     <div class="lcards" id="lcards"></div>
     <p class="lfine" id="l-text"></p>
   </section>
 
   <dialog class="gdlg" id="gdlg">
     <form id="gform" method="dialog" novalidate>
-      <h3 id="g-title">Who is it?</h3>
+      <h3 id="g-title">Who's in the dark?</h3>
       <p class="hintline" id="g-hint" hidden></p>
-      <label for="g-guess">The artist</label><input type="text" id="g-guess" maxlength="60" autocomplete="off" required>
+      <label for="g-guess">Your guess</label><input type="text" id="g-guess" maxlength="60" autocomplete="off" required>
       <label for="g-name">Your name</label><input type="text" id="g-name" maxlength="60" autocomplete="name" required>
-      <label for="g-email">Your email (the free ticket goes here if you win)</label><input type="email" id="g-email" maxlength="120" autocomplete="email" required>
+      <label for="g-email">Your email (your free ticket lands here if you win)</label><input type="email" id="g-email" maxlength="120" autocomplete="email" required>
       <div style="position:absolute;left:-5000px" aria-hidden="true"><input type="text" id="g-web" tabindex="-1" autocomplete="off"></div>
       <label class="adult"><input type="checkbox" id="g-adult"> I'm 18 or older.</label>
       <p class="msg" id="g-msg" role="status" style="margin-top:12px"></p>
-      <div class="row"><button type="button" class="ghost" id="g-close">Close</button><button type="submit" id="g-go">Send my guess</button></div>
+      <div class="row"><button type="button" class="ghost" id="g-close">Not yet</button><button type="submit" id="g-go">Lock it in</button></div>
     </form>
   </dialog>
 
@@ -662,7 +662,7 @@
     let d;
     try { const r = await fetch("/api/lineup", { cache: "no-store" }); if (!r.ok) return; d = await r.json(); } catch { return; }
     if (!d.on || !d.slots || !d.slots.length) { $("lineup").hidden = true; return; }
-    $("lineup").hidden = false; $("l-title").textContent = d.title || "Guess the lineup"; $("l-text").textContent = d.text || "";
+    $("lineup").hidden = false; $("l-title").textContent = d.title || "Who's in the dark?"; $("l-text").textContent = d.text || "";
     const box = $("lcards"), mine = myGuesses(); box.textContent = "";
     d.slots.forEach(sl => {
       const b = document.createElement("button"); b.type = "button"; b.className = "lcard" + (sl.revealed ? "" : " hid");
@@ -672,26 +672,26 @@
       if (sl.revealed) {
         if (sl.img) { const im = document.createElement("img"); im.src = "/api/lineup?img=" + encodeURIComponent(sl.id) + "&v=" + (sl.v || 1); im.alt = sl.name; im.loading = "lazy"; b.appendChild(im); }
         const sh = document.createElement("div"); sh.className = "shade"; b.appendChild(sh);
-        t.textContent = sl.name; sm.textContent = sl.label + " · Revealed" + (sl.winner ? " · Winner: " + sl.winner : "");
+        t.textContent = sl.name; sm.textContent = sl.label + " · Out of the dark" + (sl.winner ? " · Walked in free: " + sl.winner : "");
         b.setAttribute("aria-label", sl.label + " is " + sl.name); b.tabIndex = -1; b.style.cursor = "default";
       } else {
         const q = document.createElement("div"); q.className = "q"; q.textContent = "?"; q.setAttribute("aria-hidden", "true"); b.appendChild(q);
-        t.textContent = sl.label; sm.textContent = sl.hint ? "Hint: " + sl.hint : "Tap to guess";
+        t.textContent = sl.label; sm.textContent = sl.hint ? "Clue: " + sl.hint : "Still in the dark";
         b.setAttribute("aria-label", sl.label + ": tap to guess who it is");
         b.onclick = () => openGuess(sl);
       }
       cap.append(t, sm);
-      if (!sl.revealed && mine[sl.id]) { const m = document.createElement("span"); m.className = "mine"; m.textContent = "Your guess: " + mine[sl.id]; cap.appendChild(m); }
+      if (!sl.revealed && mine[sl.id]) { const m = document.createElement("span"); m.className = "mine"; m.textContent = "Locked in: " + mine[sl.id]; cap.appendChild(m); }
       b.appendChild(cap); box.appendChild(b);
     });
   }
   function openGuess(sl) {
     lineupSlot = sl;
-    $("g-title").textContent = "Who is " + sl.label + "?";
-    $("g-hint").hidden = !sl.hint; $("g-hint").textContent = sl.hint ? "Hint: " + sl.hint : "";
+    $("g-title").textContent = "Who's behind " + sl.label + "?";
+    $("g-hint").hidden = !sl.hint; $("g-hint").textContent = sl.hint ? "Clue: " + sl.hint : "";
     $("g-guess").value = myGuesses()[sl.id] || "";
     try { const me = JSON.parse(localStorage.getItem("noctra_guesser") || "{}"); if (me.name && !$("g-name").value) $("g-name").value = me.name; if (me.email && !$("g-email").value) $("g-email").value = me.email; } catch {}
-    $("g-msg").textContent = ""; $("g-msg").className = "msg"; $("g-go").disabled = false; $("g-go").hidden = false; $("g-close").textContent = "Close";
+    $("g-msg").textContent = ""; $("g-msg").className = "msg"; $("g-go").disabled = false; $("g-go").hidden = false; $("g-close").textContent = "Not yet";
     $("gdlg").showModal(); $("g-guess").focus();
   }
   $("g-close").onclick = () => $("gdlg").close();
@@ -709,7 +709,7 @@
       if (!r.ok) throw new Error(d.error || "Couldn't send it. Try again.");
       const g = myGuesses(); g[lineupSlot.id] = guess; try { localStorage.setItem(GUESS, JSON.stringify(g)); localStorage.setItem("noctra_guesser", JSON.stringify({ name, email })); } catch {}
       m.className = "msg ok";
-      m.textContent = (d.changed ? "Guess changed. " : "You're in the draw if you're right. ") + (d.emailed ? "We've emailed you a copy. " : "") + "If you win, the free ticket comes to " + email + ".";
+      m.textContent = (d.changed ? "Changed and locked in. " : "Locked in. If you're right, you're in the draw when this shadow steps out. ") + (d.emailed ? "Check your email for a copy. " : "") + "If you win, your free ticket comes to " + email + ".";
       $("g-go").hidden = true; $("g-close").textContent = "Done";
       loadLineup();
     } catch (err) { m.className = "msg err"; m.textContent = err.message; $("g-go").disabled = false; }
