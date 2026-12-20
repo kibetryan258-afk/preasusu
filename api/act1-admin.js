@@ -7,9 +7,9 @@
 //   staff_add without a password invites them: they get an email with a link to pick their own.
 //   staff_link makes a new invite or reset link (emailed, and returned so it can be sent by WhatsApp too).
 import crypto from "node:crypto";
-import { MAX_QTY, json, readJson, save, remove, listAll, stats, paymentsMode, tierOfCode, newCode, staffOf, loadSettings, saveSettings, addType, deleteType, isCrewCode, readCrew, saveCrew, mailOrder, isAdminRole, can, itemsOf, itemsLabel, priceIn } from "./_act1.js";
+import { MAX_QTY, json, readJson, save, remove, listAll, stats, paymentsMode, tierOfCode, newCode, staffOf, loadSettings, saveSettings, addType, deleteType, isCrewCode, readCrew, saveCrew, mailOrder, isAdminRole, can, itemsOf, itemsLabel, priceIn, tierLabel } from "./_act1.js";
 import { loadLineup, saveLineup, saveImage, readImage, listGuesses, guessCounts, pickWinner, setWinner } from "./_lineup.js";
-import { mailConfigured, mailProviders, sendCrew, sendTest, sendStaffLink, SITE } from "./_mail.js";
+import { mailConfigured, mailProviders, sendCrew, sendTest, sendStaffLink, sendTickets, SITE } from "./_mail.js";
 import { dbConfigured, PERMS, ALL_PERMS, cleanPerms, listStaff, getStaff, addStaff, setPerms, setDisabled, setPassword, removeStaff, newToken, INVITED, listRequests, getRequest, deleteRequest } from "./_db.js";
 import { loadSite, saveSite } from "./_site.js";
 
@@ -27,7 +27,7 @@ async function gate(req) {
 const meView = me => ({ via: me.via, name: me.name || "", email: me.email || "", id: me.id || null, perms: me.perms });
 // Which permission each action needs.
 const NEEDS = {
-  uncheckin: "edit", void: "edit", unvoid: "edit", edit: "edit", retier: "edit", resend: "edit",
+  uncheckin: "edit", void: "edit", unvoid: "edit", edit: "edit", ticket_edit: "edit", retier: "edit", resend: "edit",
   comp: "guests",
   settings: "settings", type_add: "settings", type_delete: "settings",
   crew_add: "crew", crew_revoke: "crew", crew_restore: "crew", crew_email: "crew", crew_email_many: "crew",
@@ -63,11 +63,12 @@ export async function GET(req) {
     const orders = recs.map((r, i) => {
       if (!r) return null;
       const one = itemsOf(r).length === 1;
-      const T = { name: itemsLabel(r, cfg), price: one ? (r.each || nowPrice[r.tier] || 0) : priceIn(r, "", cfg) }; // the price they paid
+      const T = { name: itemsLabel(r, cfg), price: one ? (r.each || nowPrice[r.tier] || 0) : priceIn(r, "", cfg) }; // the price they paid (per group for group types)
       const list = (r.tickets || []).map(code => {
         const v = voided.get(code);
         const tier = tierOfCode(code, cfg) || r.tier;
-        return { code, tier, tierName: (cfg.tiers[tier] || T).name, price: one ? T.price : priceIn(r, tier, cfg), usedAt: used.get(code) || null, voidAt: v ? v.at : null, voidReason: v ? v.reason : "", movedTo: v ? v.movedTo : null };
+        const h = (r.holders || {})[code];
+        return { code, tier, tierName: (cfg.tiers[tier] || T).name, price: (cfg.tiers[tier] || {}).people > 1 || !one ? priceIn(r, tier, cfg) : T.price, holder: h || null, usedAt: used.get(code) || null, voidAt: v ? v.at : null, voidReason: v ? v.reason : "", movedTo: v ? v.movedTo : null };
       });
       const live = list.filter(t => !t.voidAt);
       if (r.status === "done") {
@@ -122,6 +123,7 @@ export async function POST(req) {
     if (String(b.action || "").startsWith("staff_")) return json(...await staffAction(b, me));
     if (b.action === "comp") return json(...await comp(b));
     if (b.action === "edit") return json(...await edit(b));
+    if (b.action === "ticket_edit") return json(...await ticketEdit(b));
     if (b.action === "retier") return json(...await retier(b));
     if (b.action === "settings") {
       const err = await saveSettings(b);
@@ -220,20 +222,22 @@ async function comp(b) {
 
   const ref = "COMP-" + crypto.randomBytes(5).toString("hex").toUpperCase();
   const at = new Date().toISOString();
-  const base = { tier, qty, name, email, phone, note, at, verified: false, test: false, comp: true };
+  const base = { tier, qty, ...((T.people || 1) > 1 ? { items: [{ tier, qty, each: 0, people: T.people }] } : {}), name, email, phone, note, at, verified: false, test: false, comp: true };
   await save(`act1/refs/${ref}.json`, { status: "issuing", ...base });
-  const tickets = [];
-  for (let i = 0; i < qty; i++) {
+  const tickets = [], ppl = T.people || 1;
+  // A group type gives one code per person in each group.
+  for (let i = 0; i < qty * ppl; i++) {
     let code, tries = 0;
+    const seat = ppl > 1 ? { group: { n: (i % ppl) + 1, of: ppl, g: Math.floor(i / ppl) + 1 } } : {};
     for (;;) {
       code = newCode(T.prefix);
-      try { await save(`act1/tickets/${tier}/${code}.json`, { code, ref, ...base }); break; }
+      try { await save(`act1/tickets/${tier}/${code}.json`, { code, ref, ...base, ...seat }); break; }
       catch (e) { if (++tries > 4) throw e; }
     }
     tickets.push(code);
   }
   const rec = await mailOrder(ref, await (async () => { const r = { status: "done", ...base, tickets }; await save(`act1/refs/${ref}.json`, r, true); return r; })(), cfg);
-  return [{ ok: true, ref, tier, tierName: T.name, name, email, qty, tickets, emailed: !!rec.emailedAt }, 200];
+  return [{ ok: true, ref, tier, tierName: tierLabel(cfg, tier), name, email, qty: tickets.length, tickets, emailed: !!rec.emailedAt }, 200];
 }
 
 // Sends an order's tickets again from the server (Gmail).
@@ -309,12 +313,53 @@ async function edit(b) {
 
   const cfg = await loadSettings();
   for (const code of rec.tickets || []) {
+    if ((rec.holders || {})[code]) continue; // a ticket given to someone else keeps its own holder
     const p = `act1/tickets/${tierOfCode(code, cfg) || rec.tier}/${code}.json`;
     const t = await readJson(p);
     if (t) await save(p, { ...t, ...changes }, true);
   }
   await save(refPath, next, true);
   return [{ ok: true, ref, name, email, phone, note }, 200];
+}
+
+// Edits one ticket: who holds it (a friend in a group, or a ticket passed on). The door shows this name.
+// With send, that one ticket is emailed to the holder. Clearing the name gives it back to the buyer.
+async function ticketEdit(b) {
+  const cfg = await loadSettings();
+  const tier = tierOfCode(b.code, cfg);
+  if (!tier) return [{ error: "Not a valid ticket code." }, 400];
+  const c = String(b.code).toUpperCase().trim(), p = `act1/tickets/${tier}/${c}.json`;
+  const t = await readJson(p);
+  if (!t) return [{ error: "Ticket not found." }, 404];
+  const refPath = `act1/refs/${t.ref}.json`, rec = t.ref && await readJson(refPath);
+  if (!rec || rec.status !== "done") return [{ error: "Couldn't find this ticket's order." }, 404];
+  const name = clean(b.name, 80), email = clean(b.email, 120), phone = clean(b.phone, 20), note = clean(b.note, 200);
+  const holders = { ...(rec.holders || {}) };
+  let next;
+  if (!name && !email && !phone && !note) { // back to the buyer
+    delete holders[c];
+    next = { ...t, name: rec.name, email: rec.email, phone: rec.phone }; delete next.note;
+  } else {
+    if (name.length < 2) return [{ error: "Enter the name of the person holding this ticket." }, 400];
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return [{ error: "That email doesn't look right." }, 400];
+    if (phone && !/^\+?[0-9 ]{9,15}$/.test(phone)) return [{ error: "That phone number doesn't look right." }, 400];
+    holders[c] = { name, email, phone, note, at: new Date().toISOString() };
+    next = { ...t, name, email, phone, note, editedAt: holders[c].at };
+  }
+  await save(p, next, true);
+  await save(refPath, { ...rec, holders }, true);
+  let emailed = false, mailError = "";
+  if (b.send && next.email) {
+    if (await readJson(`act1/void/${tier}/${c}.json`)) return [{ error: "Saved, but this ticket is cancelled, so it wasn't emailed." }, 409];
+    if (!mailConfigured()) mailError = "Server email isn't set up.";
+    else {
+      let ev = {};
+      try { const st = await loadSite(); ev = { name: st.eventName, date: st.eventDate, place: st.eventPlace, instagram: st.instagramUrl }; } catch {}
+      const r = await sendTickets({ to: next.email, name: next.name, ref: t.ref, tickets: [{ code: c, tier, tierName: tierLabel(cfg, tier) }], test: !!rec.test, total: "", ev });
+      emailed = !!r.sent; if (!r.sent) mailError = (r.errors || []).join(" · ") || "The email didn't send.";
+    }
+  }
+  return [{ ok: true, code: c, name: next.name, email: next.email || "", phone: next.phone || "", holder: holders[c] || null, emailed, mailError }, 200];
 }
 
 // Moves one ticket to another type: a new code of the new type joins the same order and the old
@@ -339,10 +384,12 @@ async function retier(b) {
   let code, tries = 0;
   for (;;) {
     code = newCode(T.prefix);
-    try { await save(`act1/tickets/${to}/${code}.json`, { ...t, code, tier: to, movedFrom: c, movedAt: new Date().toISOString() }); break; }
+    try { await save(`act1/tickets/${to}/${code}.json`, { ...t, code, tier: to, group: undefined, movedFrom: c, movedAt: new Date().toISOString() }); break; }
     catch (e) { if (++tries > 4) throw e; }
   }
-  await save(refPath, { ...rec, tickets: [...(rec.tickets || []), code] }, true);
+  const holders = { ...(rec.holders || {}) };
+  if (holders[c]) holders[code] = holders[c]; // the new code keeps the person it was given to
+  await save(refPath, { ...rec, tickets: [...(rec.tickets || []), code], holders }, true);
   await save(`act1/void/${from}/${c}.json`, { at: new Date().toISOString(), reason: `Changed to ${T.name}: ${code}`, movedTo: code });
   return [{ ok: true, from: c, code, tier: to, tierName: T.name }, 200];
 }

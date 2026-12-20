@@ -495,9 +495,10 @@
   <form id="typeform" method="dialog">
     <h3>New ticket type</h3>
     <div class="grid2">
-      <div class="full"><label for="y-name">Name</label><input id="y-name" required maxlength="30" placeholder="Late Night, VVIP Table, Group of 4…"></div>
-      <div><label for="y-price">Price (KSh)</label><input id="y-price" type="number" min="10" max="1000000" step="1" required></div>
-      <div><label for="y-cap">Tickets on sale</label><input id="y-cap" type="number" min="0" max="100000" step="1" required></div>
+      <div class="full"><label for="y-name">Name</label><input id="y-name" required maxlength="30" placeholder="Late Night, Duo, Squad, VVIP Table…"></div>
+      <div class="full"><label for="y-people">People one ticket lets in</label><select id="y-people"><option value="1">1 person (a normal ticket)</option><option value="2">2 people (Duo)</option><option value="3">3 people</option><option value="4">4 people</option><option value="5">5 people (Squad)</option><option value="6">6 people</option><option value="7">7 people</option><option value="8">8 people</option><option value="9">9 people</option><option value="10">10 people</option></select><p class="hint" id="y-peoplehint">A group ticket is bought once and makes one QR code per person, so friends can walk in separately.</p></div>
+      <div><label for="y-price" id="y-pricelab">Price (KSh)</label><input id="y-price" type="number" min="10" max="1000000" step="1" required></div>
+      <div><label for="y-cap" id="y-caplab">Tickets on sale</label><input id="y-cap" type="number" min="0" max="100000" step="1" required></div>
       <div class="full"><label for="y-perks">What it includes (optional)</label><input id="y-perks" maxlength="160" placeholder="Table for 4, bottle service, fast-lane entry"></div>
       <div class="full"><label for="y-until">Sales end (Nairobi, optional)</label><input id="y-until" type="datetime-local"></div>
       <label class="onsw full" style="padding:0"><input type="checkbox" id="y-on" checked> On sale now</label>
@@ -521,6 +522,23 @@
     <p class="count">The ticket codes and QR codes stay the same, so tickets already sent still work.</p>
     <p class="msg" id="emsg"></p>
     <div class="drow"><button type="button" class="ghost" id="eclose">Close</button><button type="submit" id="ego">Save</button></div>
+  </form>
+</dialog>
+
+<dialog id="tkdlg">
+  <form id="tkform" method="dialog">
+    <h3>Edit ticket</h3>
+    <p class="count" id="k-what"></p>
+    <div class="grid2">
+      <div class="full"><label for="k-name">Who holds this ticket</label><input id="k-name" required maxlength="80"></div>
+      <div><label for="k-email">Their email</label><input id="k-email" type="email" maxlength="120"></div>
+      <div><label for="k-phone">Their phone</label><input id="k-phone" type="tel" maxlength="20"></div>
+      <div class="full"><label for="k-note">Note</label><input id="k-note" maxlength="200"></div>
+      <label class="onsw full" style="padding:0"><input type="checkbox" id="k-send"> Email this one ticket to them</label>
+    </div>
+    <p class="count">Only this ticket changes: the door shows this name. The code and QR stay the same. Use it for a friend in a group, or a ticket passed on.</p>
+    <p class="msg" id="kmsg"></p>
+    <div class="drow"><button type="button" class="ghost" id="k-reset" hidden>Give back to buyer</button><button type="button" class="ghost" id="kclose">Close</button><button type="submit" id="kgo">Save</button></div>
   </form>
 </dialog>
 
@@ -745,6 +763,8 @@
         } else if (!t.movedTo && can("edit")) acts.appendChild(btn("Restore", "ghost sm", () => act("unvoid", t.code, t.code + " is valid again")));
         if (t.tier !== o.tier) s.textContent = t.tierName + " · " + s.textContent;
         if (!t.voidAt && !t.usedAt && o.status === "done" && can("edit")) acts.appendChild(btn("Change type", "ghost sm", () => retier(o, t)));
+        if (!t.voidAt && o.status === "done" && can("edit")) acts.insertBefore(btn("Edit ticket", "ghost sm", () => editTicket(o, t)), acts.firstChild);
+        if (t.holder) s.textContent = "Held by " + t.holder.name + " · " + s.textContent;
         row.append(el("code", null, t.code), s, acts);
         tix.appendChild(row);
       });
@@ -865,6 +885,30 @@
     load();
   });
 
+  // ---------- edit one ticket (who holds it) ----------
+  let tkEditing = null;
+  function editTicket(o, t) {
+    tkEditing = { o, t };
+    const h = t.holder || {};
+    $("k-what").textContent = t.code + " · " + t.tierName + " · bought by " + o.name;
+    $("k-name").value = h.name || o.name || ""; $("k-email").value = h.email || (t.holder ? "" : o.email || ""); $("k-phone").value = h.phone || (t.holder ? "" : o.phone || ""); $("k-note").value = h.note || "";
+    $("k-send").checked = false; $("k-reset").hidden = !t.holder;
+    $("kmsg").textContent = ""; $("kgo").disabled = false;
+    $("tkdlg").showModal(); $("k-name").select();
+  }
+  $("kclose").onclick = () => $("tkdlg").close();
+  async function saveTicket(body) {
+    $("kmsg").textContent = ""; $("kgo").disabled = true;
+    const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify(Object.assign({ action: "ticket_edit", code: tkEditing.t.code }, body)) });
+    $("kgo").disabled = false;
+    if (!r.ok) { $("kmsg").textContent = d.error || "Didn't work."; return; }
+    $("tkdlg").close();
+    toast(d.code + (d.holder ? " now belongs to " + d.name : " is back with " + d.name) + (body.send ? (d.emailed ? " · emailed to " + d.email : " · not emailed: " + (d.mailError || "no email")) : ""));
+    load();
+  }
+  $("tkform").addEventListener("submit", e => { e.preventDefault(); if (tkEditing) saveTicket({ name: $("k-name").value, email: $("k-email").value, phone: $("k-phone").value, note: $("k-note").value, send: $("k-send").checked }); });
+  $("k-reset").onclick = () => { if (tkEditing) saveTicket({ name: "", email: "", phone: "", note: "" }); };
+
   // ---------- change a ticket's type ----------
   let moving = null;
   function retier(o, t) {
@@ -913,19 +957,23 @@
       const row = el("div", "srow" + (t.on ? "" : " off")); row.dataset.id = t.id;
       const nm = el("div", "nm"), b = el("b", null, t.name);
       if (t.custom) b.appendChild(el("span", "tag", t.prefix + " codes"));
-      nm.append(b, el("small", null, t.sold + " sold · " + t.left + " left" + (t.custom && !t.on ? " · hidden from the ticket page" : "")));
+      if (t.people > 1) b.appendChild(el("span", "tag", "Group of " + t.people));
+      const unit = n => t.people > 1 ? n + (n === 1 ? " group" : " groups") : String(n);
+      nm.append(b, el("small", null, unit(t.sold) + " sold · " + unit(t.left) + " left" + (t.people > 1 ? " · " + (t.places || 0) + " people" : "") + (t.custom && !t.on ? " · hidden from the ticket page" : "")));
       const f = (lab, inp) => { const d = el("div"); const l = el("label", null, lab); l.htmlFor = inp.id; d.append(l, inp); return d; };
       const price = el("input"); price.type = "number"; price.min = 10; price.step = 1; price.value = t.price; price.id = "s-price-" + t.id; price.dataset.k = "price";
       const cap = el("input"); cap.type = "number"; cap.min = 0; cap.step = 1; cap.value = t.cap; cap.id = "s-cap-" + t.id; cap.dataset.k = "cap";
       const until = el("input"); until.type = "datetime-local"; until.value = toLocal(t.until); until.id = "s-until-" + t.id; until.dataset.k = "until";
       const sw = el("label", "onsw"); const on = el("input"); on.type = "checkbox"; on.checked = t.on; on.dataset.k = "on"; sw.append(on, "On sale");
-      row.append(nm, f("Price (KSh)", price), f("Tickets on sale", cap), f("Sales end (Nairobi, optional)", until), sw);
+      row.append(nm, f(t.people > 1 ? "Price per group (KSh)" : "Price (KSh)", price), f(t.people > 1 ? "Groups on sale" : "Tickets on sale", cap), f("Sales end (Nairobi, optional)", until), sw);
       if (t.custom) {
         const x = el("div", "xtra");
         const name = el("input"); name.maxLength = 30; name.value = t.name; name.id = "s-name-" + t.id; name.dataset.k = "name";
         const perks = el("input"); perks.maxLength = 160; perks.value = t.perks || ""; perks.id = "s-perks-" + t.id; perks.dataset.k = "perks"; perks.placeholder = "What it includes, separated by commas";
+        const ppl = el("input"); ppl.type = "number"; ppl.min = 1; ppl.max = 10; ppl.step = 1; ppl.value = t.people || 1; ppl.id = "s-people-" + t.id; ppl.dataset.k = "people";
+        if (t.places > 0) { ppl.disabled = true; ppl.title = "Fixed once tickets exist"; }
         const del = btn("Delete type", "ghost sm danger", () => deleteType(t));
-        x.append(f("Name", name), f("What it includes", perks), del);
+        x.append(f("Name", name), f("What it includes", perks), f("People per ticket", ppl), del);
         row.appendChild(x);
       }
       box.appendChild(row);
@@ -938,17 +986,25 @@
   $("s-undo").onclick = () => { setDirty = false; renderSettings(true); badges(); };
   $("addtype").onclick = () => {
     if (setDirty && !confirm("You have unsaved changes in Settings. Adding a type reloads them, so those changes will be lost. Go on?")) return;
-    $("typeform").reset(); $("y-on").checked = true; $("ymsg").textContent = ""; $("typedlg").showModal(); $("y-name").focus();
+    $("typeform").reset(); $("y-on").checked = true; $("ymsg").textContent = ""; peopleLabels(); $("typedlg").showModal(); $("y-name").focus();
   };
   $("yclose").onclick = () => $("typedlg").close();
+  // Group types: price and number on sale are per group.
+  const peopleLabels = () => {
+    const n = Number($("y-people").value) || 1;
+    $("y-pricelab").textContent = n > 1 ? "Price for the group of " + n + " (KSh)" : "Price (KSh)";
+    $("y-caplab").textContent = n > 1 ? "Groups on sale" : "Tickets on sale";
+    $("y-peoplehint").textContent = n > 1 ? "One purchase makes " + n + " QR codes, one per person, so friends can walk in separately. Each takes a place in the event total." : "A group ticket is bought once and makes one QR code per person, so friends can walk in separately.";
+  };
+  $("y-people").addEventListener("change", peopleLabels);
   $("typeform").addEventListener("submit", async e => {
     e.preventDefault(); $("ymsg").textContent = ""; $("ygo").disabled = true;
-    const body = { action: "type_add", name: $("y-name").value, price: $("y-price").value, cap: $("y-cap").value, perks: $("y-perks").value, until: fromLocal($("y-until").value), on: $("y-on").checked };
+    const body = { action: "type_add", name: $("y-name").value, people: $("y-people").value, price: $("y-price").value, cap: $("y-cap").value, perks: $("y-perks").value, until: fromLocal($("y-until").value), on: $("y-on").checked };
     const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify(body) });
     $("ygo").disabled = false;
     if (!r.ok) { $("ymsg").textContent = d.error || "Didn't work."; return; }
     $("typedlg").close();
-    toast(d.tier.name + " added. Its codes start with " + d.tier.prefix + "." + (d.tier.on ? " It's on the ticket page now." : ""));
+    toast(d.tier.name + (d.tier.people > 1 ? " (group of " + d.tier.people + ")" : "") + " added. Its codes start with " + d.tier.prefix + "." + (d.tier.on ? " It's on the ticket page now." : ""));
     setDirty = false; await load(); renderSettings(true); badges();
   });
   async function deleteType(t) {
@@ -965,6 +1021,7 @@
       const g = k => r.querySelector("[data-k=" + k + "]");
       tiers[r.dataset.id] = { price: g("price").value, cap: g("cap").value, until: fromLocal(g("until").value), on: g("on").checked };
       if (g("name")) Object.assign(tiers[r.dataset.id], { name: g("name").value, perks: g("perks").value });
+      if (g("people") && !g("people").disabled) tiers[r.dataset.id].people = g("people").value;
     });
     const lower = data.summary.tiers.filter(t => Number(tiers[t.id].cap) < t.sold);
     if (lower.length && !confirm(lower.map(t => t.name).join(", ") + ": fewer on sale than already sold. No tickets are taken back; it just stops selling. Save?")) return;

@@ -6,6 +6,8 @@ import { limited, hit, dbConfigured } from "./_db.js";
 import { mailConfigured } from "./_mail.js";
 
 const nameOf = (cfg, tier) => (cfg.tiers[tier] || {}).name || tier;
+// A group ticket says which of its people this code is for: "Squad · 2 of 5".
+const seatName = (cfg, tier, t) => nameOf(cfg, tier) + (t && t.group && t.group.of > 1 ? ` · ${t.group.n} of ${t.group.of}` : "");
 
 export async function GET(req) {
   const u = new URL(req.url);
@@ -40,14 +42,14 @@ export async function GET(req) {
       const t = await readJson(`act1/tickets/${tier}/${c}.json`);
       if (!t) return json({ error: "Ticket not found." }, 404);
       const [used, voided] = await Promise.all([readJson(`act1/used/${c}.json`), readJson(`act1/void/${tier}/${c}.json`)]);
-      const view = { code: c, tier, tierName: nameOf(cfg, tier), name: String(t.name || "").split(" ")[0], verified: !!t.verified, test: !!t.test, comp: !!t.comp, usedAt: used ? used.at : null, voidAt: voided ? voided.at : null };
+      const view = { code: c, tier, tierName: seatName(cfg, tier, t), name: String(t.name || "").split(" ")[0], verified: !!t.verified, test: !!t.test, comp: !!t.comp, usedAt: used ? used.at : null, voidAt: voided ? voided.at : null };
       if (await staffOf(req)) Object.assign(view, { name: t.name, email: t.email, phone: t.phone, ref: t.ref, boughtAt: t.at });
       return json(view);
     }
     // The public page sees prices and whether each type is on sale, not how many are left.
     // Types staff added and switched off stay hidden, so they can be set up before launch.
     const s = await stats();
-    const tiers = s.tiers.filter(t => !t.custom || t.on).map(t => ({ id: t.id, name: t.name, prefix: t.prefix, custom: t.custom, perks: t.perks, price: t.price, open: t.open, waiting: t.waiting, soldOut: t.left === 0, until: t.until, max: Math.min(MAX_QTY, t.left) }));
+    const tiers = s.tiers.filter(t => !t.custom || t.on).map(t => ({ id: t.id, name: t.name, prefix: t.prefix, custom: t.custom, perks: t.perks, people: t.people, price: t.price, open: t.open, waiting: t.waiting, soldOut: t.left === 0, until: t.until, max: Math.min(MAX_QTY, t.left) }));
     const site = await loadSite();
     return json({ tiers, payments: paymentsMode(), closed: !!site.ticketsClosed, closedMessage: site.ticketsClosed ? site.closedMessage : "" });
   } catch (e) {
@@ -82,13 +84,13 @@ export async function POST(req) {
       const c = String(body.code).toUpperCase().trim();
       const t = await readJson(`act1/tickets/${tier}/${c}.json`);
       if (!t) return json({ ok: false, error: "Ticket not found." }, 404);
-      if (await readJson(`act1/void/${tier}/${c}.json`)) return json({ ok: false, void: true, error: "This ticket was cancelled.", name: t.name, tierName: nameOf(cfg, tier) }, 409);
+      if (await readJson(`act1/void/${tier}/${c}.json`)) return json({ ok: false, void: true, error: "This ticket was cancelled.", name: t.name, tierName: seatName(cfg, tier, t) }, 409);
       const prev = await readJson(`act1/used/${c}.json`);
-      if (prev) return json({ ok: false, already: true, usedAt: prev.at, name: t.name, tierName: nameOf(cfg, tier) }, 409);
+      if (prev) return json({ ok: false, already: true, usedAt: prev.at, name: t.name, tierName: seatName(cfg, tier, t) }, 409);
       const at = new Date().toISOString();
       try { await save(`act1/used/${c}.json`, { at }); }
-      catch { return json({ ok: false, already: true, name: t.name, tierName: nameOf(cfg, tier) }, 409); }
-      return json({ ok: true, code: c, name: t.name, tierName: nameOf(cfg, tier), verified: !!t.verified, test: !!t.test, comp: !!t.comp, usedAt: at });
+      catch { return json({ ok: false, already: true, name: t.name, tierName: seatName(cfg, tier, t) }, 409); }
+      return json({ ok: true, code: c, name: t.name, tierName: seatName(cfg, tier, t), verified: !!t.verified, test: !!t.test, comp: !!t.comp, usedAt: at });
     }
 
     // M-Pesa: send the prompt to the buyer's phone. Limited per phone and per connection, so nobody can flood a number with prompts.

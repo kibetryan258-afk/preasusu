@@ -67,6 +67,8 @@
   .tier .nm { font-size:13px; letter-spacing:.22em; text-transform:uppercase; color:var(--steel); }
   .tier .pr { font-size:34px; font-weight:800; font-stretch:110%; }
   .tier .pr small { font-size:14px; font-weight:500; color:var(--steel); margin-right:4px; }
+  .tier .pr small.per { margin:0 0 0 4px; font-size:13px; letter-spacing:.04em; }
+  .tier .gp { display:inline-flex; align-self:flex-start; font-size:11px; font-weight:800; letter-spacing:.16em; text-transform:uppercase; color:var(--red); border:1px solid rgba(229,72,77,.5); border-radius:999px; padding:5px 10px; margin-top:-2px; }
   .tier ul { list-style:none; padding:0; font-size:14px; line-height:1.6; color:#c9c4bb; }
   .tier ul li::before { content:"✦ "; color:var(--red); font-size:10px; vertical-align:2px; }
   .tier .left { margin-top:auto; font-size:13px; color:var(--bone); }
@@ -468,6 +470,11 @@
       b.disabled = !t.open;
       PRICES[t.id] = t.price;
       const pr = b.querySelector(".pr"); pr.textContent = ""; const sm = document.createElement("small"); sm.textContent = "KSh"; pr.append(sm, Number(t.price).toLocaleString("en-KE"));
+      // Group tickets: one price lets in several people, each with their own QR code.
+      if (t.people > 1) { const g = document.createElement("small"); g.className = "per"; g.textContent = " / " + t.people + " people"; pr.appendChild(g); }
+      let gp = b.querySelector(".gp");
+      if (t.people > 1 && !gp) { gp = document.createElement("span"); gp.className = "gp"; b.querySelector(".nm").after(gp); }
+      if (gp) { gp.hidden = !(t.people > 1); gp.textContent = "✦ Admits " + t.people + " · " + money(Math.round(t.price / t.people)) + " each"; }
       // How many are left stays private: the page only says whether a type can be bought.
       b.querySelector(".left").textContent = t.soldOut ? "Sold out"
         : t.waiting ? "Opens after Early Bird"
@@ -538,7 +545,8 @@
       const row = document.createElement("div"); row.className = "line";
       const ln = document.createElement("div"); ln.className = "ln";
       const b = document.createElement("b"); b.textContent = NAMES[id] || id;
-      const sm = document.createElement("small"); sm.textContent = money(PRICES[id]) + " each";
+      const ppl = (tiers[id] && tiers[id].people) || 1;
+      const sm = document.createElement("small"); sm.textContent = ppl > 1 ? money(PRICES[id]) + " per group of " + ppl : money(PRICES[id]) + " each";
       ln.append(b, sm);
       const q = document.createElement("div"); q.className = "qty";
       const minus = document.createElement("button"); minus.type = "button"; minus.textContent = "−"; minus.setAttribute("aria-label", "One less " + (NAMES[id] || id)); minus.onclick = () => step(id, -1);
