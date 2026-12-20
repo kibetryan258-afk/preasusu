@@ -27,6 +27,8 @@ export const TEXT_FIELDS = [
   ["eventNote", "Venue and time are announced to ticket holders first.", 200],
   ["eventButton", "Get tickets", 30],
   ["eventLink", "/act1/", 200, "link"],
+  ["posterImage", "/act1-poster.jpg", 300, "link"],
+  ["posterAlt", "Act 1 poster: one night in Nairobi, Saturday 17 April 2027. Early Bird tickets KSh 1,000.", 200],
   // the story
   ["storyKicker", "The reason", 40],
   ["storyTitle", "Every night carries a reason.", 80],

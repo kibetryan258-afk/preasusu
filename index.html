@@ -117,7 +117,13 @@
   .pillars span { color: var(--steel); }
 
   /* The next event (Act 1) */
-  .event-grid { display: grid; grid-template-columns: 1.1fr 1fr; gap: 56px; align-items: start; }
+  .event-grid { display: grid; grid-template-columns: minmax(0, 420px) 1fr; gap: 64px; align-items: center; }
+  .event-grid.no-poster { grid-template-columns: 1fr; }
+  .event-grid.no-poster .event-poster { display: none; }
+  .event-poster { display: block; border: 1px solid var(--line2); box-shadow: 0 30px 80px -30px rgba(0,0,0,.8), 0 0 60px -20px color-mix(in srgb, var(--brass) 45%, transparent); transition: transform .4s, box-shadow .4s; }
+  .event-poster:hover { transform: translateY(-4px) rotate(-.4deg); box-shadow: 0 40px 90px -30px rgba(0,0,0,.85), 0 0 80px -16px color-mix(in srgb, var(--brass) 60%, transparent); }
+  .event-poster img { display: block; width: 100%; height: auto; }
+  .event-body .event-when { margin-bottom: 26px; }
   .event-name { font-size: clamp(3rem, 11vw, 7rem); line-height: .9; letter-spacing: -.02em; }
   .event-when { margin-top: 18px; color: var(--bone); font-size: 1.15rem; font-stretch: 115%; }
   .event-when span + span::before { content: " \00B7  "; color: var(--brass); }
@@ -126,7 +132,7 @@
   .event-body .event-note { font-size: .9rem; border-left: 2px solid var(--brass); padding-left: 12px; margin-top: 22px; }
   .event-body .btn { margin-top: 28px; }
   body.hide-event #act1, body.hide-story #story, body.hide-join #join { display: none; }
-  @media (max-width: 860px) { .event-grid { grid-template-columns: 1fr; gap: 28px; } }
+  @media (max-width: 860px) { .event-grid { grid-template-columns: 1fr; gap: 32px; } .event-poster { width: min(100%, 440px); margin: 0 auto; } }
   /* Newsletter */
   .news { max-width: 600px; margin: 0 auto; text-align: center; }
   .news p { color: var(--steel); margin: 14px 0 26px; }
@@ -499,12 +505,11 @@
   <section class="section" id="act1" aria-label="The next event">
     <div class="wrap">
       <div class="event-grid">
-        <div>
+        <a class="event-poster" href="/act1/" data-site-href="eventLink"><img src="act1-poster.jpg" data-site-src="posterImage" data-site-alt="posterAlt" alt="Act 1 poster: one night in Nairobi, Saturday 17 April 2027. Early Bird tickets KSh 1,000." width="1080" height="1350" loading="lazy" decoding="async"></a>
+        <div class="event-body">
           <p class="kicker" data-site="eventKicker">The next event</p>
           <h2 class="event-name" data-site="eventName">Act 1</h2>
           <p class="event-when"><span data-site="eventDate">Saturday 17 April 2027</span><span data-site="eventPlace">Nairobi</span></p>
-        </div>
-        <div class="event-body">
           <div data-site="eventText" data-multi><p>One night in Nairobi. Early Bird tickets are KSh 1,000 while they last.</p></div>
           <p class="event-note" data-site="eventNote">Venue and time are announced to ticket holders first.</p>
           <a class="btn" href="/act1/" data-site="eventButton" data-site-href="eventLink">Get tickets</a>
@@ -609,6 +614,14 @@
         else e.textContent = st[k];
       });
       document.querySelectorAll("[data-site-href]").forEach(e => { const v = st[e.dataset.siteHref]; if (typeof v === "string" && /^(\/(?!\/)|https:\/\/)/.test(v)) e.href = v; });
+      // The poster: staff can point it at another picture, or empty the box to show no poster
+      const poster = document.querySelector("[data-site-src]");
+      if (poster && has(poster.dataset.siteSrc)) {
+        const v = st[poster.dataset.siteSrc], box = poster.closest(".event-poster");
+        if (!v) { box.hidden = true; box.parentElement.classList.add("no-poster"); }
+        else if (/^(\/(?!\/)|https:\/\/)/.test(v)) { if (poster.getAttribute("src") !== v) { poster.removeAttribute("width"); poster.removeAttribute("height"); poster.src = v; } }
+        if (has(poster.dataset.siteAlt) && st[poster.dataset.siteAlt]) poster.alt = st[poster.dataset.siteAlt];
+      }
       if (has("pageTitle") && st.pageTitle) document.title = st.pageTitle;
       const md = document.querySelector('meta[name="description"]'); if (md && has("pageDescription")) md.content = st.pageDescription;
       document.body.classList.toggle("no-act1", st.ticketsButton === false);
@@ -768,7 +781,7 @@
     }
 
     // Scroll reveals
-    gsap.utils.toArray(".section h2, .kicker, .brand-grid p, .event-when, .event-body > *, .pillars div, .news > *, footer .fgrid > div").forEach(el => {
+    gsap.utils.toArray(".section h2, .kicker, .brand-grid p, .event-poster, .event-when, .event-body > *, .pillars div, .news > *, footer .fgrid > div").forEach(el => {
       gsap.from(el, { y: 50, opacity: 0, duration: 1, ease: "power3.out", scrollTrigger: { trigger: el, start: "top 90%" } });
     });
 
