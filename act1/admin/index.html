@@ -523,6 +523,7 @@
 
 <div id="toast" hidden></div>
 
+<script src="/act1/lib/ticket-mail.js"></script>
 <script>
 (() => {
   const $ = id => document.getElementById(id);
@@ -696,12 +697,6 @@
     if (reason === null) return;
     act("void", code, code + " cancelled", { reason });
   }
-  // One block per ticket in the email: QR image (served by /api/qr) and the code under it.
-  const ticketsHtml = (codes, test) => codes.map(c =>
-    '<div style="margin:0 0 18px;padding:18px;border:1px solid #dddddd;border-radius:12px;text-align:center;font-family:Arial,sans-serif">' +
-    '<img src="' + location.origin + '/api/qr?c=' + encodeURIComponent(c) + '" width="220" height="220" alt="QR code for ticket ' + c + '" style="display:block;margin:0 auto 10px;width:220px;height:220px;border:0">' +
-    '<div style="font:700 20px monospace;letter-spacing:2px;color:#111111">' + c + (test ? " (TEST)" : "") + '</div>' +
-    '<div style="font-size:12px;color:#666666;margin-top:6px">Show this QR code at the door. It lets one person in, once.</div></div>').join("");
   // Sends a short test email from the server and shows which service took it, or why each one refused.
   async function mailTest(b) {
     const to = prompt("Send a test email to:", (data.me && data.me.email) || "");
@@ -714,7 +709,6 @@
   }
   async function resend(o, b) {
     const liveT = o.tickets.filter(t => !t.voidAt), live = liveT.map(t => t.code);
-    const types = [...new Set(liveT.map(t => t.tierName))].map(n => n + " x" + liveT.filter(t => t.tierName === n).length).join(", ");
     if (!confirm("Email " + live.length + " code" + (live.length === 1 ? "" : "s") + " to " + o.email + "?")) return;
     b.disabled = true;
     // From the server (Gmail) when it's set up; EmailJS from this browser otherwise.
@@ -725,16 +719,14 @@
       if (!d.fallback) return d.error && d.error.length > 60 ? alert(d.error) : toast(d.error || "Email didn't send. Try again.");
       b.disabled = true;
     }
-    const message = "Your NOCTRA Act 1 tickets (" + types + "):\n\n" + liveT.map(t => t.code + " (" + t.tierName + ")").join("\n") +
-      "\n\nSaturday 17 April 2027, Nairobi. We'll email the venue and time to ticket holders first.\nShow each QR code at the door. One code lets one person in once.";
-    const html = ticketsHtml(live, o.test) +
-      "<p><a href=\"" + location.origin + "/act1/?ref=" + encodeURIComponent(o.ref) + "&amp;email=" + encodeURIComponent(o.email) + "#mine\">Open your tickets with QR codes</a></p>";
     try {
+      const total = o.comp ? "Guest list" : o.test ? "" : money(o.price * live.length);
+      const m = await ticketMail({ tickets: liveT.map(t => ({ code: t.code, tierName: t.tierName })), name: o.name, ref: o.ref, email: o.email, test: o.test, total });
       const r = await fetch("https://api.emailjs.com/api/v1.0/email/send", { method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify(Object.assign({}, EMAILJS, { template_params: {
           email: o.email, to_email: o.email, user_email: o.email, reply_to: "noctranbo@gmail.com",
-          to_name: o.name, name: o.name, subject: "Your NOCTRA Act 1 tickets", order_ref: o.ref, order_id: o.ref,
-          total: o.comp ? "Guest list" : money(o.price * live.length), message, order_html: html } })) });
+          to_name: o.name, name: o.name, subject: m.subject, order_ref: o.ref, order_id: o.ref,
+          total: total || money(0), message: m.text, order_html: m.html } })) });
       toast(r.ok ? "Sent to " + o.email : "Email didn't send. Try again.");
     } catch { toast("Email didn't send. Try again."); }
     b.disabled = false;
