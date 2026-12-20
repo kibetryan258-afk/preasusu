@@ -540,6 +540,14 @@
     const types = [...new Set(liveT.map(t => t.tierName))].map(n => n + " x" + liveT.filter(t => t.tierName === n).length).join(", ");
     if (!confirm("Email " + live.length + " code" + (live.length === 1 ? "" : "s") + " to " + o.email + "?")) return;
     b.disabled = true;
+    // From the server (Gmail) when it's set up; EmailJS from this browser otherwise.
+    if (data.summary.mail) {
+      const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify({ action: "resend", ref: o.ref }) });
+      b.disabled = false;
+      if (r.ok) return toast("Sent to " + o.email);
+      if (!d.fallback) return toast(d.error || "Email didn't send. Try again.");
+      b.disabled = true;
+    }
     const message = "Your NOCTRA Act 1 tickets (" + types + "):\n\n" + liveT.map(t => t.code + " (" + t.tierName + ")").join("\n") +
       "\n\nSaturday 17 April 2027, Nairobi. We'll email the venue and time to ticket holders first.\nShow each QR code at the door. One code lets one person in once.";
     const html = ticketsHtml(live, o.test) +
@@ -766,6 +774,13 @@
   async function emailCrew(c, b) {
     if (!confirm("Email the crew pass to " + c.email + "?")) return;
     b.disabled = true;
+    if (data.summary.mail) {
+      const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify({ action: "crew_email", code: c.code }) });
+      b.disabled = false;
+      if (r.ok) return toast("Sent to " + c.email);
+      if (!d.fallback) return toast(d.error || "Email didn't send. Try again.");
+      b.disabled = true;
+    }
     const esc = v => String(v || "").replace(/[<>&"]/g, "");
     // Looks like the printed crew tag: dark card, name in italic serif, gold line, ACT ONE.
     const html = '<table role="presentation" cellpadding="0" cellspacing="0" width="320" align="center" style="width:320px;margin:0 auto 18px;background:#181b22;border:1px solid #2b2f39;border-radius:18px;font-family:Arial,Helvetica,sans-serif">' +

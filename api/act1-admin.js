@@ -4,7 +4,8 @@
 //            | "settings" | "type_add" | "type_delete" | "crew_add" | "crew_revoke" | "crew_restore"
 //            | "staff_add" | "staff_role" | "staff_off" | "staff_on" | "staff_password" | "staff_delete", ... }
 import crypto from "node:crypto";
-import { MAX_QTY, json, readJson, save, remove, listAll, stats, paymentsMode, tierOfCode, newCode, staffOf, loadSettings, saveSettings, addType, deleteType, isCrewCode, readCrew, saveCrew } from "./_act1.js";
+import { MAX_QTY, json, readJson, save, remove, listAll, stats, paymentsMode, tierOfCode, newCode, staffOf, loadSettings, saveSettings, addType, deleteType, isCrewCode, readCrew, saveCrew, mailOrder, isAdminRole } from "./_act1.js";
+import { mailConfigured, sendCrew } from "./_mail.js";
 import { dbConfigured, ROLES, listStaff, getStaff, addStaff, setRole, setDisabled, setPassword, removeStaff } from "./_db.js";
 
 const codeOf = pathname => pathname.split("/").pop().replace(/\.json$/, "");
@@ -61,7 +62,7 @@ export async function GET(req) {
     const crewIn = crew.filter(c => c.scans && !c.revokedAt).length;
     let staff = null;
     if (dbConfigured()) { try { staff = await listStaff(); } catch (e) { console.error("staff list failed:", e && e.code, String((e && e.message) || e).slice(0, 200)); staff = null; } }
-    return json({ me: meView(me), logins: dbConfigured(), staff, summary: { tiers: s.tiers, total: s.total, totalSold: s.totalSold, revenue, tickets, inside, comps, test, crew: crew.filter(c => !c.revokedAt).length, crewIn, payments: paymentsMode(), now: new Date().toISOString() }, orders, crew });
+    return json({ me: meView(me), logins: dbConfigured(), staff, summary: { tiers: s.tiers, total: s.total, totalSold: s.totalSold, revenue, tickets, inside, comps, test, crew: crew.filter(c => !c.revokedAt).length, crewIn, payments: paymentsMode(), mail: mailConfigured(), now: new Date().toISOString() }, orders, crew });
   } catch {
     return json({ error: "Couldn't load the orders. Try again in a minute." }, 503);
   }
@@ -95,6 +96,8 @@ export async function POST(req) {
       return json({ ok: true, summary: await stats() });
     }
     if (b.action === "crew_add") return json(...await crewAdd(b));
+    if (b.action === "resend") return json(...await resend(b));
+    if (b.action === "crew_email") return json(...await crewEmail(b));
     if (b.action === "crew_revoke" || b.action === "crew_restore") {
       if (!isCrewCode(b.code)) return json({ error: "Not a crew pass code." }, 400);
       const c = await readCrew(b.code);
@@ -168,8 +171,31 @@ async function comp(b) {
     }
     tickets.push(code);
   }
-  await save(`act1/refs/${ref}.json`, { status: "done", ...base, tickets }, true);
-  return [{ ok: true, ref, tier, tierName: T.name, name, email, qty, tickets }, 200];
+  const rec = await mailOrder(ref, await (async () => { const r = { status: "done", ...base, tickets }; await save(`act1/refs/${ref}.json`, r, true); return r; })(), cfg);
+  return [{ ok: true, ref, tier, tierName: T.name, name, email, qty, tickets, emailed: !!rec.emailedAt }, 200];
+}
+
+// Sends an order's tickets again from the server (Gmail).
+async function resend(b) {
+  if (!mailConfigured()) return [{ error: "Server email isn't set up.", fallback: true }, 503];
+  const ref = String(b.ref || "");
+  if (!/^(ACT1|COMP)-[A-Za-z0-9-]{6,40}$/.test(ref)) return [{ error: "Not a valid order." }, 400];
+  const rec = await readJson(`act1/refs/${ref}.json`);
+  if (!rec || rec.status !== "done") return [{ error: "Order not found." }, 404];
+  if (!rec.email) return [{ error: "This order has no email." }, 400];
+  const next = await mailOrder(ref, rec, null, true);
+  if (next === rec || !next.emailedAt || next.emailedAt === rec.emailedAt) return [{ error: "The email didn't send. Try again in a minute." }, 502];
+  return [{ ok: true, to: rec.email }, 200];
+}
+async function crewEmail(b) {
+  if (!mailConfigured()) return [{ error: "Server email isn't set up.", fallback: true }, 503];
+  if (!isCrewCode(b.code)) return [{ error: "Not a crew pass code." }, 400];
+  const c = await readCrew(b.code);
+  if (!c) return [{ error: "Crew pass not found." }, 404];
+  if (!c.email) return [{ error: "This pass has no email." }, 400];
+  const r = await sendCrew({ to: c.email, name: c.name, role: c.role, code: c.code, noQr: isAdminRole(c.role) });
+  if (!r.sent) return [{ error: "The email didn't send. Try again in a minute." }, 502];
+  return [{ ok: true, to: c.email }, 200];
 }
 
 // Changes the name, email, phone or note on an order and on each of its tickets.

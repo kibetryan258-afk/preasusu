@@ -12,6 +12,7 @@
 // Tickets used to live in Vercel Blob; that store was suspended, so nothing could be saved after a payment.
 import crypto from "node:crypto";
 import { currentUser, getDoc, putDoc, delDoc, listDocs, countDocs } from "./_db.js";
+import { mailConfigured, sendTickets } from "./_mail.js";
 
 // Starting values. Staff change prices, numbers on sale and dates on the admin page (act1/settings.json).
 export const TIERS = {
@@ -208,6 +209,8 @@ export async function stats(cfg) {
 
 // ---------- crew passes ----------
 const crewPath = c => `act1/crew/${c}.json`;
+// Crew passes with the Admin role are name tags only: no QR code on the tag or in the email.
+export const isAdminRole = role => /^admin\b/i.test(String(role || "").trim());
 export const readCrew = code => readJson(crewPath(String(code).toUpperCase().trim()));
 export const saveCrew = (rec, overwrite = true) => save(crewPath(rec.code), rec, overwrite);
 // A crew pass gets its holder in as often as needed, until staff revoke it.
@@ -286,13 +289,13 @@ export async function issue(o, { paid = null, testMode = true } = {}) {
   if (!T) return { status: 400, body: { error: "That ticket type no longer exists." } };
   const price = T.price;
   const refPath = `act1/refs/${o.ref}.json`;
-  const answer = rec => { const each = rec.each || price; return { status: 200, body: { ok: true, tier: o.tier, tierName: T.name, price: each, qty: rec.tickets.length, total: each * rec.tickets.length, name: rec.name, tickets: rec.tickets, verified: !!rec.verified, test: !!rec.test } }; };
+  const answer = rec => { const each = rec.each || price; return { status: 200, body: { ok: true, tier: o.tier, tierName: T.name, price: each, qty: rec.tickets.length, total: each * rec.tickets.length, name: rec.name, tickets: rec.tickets, verified: !!rec.verified, test: !!rec.test, emailed: !!rec.emailedAt } }; };
 
   const prev = await readJson(refPath);
   if (prev) {
     if (prev.status === "done" && emailOk(prev, o.email)) return answer(prev);
     // A claim left half-way (the function stopped mid-order) is finished here instead of blocking the buyer for good.
-    if (prev.status === "issuing" && Date.now() - Date.parse(prev.at) > STUCK_MS && emailOk(prev, o.email)) return answer(await finishOrder(o.ref, prev, cfg));
+    if (prev.status === "issuing" && Date.now() - Date.parse(prev.at) > STUCK_MS && emailOk(prev, o.email)) return answer(await mailOrder(o.ref, await finishOrder(o.ref, prev, cfg), cfg));
     if (prev.status === "issuing") return { status: 503, body: { error: "Finishing your tickets…" } };
     if (prev.status === "problem") return { status: 409, body: { error: prev.message } };
     return { status: 409, body: { error: "This payment has already been used." } };
@@ -326,7 +329,32 @@ export async function issue(o, { paid = null, testMode = true } = {}) {
     return { status: 409, body: { error: message } };
   }
 
-  return answer(await finishOrder(o.ref, { status: "issuing", tier: o.tier, qty: o.qty, each: price, name: o.name, email: o.email, phone: o.phone, at, verified, test }, cfg));
+  return answer(await mailOrder(o.ref, await finishOrder(o.ref, { status: "issuing", tier: o.tier, qty: o.qty, each: price, name: o.name, email: o.email, phone: o.phone, at, verified, test }, cfg), cfg));
+}
+
+// Emails an order's live tickets from the server and notes when, so it is sent once.
+// Returns the order record (with emailedAt when it went). A failed email never fails the order.
+export async function mailOrder(ref, rec, cfg, force = false) {
+  if (!mailConfigured() || !rec.email || (rec.emailedAt && !force)) return rec;
+  try {
+    cfg = cfg || await loadSettings();
+    const tickets = [];
+    for (const code of rec.tickets || []) {
+      const tier = tierOfCode(code, cfg) || rec.tier;
+      if (!(await readJson(`act1/void/${tier}/${code}.json`))) tickets.push({ code, tierName: (cfg.tiers[tier] || {}).name || tier });
+    }
+    if (!tickets.length) return rec;
+    const live = tickets.length, each = rec.each || (cfg.tiers[rec.tier] || {}).price || 0;
+    const total = rec.comp ? "Guest list" : rec.test ? "" : "KSh " + (each * live).toLocaleString("en-KE");
+    const r = await sendTickets({ to: rec.email, name: rec.name, ref, tickets, test: !!rec.test, total });
+    if (!r.sent) return rec;
+    const next = { ...(await readJson(`act1/refs/${ref}.json`) || rec), emailedAt: new Date().toISOString() };
+    await save(`act1/refs/${ref}.json`, next, true);
+    return next;
+  } catch (e) {
+    console.error("order email failed:", e && e.code, String((e && e.message) || e).slice(0, 200));
+    return rec;
+  }
 }
 
 const STUCK_MS = 90e3;
