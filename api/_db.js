@@ -1,6 +1,6 @@
 // Staff logins, stored in Turso (libSQL). Files starting with "_" are not routes on Vercel.
 // Needs the database's URL and token in Vercel's environment variables: the Turso integration on Vercel
-// names them NOCTRA_TURSO_DATABASE_URL and NOCTRA_TURSO_AUTH_TOKEN; TURSO_DATABASE_URL / TURSO_AUTH_TOKEN also work.
+// TURSO_DATABASE_URL / TURSO_AUTH_TOKEN (the noctranbo database); the Vercel integration's NOCTRA_TURSO_* are a fallback.
 // There is no public sign-up: an admin adds staff on the admin page.
 // Tables:
 //   users        one row per staff member (email + scrypt password hash, role admin|door|staff, perms)
@@ -11,11 +11,12 @@ import crypto from "node:crypto";
 
 let client = null, ready = null;
 
-// The integration's names first (that's the database Vercel connected), then the plain ones.
+// TURSO_DATABASE_URL / TURSO_AUTH_TOKEN first: that's the noctranbo database. The Vercel integration's
+// NOCTRA_ names are only used when those aren't set.
 const env = () => {
   const e = process.env;
-  if (e.NOCTRA_TURSO_DATABASE_URL) return { url: e.NOCTRA_TURSO_DATABASE_URL, token: e.NOCTRA_TURSO_AUTH_TOKEN || e.TURSO_AUTH_TOKEN };
-  return { url: e.TURSO_DATABASE_URL, token: e.TURSO_AUTH_TOKEN };
+  if (e.TURSO_DATABASE_URL) return { url: e.TURSO_DATABASE_URL, token: e.TURSO_AUTH_TOKEN };
+  return { url: e.NOCTRA_TURSO_DATABASE_URL, token: e.NOCTRA_TURSO_AUTH_TOKEN };
 };
 export const dbConfigured = () => !!env().url;
 

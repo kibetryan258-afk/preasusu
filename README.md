@@ -8,7 +8,7 @@ The lookbook photos, logo and icons (`lookbook/`, `img/`, `icon-*.png`, `og.jpg`
 
 | Name | What it is |
 | --- | --- |
-| `NOCTRA_TURSO_DATABASE_URL`, `NOCTRA_TURSO_AUTH_TOKEN` | The Turso database (added by the Turso integration). Holds tickets, ticket orders, shop orders, crew passes, settings and staff logins. `TURSO_DATABASE_URL` / `TURSO_AUTH_TOKEN` also work. |
+| `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` | The Turso database `noctranbo` (`libsql://noctranbo-kibetryan258-afk.aws-eu-west-1.turso.io`) and a token for it. Holds tickets, ticket orders, shop orders, crew passes, settings and staff logins. If these aren't set, the Vercel integration's `NOCTRA_TURSO_DATABASE_URL` / `NOCTRA_TURSO_AUTH_TOKEN` are used. |
 | `PAYSTACK_SECRET_KEY` | Paystack secret key (`sk_live_…`). Checks payments and signs the webhook. |
 | `GMAIL_APP_PASSWORD` | App password for noctranbo@gmail.com, so the server emails tickets. Without it, tickets are emailed from the buyer's browser with EmailJS. |
 | `PHONE_SALT` | Secret mixed into the phone check on shop order tracking. Keep it the same once orders exist. |
