@@ -17,9 +17,18 @@ export const DEFAULTS = {
   slots: [1, 2, 3, 4, 5, 6].map(n => ({ id: "s" + n, label: "Shadow 0" + n, name: "", aliases: "", hint: "", revealed: false, img: false, winner: null })),
 };
 
+// The first version's wording. A lineup saved with these untouched gets the NOCTRA wording instead;
+// anything staff typed themselves is kept.
+const OLD_TITLE = "Guess the lineup";
+const OLD_TEXT = "One winner every time a name is revealed. Winners get a free ticket by email. 18+ only.";
 export async function loadLineup() {
   const c = await readJson(CONFIG);
-  return c ? { ...DEFAULTS, ...c, slots: Array.isArray(c.slots) ? c.slots : DEFAULTS.slots } : JSON.parse(JSON.stringify(DEFAULTS));
+  if (!c) return JSON.parse(JSON.stringify(DEFAULTS));
+  const out = { ...DEFAULTS, ...c, slots: Array.isArray(c.slots) ? c.slots : DEFAULTS.slots };
+  if (out.title === OLD_TITLE) out.title = DEFAULTS.title;
+  if (out.text === OLD_TEXT) out.text = DEFAULTS.text;
+  out.slots = out.slots.map(s => /^Act \d{2}$/.test(s.label || "") ? { ...s, label: "Shadow " + s.label.slice(4) } : s);
+  return out;
 }
 const saveConfig = c => save(CONFIG, c, true);
 
