@@ -242,7 +242,7 @@
   @keyframes sglint { 0%, 100% { transform: scale(1) rotate(0deg); } 50% { transform: scale(1.18) rotate(45deg); } }
   @keyframes shalo { 0% { opacity: 0; transform: scale(.3); } 40% { opacity: 1; transform: scale(1.7); } 100% { opacity: .45; transform: scale(1); } }
   @media (prefers-reduced-motion: reduce) { .sec-logo * { animation: none !important; } }
-  .sec-logo { position: absolute; top: 50%; width: min(330px, 32vw); aspect-ratio: 160 / 150; transform: translateY(-50%); z-index: -1; pointer-events: none; overflow: visible; opacity: .55; filter: blur(1.8px); }
+  .sec-logo { position: absolute; top: 50%; width: min(330px, 32vw); aspect-ratio: 160 / 150; transform: translateY(-50%); z-index: -1; pointer-events: none; overflow: visible; opacity: .42; contain: layout paint; }
   .sec-logo.right { right: 4%; }
   .sec-logo.left { left: 4%; }
   .sec-logo.center { left: 50%; right: auto; width: min(460px, 70vw); transform: translate(-50%, -50%); opacity: .4; }
@@ -286,7 +286,7 @@
   /* Sections below the first are positioned so their logo and the star stitch at each join can sit behind/over them (no star layers here: stars stay in the first section only) */
   main > section:not(.hero), footer { position: relative; isolation: isolate; }
   /* film grain: a faint moving texture over everything, like night photos shot on film */
-  .grain { position: fixed; top: -8%; left: -8%; width: 116%; height: 116%; z-index: 150; pointer-events: none; opacity: .05; animation: grain .9s steps(5) infinite;
+  .grain { position: fixed; top: -8%; left: -8%; width: 116%; height: 116%; z-index: 150; pointer-events: none; opacity: .05; contain: strict;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
   @keyframes grain { 0% { transform: translate(0, 0); } 20% { transform: translate(-4%, 3%); } 40% { transform: translate(3%, -5%); } 60% { transform: translate(-2%, 6%); } 80% { transform: translate(5%, 2%); } 100% { transform: translate(0, 0); } }
   @media (prefers-reduced-motion: reduce) { .grain { animation: none; } }
@@ -299,6 +299,9 @@
   @media (max-width: 860px) { .runstar { width: 20px; height: 20px; margin: -10px 0 0 -10px; } }
   @media (prefers-reduced-motion: reduce) { .runstar { display: none; } }
   @media (prefers-reduced-motion: reduce) { .hero .stars i { animation: none; } }
+  /* nothing in the hero animates while it is scrolled out of view: saves the phone's work for scrolling */
+  .hero.off .stars i, .hero.off .constel *, .hero.off .cd-live .live i { animation-play-state: paused !important; }
+  .sec-logo.idle * { animation-play-state: paused !important; }
   .hero3d { position: absolute; right: 0; top: 2%; width: min(560px, 44vw); height: 96%; aspect-ratio: auto; background: none; pointer-events: none; opacity: 0; z-index: 0; cursor: default; }
   .pick { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 24px; position: relative; z-index: 2; }
   .pick button { background: none; border: 1px solid var(--line2); color: var(--bone); font: inherit; font-size: .9rem; padding: 6px 14px; cursor: pointer; }
@@ -373,7 +376,7 @@
     .hero .constel { position: relative; top: auto; right: auto; left: auto; bottom: auto; display: block; width: min(80vw, 330px); height: auto; aspect-ratio: 160 / 150; margin: 6px auto 4px; flex: none; opacity: 1; }
     .hero .vol, .hero .cd-title, .hero .cd-l, .cd-night, .cd-live { text-shadow: 0 1px 2px rgba(10,11,15,.9), 0 0 18px rgba(10,11,15,.85); }
     /* phones: section logos sit centred and softer behind the text */
-    .sec-logo.left, .sec-logo.right { left: 50%; right: auto; width: 64vw; transform: translate(-50%, -50%); opacity: .34; filter: blur(1.4px); }
+    .sec-logo.left, .sec-logo.right { left: 50%; right: auto; width: 64vw; transform: translate(-50%, -50%); opacity: .28; }
     .sec-logo.center { width: 78vw; opacity: .3; }
     .mark { font-size: clamp(2.6rem, 13vw, 4.4rem); }
     .tag { margin-top: 20px; gap: 18px; }
@@ -782,12 +785,10 @@
 
     // Scroll reveals
     gsap.utils.toArray(".section h2, .kicker, .brand-grid p, .event-poster, .event-when, .event-body > *, .pillars div, .news > *, footer .fgrid > div").forEach(el => {
-      gsap.from(el, { y: 50, opacity: 0, duration: 1, ease: "power3.out", scrollTrigger: { trigger: el, start: "top 90%" } });
+      gsap.from(el, { y: 24, opacity: 0, duration: .55, ease: "power2.out", scrollTrigger: { trigger: el, start: "top 94%" } });
     });
 
     // Parallax: orbs + hero model
-    gsap.to(".o1", { y: 300, scrollTrigger: { scrub: 1.2, start: 0, end: "max" } });
-    gsap.to(".o2", { y: -300, scrollTrigger: { scrub: 1.2, start: 0, end: "max" } });
     gsap.to(".hero .constel", { y: 120, scrollTrigger: { trigger: "#hero", start: "top top", end: "bottom top", scrub: true } });
     heroP.then(v => { if (v) ScrollTrigger.create({ trigger: "#hero", start: "top top", end: "bottom top", scrub: true, onUpdate: self => v.scroll = self.progress * 1.6 }); });
 
@@ -837,6 +838,9 @@
   (function () {
     const src = document.querySelector(".hero .constel"); if (!src) return;
     const hosts = [...document.querySelectorAll("main > section:not(.hero), footer")];
+    // logos (and the hero's sky) that are scrolled out of view stop animating, so scrolling stays smooth
+    const idle = "IntersectionObserver" in window ? new IntersectionObserver(es => es.forEach(e => e.target.classList.toggle(e.target.classList.contains("hero") ? "off" : "idle", !e.isIntersecting))) : null;
+    if (idle) idle.observe(document.getElementById("hero"));
     // start drawing when the logo is well into view, then stop watching: it draws once and stays
     const io = "IntersectionObserver" in window ? new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("run"); io.unobserve(e.target); } }), { rootMargin: "0px 0px -18% 0px" }) : null;
     hosts.forEach((host, k) => {
@@ -846,6 +850,7 @@
       c.classList.add("sec-logo", k % 2 ? "left" : "right");
       host.prepend(c);
       if (io) io.observe(c); else c.classList.add("run");
+      if (idle) idle.observe(c);
     });
   })();
   // Star stitches across each join between sections (not next to the bright marquee band, where a star wouldn't show)
@@ -866,6 +871,7 @@
     const st = document.querySelector(".runstar"), heroEl = document.getElementById("hero");
     if (!st || REDUCE) return;
     let cx = null, cy = 0, rot = 0, raf = 0, lastSpark = 0;
+    const SPARKS = matchMedia("(hover: hover) and (pointer: fine)").matches;   // phones: the star glides without its trail, so scrolling stays smooth
     function target() {
       const max = Math.max(1, document.documentElement.scrollHeight - innerHeight), p = scrollY / max, W = innerWidth, edge = W < 700 ? 22 : 48;
       return { x: edge + (W - edge * 2) * (0.5 + 0.5 * Math.sin(p * Math.PI * 7 - Math.PI / 2)), y: innerHeight * (0.18 + 0.64 * p), r: p * 1440, on: scrollY > heroEl.offsetHeight * 0.6 };
@@ -878,11 +884,11 @@
       const t = target();
       if (cx === null) { cx = t.x; cy = t.y; rot = t.r; }
       const dx = t.x - cx, dy = t.y - cy;
-      cx += dx * .12; cy += dy * .12; rot += (t.r - rot) * .12;
+      cx += dx * .2; cy += dy * .2; rot += (t.r - rot) * .2;
       st.style.transform = "translate(" + cx.toFixed(1) + "px," + cy.toFixed(1) + "px) rotate(" + rot.toFixed(1) + "deg)";
       st.classList.toggle("on", t.on);
       const now = performance.now();
-      if (t.on && Math.hypot(dx, dy) > 4 && now - lastSpark > 40) { lastSpark = now; spark(cx, cy); }
+      if (SPARKS && t.on && Math.hypot(dx, dy) > 6 && now - lastSpark > 90) { lastSpark = now; spark(cx, cy); }
       raf = Math.abs(dx) + Math.abs(dy) + Math.abs(t.r - rot) > .5 ? requestAnimationFrame(frame) : 0;
     }
     const kick = () => { if (!raf) raf = requestAnimationFrame(frame); };
