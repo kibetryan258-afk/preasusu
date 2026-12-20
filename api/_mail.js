@@ -1,38 +1,80 @@
-// Emails tickets and crew passes from the server, through Gmail (the noctranbo@gmail.com account).
-// Needs GMAIL_APP_PASSWORD in Vercel: a 16-letter app password from Google Account > Security >
-// 2-Step Verification > App passwords. GMAIL_USER (default noctranbo@gmail.com) and SITE_URL are optional.
-// Without the password nothing is sent from here and the pages fall back to EmailJS in the browser.
+// Emails tickets and crew passes from the server. Several email services can be set up in Vercel; each email
+// tries them in this order and moves to the next if one fails, so a ticket still goes out when one service is down
+// or over its daily limit:
+//   1. Brevo   BREVO_API_KEY (brevo.com, free 300 emails a day). The sender (MAIL_FROM, default noctranbo@gmail.com)
+//              must be added and confirmed under Brevo > Senders. No website domain needed.
+//   2. Resend  RESEND_API_KEY + RESEND_FROM, e.g. "NOCTRA <tickets@noctra.co.ke>" (resend.com, free 100 a day).
+//              Needs a domain you own, checked in Resend; without one it can only email your own address.
+//   3. Gmail   GMAIL_APP_PASSWORD (+ GMAIL_USER, default noctranbo@gmail.com), about 500 a day. A 16-letter app
+//              password from Google Account > Security > 2-Step Verification > App passwords.
+// MAIL_ORDER can change the order, e.g. "gmail,brevo". With none set up, the pages fall back to EmailJS in the browser.
 import qrcode from "./_qrcode.js";
 
-export const mailConfigured = () => !!String(process.env.GMAIL_APP_PASSWORD || "").replace(/\s/g, "");
-const USER = () => String(process.env.GMAIL_USER || "noctranbo@gmail.com").trim();
+const env = k => String(process.env[k] || "").trim();
+const GMAIL_USER = () => env("GMAIL_USER") || "noctranbo@gmail.com";
+const FROM_ADDR = () => env("MAIL_FROM") || GMAIL_USER();
 export const SITE = () => String(process.env.SITE_URL || "https://noctra-nbo.vercel.app").replace(/\/+$/, "");
 
-let tx = null;
-async function transport() {
-  if (tx) return tx;
-  const nodemailer = (await import("nodemailer")).default;
-  tx = nodemailer.createTransport({ service: "gmail", auth: { user: USER(), pass: String(process.env.GMAIL_APP_PASSWORD).replace(/\s/g, "") } });
-  return tx;
-}
+const PROVIDERS = {
+  brevo: { on: () => !!env("BREVO_API_KEY"), send: sendBrevo, label: "Brevo" },
+  resend: { on: () => !!(env("RESEND_API_KEY") && env("RESEND_FROM")), send: sendResend, label: "Resend" },
+  gmail: { on: () => !!env("GMAIL_APP_PASSWORD").replace(/\s/g, ""), send: sendGmail, label: "Gmail" },
+};
+const order = () => (env("MAIL_ORDER") || "brevo,resend,gmail").toLowerCase().split(/[\s,]+/).filter(k => PROVIDERS[k]);
+// The services that are set up, in the order they are tried. Shown on the admin page.
+export const mailProviders = () => order().filter(k => PROVIDERS[k].on()).map(k => PROVIDERS[k].label);
+export const mailConfigured = () => mailProviders().length > 0;
 
 const esc = v => String(v == null ? "" : v).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-// The QR code as a GIF attachment, shown in the email by its cid.
+// The QR code as a GIF file. Gmail shows it inside the email by its cid; the web services show the same picture
+// from /api/qr on the site (they handle inline pictures badly) and attach the file as a back-up.
 function qrAttachment(code) {
   const q = qrcode(0, "M"); q.addData(code); q.make();
   const url = q.createDataURL(10, 40);
-  return { filename: code + ".gif", content: Buffer.from(url.slice(url.indexOf(",") + 1), "base64"), contentType: "image/gif", cid: "qr-" + code.toLowerCase() + "@noctra" };
+  return { filename: code + ".gif", content: Buffer.from(url.slice(url.indexOf(",") + 1), "base64"), contentType: "image/gif", cid: "qr-" + code.toLowerCase() + "@noctra", code };
+}
+const CID = "\u0000QR:";   // placeholder in the html, swapped for cid: or a web address per service
+const fillQr = (html, web) => html.replace(new RegExp(CID + "([^\u0000]+)\u0000", "g"), (m, code) => web ? `${SITE()}/api/qr?c=${encodeURIComponent(code)}` : "cid:qr-" + code.toLowerCase() + "@noctra");
+const qrSrc = code => CID + code + "\u0000";
+
+async function timed(url, opts, ms = 10000) {
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms);
+  try { return await fetch(url, { ...opts, signal: ctl.signal }); } finally { clearTimeout(t); }
+}
+async function sendBrevo(m) {
+  const r = await timed("https://api.brevo.com/v3/smtp/email", {
+    method: "POST", headers: { "api-key": env("BREVO_API_KEY"), "content-type": "application/json", accept: "application/json" },
+    body: JSON.stringify({ sender: { name: "NOCTRA", email: FROM_ADDR() }, replyTo: { email: FROM_ADDR() }, to: [{ email: m.to }], subject: m.subject,
+      htmlContent: fillQr(m.html, true), textContent: m.text, attachment: m.attachments.length ? m.attachments.map(a => ({ name: a.filename, content: a.content.toString("base64") })) : undefined }),
+  });
+  if (!r.ok) throw new Error("Brevo " + r.status + " " + (await r.text().catch(() => "")).slice(0, 160));
+}
+async function sendResend(m) {
+  const r = await timed("https://api.resend.com/emails", {
+    method: "POST", headers: { authorization: "Bearer " + env("RESEND_API_KEY"), "content-type": "application/json" },
+    body: JSON.stringify({ from: env("RESEND_FROM"), reply_to: FROM_ADDR(), to: [m.to], subject: m.subject, html: fillQr(m.html, true), text: m.text,
+      attachments: m.attachments.map(a => ({ filename: a.filename, content: a.content.toString("base64") })) }),
+  });
+  if (!r.ok) throw new Error("Resend " + r.status + " " + (await r.text().catch(() => "")).slice(0, 160));
+}
+let tx = null;
+async function sendGmail(m) {
+  if (!tx) {
+    const nodemailer = (await import("nodemailer")).default;
+    tx = nodemailer.createTransport({ service: "gmail", auth: { user: GMAIL_USER(), pass: env("GMAIL_APP_PASSWORD").replace(/\s/g, "") } });
+  }
+  await tx.sendMail({ from: `NOCTRA <${GMAIL_USER()}>`, replyTo: GMAIL_USER(), to: m.to, subject: m.subject, text: m.text, html: fillQr(m.html, false),
+    attachments: m.attachments.map(({ filename, content, contentType, cid }) => ({ filename, content, contentType, cid })) });
 }
 
-async function send({ to, subject, text, html, attachments }) {
-  if (!mailConfigured()) return { sent: false, why: "off" };
-  try {
-    await (await transport()).sendMail({ from: `NOCTRA <${USER()}>`, replyTo: USER(), to, subject, text, html, attachments });
-    return { sent: true };
-  } catch (e) {
-    console.error("email failed:", e && e.code, String((e && e.message) || e).slice(0, 200));
-    return { sent: false, why: "error" };
+async function send(m) {
+  const list = order().filter(k => PROVIDERS[k].on());
+  if (!list.length) return { sent: false, why: "off" };
+  for (const k of list) {
+    try { await PROVIDERS[k].send({ attachments: [], ...m }); return { sent: true, via: PROVIDERS[k].label }; }
+    catch (e) { console.error("email via " + k + " failed:", e && e.code, String((e && e.message) || e).slice(0, 220)); }
   }
+  return { sent: false, why: "error" };
 }
 
 // One order's tickets. t = [{ code, tierName }]
@@ -42,7 +84,7 @@ export function sendTickets({ to, name, ref, tickets, test, total }) {
   const blocks = tickets.map(t => {
     const a = qrAttachment(t.code);
     return `<div style="margin:0 0 18px;padding:18px;border:1px solid #dddddd;border-radius:12px;text-align:center;font-family:Arial,sans-serif">
-      <img src="cid:${a.cid}" width="220" height="220" alt="QR code for ticket ${esc(t.code)}" style="display:block;margin:0 auto 10px;width:220px;height:220px;border:0">
+      <img src="${qrSrc(t.code)}" width="220" height="220" alt="QR code for ticket ${esc(t.code)}" style="display:block;margin:0 auto 10px;width:220px;height:220px;border:0">
       <div style="font:700 20px monospace;letter-spacing:2px;color:#111111">${esc(t.code)}${test ? " (TEST)" : ""}</div>
       <div style="font-size:13px;color:#444444;margin-top:4px">${esc(t.tierName)}</div>
       <div style="font-size:12px;color:#666666;margin-top:6px">Show this QR code at the door. It lets one person in, once.</div></div>`;
@@ -66,7 +108,7 @@ export function sendCrew({ to, name, role, code, noQr }) {
     <div style="height:1px;background:#8a7350;margin:10px 0 18px"></div></td></tr>
     <tr><td align="center" style="padding:0 24px"><div style="font-family:Georgia,'Times New Roman',serif;font-style:italic;font-size:40px;line-height:1.1;color:#efe9df">${esc(name)}</div>
     <div style="font-size:10px;letter-spacing:4px;color:#b8955a;margin:10px 0 18px">DISCIPLINE IN THE DARK</div>
-    ${a ? `<img src="cid:${a.cid}" width="200" height="200" alt="QR code for crew pass ${esc(code)}" style="display:block;margin:0 auto;width:200px;height:200px;border:8px solid #ffffff;border-radius:10px;background:#ffffff">` : `<div style="font-size:26px;font-weight:800;letter-spacing:6px;color:#b8955a;padding:18px 0">${esc(String(role || "Admin").toUpperCase())}</div>`}
+    ${a ? `<img src="${qrSrc(code)}" width="200" height="200" alt="QR code for crew pass ${esc(code)}" style="display:block;margin:0 auto;width:200px;height:200px;border:8px solid #ffffff;border-radius:10px;background:#ffffff">` : `<div style="font-size:26px;font-weight:800;letter-spacing:6px;color:#b8955a;padding:18px 0">${esc(String(role || "Admin").toUpperCase())}</div>`}
     <div style="font-size:11px;letter-spacing:3px;color:#8f97a6;margin:10px 0 0">${esc(code)}</div></td></tr>
     <tr><td style="padding:16px 24px 22px"><div style="height:1px;background:#8a7350;margin:0 0 12px"></div>
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td><div style="font-size:24px;font-weight:800;letter-spacing:1px;color:#ece6dc">ACT ONE</div>

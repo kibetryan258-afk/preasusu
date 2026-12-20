@@ -575,6 +575,10 @@
     const m = $("mode"); m.textContent = "";
     const kind = s.payments === "live" ? "live" : s.payments === "test" ? "test" : "off";
     m.appendChild(el("span", "pill p-" + kind, "Payments " + s.payments));
+    // Which email services send tickets from the server, in the order they're tried
+    const via = s.mailVia || [], mp = el("span", "pill " + (via.length ? "p-live" : "p-off"), via.length ? "Email: " + via.join(" → ") : "Email: browser only");
+    mp.title = via.length ? "Tickets are emailed by the server. If the first service fails, the next one is tried." : "No email service is set up in Vercel, so tickets are emailed from the buyer's browser (less reliable). See the README.";
+    mp.style.marginLeft = "6px"; m.appendChild(mp);
 
     const box = $("tiers"); box.textContent = "";
     s.tiers.forEach(t => {

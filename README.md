@@ -10,8 +10,12 @@ The lookbook photos, logo and icons (`lookbook/`, `img/`, `icon-*.png`, `og.jpg`
 | --- | --- |
 | `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` | The Turso database `noctranbo` (`libsql://noctranbo-kibetryan258-afk.aws-eu-west-1.turso.io`) and a token for it. Holds tickets, ticket orders, crew passes, settings, the home page text and staff logins. If these aren't set, the Vercel integration's `NOCTRA_TURSO_DATABASE_URL` / `NOCTRA_TURSO_AUTH_TOKEN` are used. |
 | `PAYSTACK_SECRET_KEY` | Paystack secret key (`sk_live_…`). Checks payments and signs the webhook. |
-| `GMAIL_APP_PASSWORD` | App password for noctranbo@gmail.com, so the server emails tickets. Without it, tickets are emailed from the buyer's browser with EmailJS. |
-| `GMAIL_USER`, `SITE_URL` | Optional: another sending address, another site address (default `https://noctra-nbo.vercel.app`). |
+| `BREVO_API_KEY` | Brevo (brevo.com) emails tickets and crew passes, free up to 300 a day. Add and confirm the sending address under Brevo > Senders first. No website domain needed. |
+| `RESEND_API_KEY`, `RESEND_FROM` | Resend (resend.com), free up to 100 a day. `RESEND_FROM` like `NOCTRA <tickets@yourdomain>`: needs a domain you own, checked in Resend. |
+| `GMAIL_APP_PASSWORD` | App password for noctranbo@gmail.com, about 500 emails a day. |
+| `MAIL_FROM`, `GMAIL_USER`, `MAIL_ORDER`, `SITE_URL` | Optional: the sending address for Brevo and replies (default noctranbo@gmail.com); another Gmail account; the order services are tried in (default `brevo,resend,gmail`); another site address. |
+
+Every email tries the services that are set up, in order, and moves on to the next if one fails. The admin page shows them at the top (for example "Email: Brevo → Gmail"). With none set up, tickets are emailed from the buyer's browser with EmailJS, which is less reliable.
 
 Paystack webhook URL: `https://noctra-nbo.vercel.app/api/paystack-webhook`.
 

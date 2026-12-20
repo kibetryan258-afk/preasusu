@@ -5,7 +5,7 @@
 //            | "staff_add" | "staff_role" | "staff_off" | "staff_on" | "staff_password" | "staff_delete", ... }
 import crypto from "node:crypto";
 import { MAX_QTY, json, readJson, save, remove, listAll, stats, paymentsMode, tierOfCode, newCode, staffOf, loadSettings, saveSettings, addType, deleteType, isCrewCode, readCrew, saveCrew, mailOrder, isAdminRole, can } from "./_act1.js";
-import { mailConfigured, sendCrew } from "./_mail.js";
+import { mailConfigured, mailProviders, sendCrew } from "./_mail.js";
 import { dbConfigured, PERMS, ALL_PERMS, cleanPerms, listStaff, getStaff, addStaff, setPerms, setDisabled, setPassword, removeStaff } from "./_db.js";
 import { loadSite, saveSite } from "./_site.js";
 
@@ -73,7 +73,7 @@ export async function GET(req) {
     let staff = null;
     if (dbConfigured() && can(me, "staff")) { try { staff = await listStaff(); } catch (e) { console.error("staff list failed:", e && e.code, String((e && e.message) || e).slice(0, 200)); staff = null; } }
     const seesOrders = can(me, "find", "edit", "guests");
-    return json({ me: meView(me), perms: PERMS, logins: dbConfigured(), staff: can(me, "staff") ? staff : null, site: can(me, "site") ? await loadSite() : null, summary: { tiers: s.tiers, total: s.total, totalSold: s.totalSold, revenue, tickets, inside, comps, test, crew: crew.filter(c => !c.revokedAt).length, crewIn, payments: paymentsMode(), mail: mailConfigured(), now: new Date().toISOString() }, orders: seesOrders ? orders : [], crew: can(me, "crew") ? crew : [] });
+    return json({ me: meView(me), perms: PERMS, logins: dbConfigured(), staff: can(me, "staff") ? staff : null, site: can(me, "site") ? await loadSite() : null, summary: { tiers: s.tiers, total: s.total, totalSold: s.totalSold, revenue, tickets, inside, comps, test, crew: crew.filter(c => !c.revokedAt).length, crewIn, payments: paymentsMode(), mail: mailConfigured(), mailVia: mailProviders(), now: new Date().toISOString() }, orders: seesOrders ? orders : [], crew: can(me, "crew") ? crew : [] });
   } catch {
     return json({ error: "Couldn't load the orders. Try again in a minute." }, 503);
   }
