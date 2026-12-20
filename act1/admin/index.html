@@ -384,8 +384,8 @@
       <div><label for="w-phone">Phone (optional)</label><input id="w-phone" type="tel" maxlength="20"></div>
       <div class="full"><label for="w-note">Note (optional)</label><input id="w-note" maxlength="200"></div>
     </div>
-    <datalist id="roles"><option>Security</option><option>Bar</option><option>DJ</option><option>Artist</option><option>Sound</option><option>Lights</option><option>Photo / video</option><option>Production</option><option>Medic</option><option>Runner</option><option>Door</option></datalist>
-    <p class="count">A crew pass gets its holder in and out all night and doesn't use a ticket place. Several passes get numbered names (Security 1, Security 2…).</p>
+    <datalist id="roles"><option>Admin</option><option>Security</option><option>Bar</option><option>DJ</option><option>Artist</option><option>Sound</option><option>Lights</option><option>Photo / video</option><option>Production</option><option>Medic</option><option>Runner</option><option>Door</option></datalist>
+    <p class="count">A crew pass gets its holder in and out all night and doesn't use a ticket place. Several passes get numbered names (Security 1, Security 2…). Role <b>Admin</b> makes a name tag with no QR code: the door checks admins by name.</p>
     <p class="msg" id="wmsg"></p>
     <div id="wdone" hidden><label>Crew codes</label><div class="codes" id="wcodes"></div></div>
     <div class="drow"><button type="button" class="ghost" id="wclose">Close</button><button type="submit" id="wgo">Make passes</button></div>
@@ -789,7 +789,7 @@
       const foot = el("div", "ofoot");
       if (!c.revokedAt) {
         foot.appendChild(btn("Crew tag", "ghost sm", () => window.open("/act1/admin/tags/?c=" + encodeURIComponent(c.code), "_blank", "noopener")));
-        foot.appendChild(btn("Show QR", "ghost sm", () => showQr(c)));
+        if (!/^admin\b/i.test(String(c.role || "").trim())) foot.appendChild(btn("Show QR", "ghost sm", () => showQr(c)));
         if (c.email) foot.appendChild(btn("Email pass", "ghost sm", b => emailCrew(c, b)));
         foot.appendChild(btn("Copy code", "ghost sm", () => copy(c.code)));
         foot.appendChild(btn("Revoke", "ghost sm", () => {

@@ -55,6 +55,18 @@
   .tag .bot small { display:block; font-size:1.25em; letter-spacing:.3em; color:#8f97a6; margin-top:.75em; white-space:nowrap; font-weight:500; text-transform:uppercase; }
   .tag .bot .r { text-align:right; padding-top:.5em; }
   .tag .bot .r span { display:block; font-size:1.3em; letter-spacing:.32em; margin-right:-.32em; color:#8f97a6; line-height:1.7; font-weight:500; }
+  /* Each role has its own colour (--rc): the strap slot, the lower line and the role name, so roles read at a glance. */
+  .tag { --rc:var(--gold); }
+  .tag .slot { border-color:var(--rc); }
+  .tag .r2 { background:linear-gradient(90deg, var(--rc), color-mix(in srgb, var(--rc) 45%, transparent)); height:.3em; }
+  .tag .bot small { color:var(--rc); font-size:1.7em; letter-spacing:.22em; font-weight:700; margin-top:.5em; }
+  /* Admin passes: no QR code. The square shows the role instead; the door checks admins by name. */
+  .tag .plate { position:absolute; left:50%; top:50.3em; width:15.6em; height:15.6em; transform:translateX(-50%); border-radius:1.6em; border:.25em solid var(--rc);
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1.1em; text-align:center; background:radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--rc) 22%, transparent), transparent 70%); }
+  .tag .plate b { font-size:2.5em; font-weight:900; font-stretch:105%; letter-spacing:.1em; margin-right:-.1em; color:#efe9df; max-width:92%; overflow:hidden; }
+  .tag .plate span { font-size:1.3em; letter-spacing:.3em; margin-right:-.3em; color:var(--rc); font-weight:600; }
+  .tag.admin { border-color:color-mix(in srgb, var(--rc) 55%, #2b2f39); }
+  .bar select { font:inherit; font-size:13px; color:var(--bone); background:#1d2028; border:1px solid #3a3f4b; border-radius:9px; padding:10px 12px; }
   .tag.revoked::after { content:"REVOKED"; position:absolute; inset:0; display:grid; place-items:center; font-size:7em; font-weight:900; letter-spacing:.1em; color:#e5484d; background:rgba(15,16,21,.72); transform:none; }
 
   @media (max-width:420px) { :root { --u:5.6px; } }
@@ -73,9 +85,11 @@
 <div class="bar">
   <h1>Crew tags · Act One</h1>
   <a href="/act1/admin/">← Admin</a>
+  <label for="role" style="position:absolute;left:-9999px">Role</label>
+  <select id="role" hidden><option value="">All roles</option></select>
   <button type="button" id="print" disabled>Print or save PDF</button>
 </div>
-<p class="note" id="note">Each tag is badge size (54 × 86 mm), nine to an A4 page. In the print window choose "Save as PDF" to send it to a print shop, and turn on "Background graphics" so the dark card prints. The QR code on each tag gets that person in and out all night at the door.</p>
+<p class="note" id="note">Each tag is badge size (54 × 86 mm), nine to an A4 page. In the print window choose "Save as PDF" to send it to a print shop, and turn on "Background graphics" so the dark card prints. The QR code on each tag gets that person in and out all night at the door. Admin tags have no QR code: give a pass the role "Admin" and the door checks them by name.</p>
 
 <form id="login" hidden>
   <label for="key" style="font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--steel)">Admin key</label>
@@ -103,6 +117,7 @@
     <div class="nm"><span></span></div>
     <div class="tl"><span>DISCIPLINE IN THE DARK</span></div>
     <div class="qr"></div>
+    <div class="plate" hidden><b>ADMIN</b><span>ALL ACCESS</span></div>
     <div class="code"><span></span></div>
     <div class="rule r2"></div>
     <div class="bot"><div><b>ACT ONE</b><small></small></div><div class="r"><span>NAIROBI</span><span>KENYA</span></div></div>
@@ -129,13 +144,31 @@
     while (span.scrollWidth > box.clientWidth && size > 4.2) { size -= 0.2; span.style.fontSize = size + "em"; }
     if (span.scrollWidth > box.clientWidth) { span.style.whiteSpace = "normal"; span.style.lineHeight = "1"; }
   }
+  // Role colours. Roles not listed get a steady colour picked from their name.
+  const RC = { admin: "#e5484d", security: "#ff8a3d", door: "#ff8a3d", bar: "#4fc3f7", dj: "#b388ff", artist: "#b388ff", sound: "#26c6a6", lights: "#ffd54f",
+    "photo / video": "#f06292", production: "#9ccc65", medic: "#ef5350", runner: "#90a4ae" };
+  const SPARE = ["#4fc3f7", "#26c6a6", "#ffd54f", "#f06292", "#9ccc65", "#b388ff", "#ff8a3d"];
+  const isAdmin = role => /^admin\b/i.test(String(role || "").trim());
+  function roleColour(role) {
+    const k = String(role || "").trim().toLowerCase();
+    if (!k) return "#b8955a";
+    if (RC[k]) return RC[k];
+    let h = 0; for (const ch of k) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    return SPARE[h % SPARE.length];
+  }
   function tagEl(c) {
-    const t = $("tpl").content.firstElementChild.cloneNode(true);
+    const t = $("tpl").content.firstElementChild.cloneNode(true), admin = isAdmin(c.role);
     if (c.revokedAt) t.classList.add("revoked");
+    t.style.setProperty("--rc", roleColour(admin ? "admin" : c.role));
     t.querySelector(".nm span").textContent = c.name;
-    t.querySelector(".qr").innerHTML = qrSvg(c.code);
+    if (admin) {
+      t.classList.add("admin");
+      t.querySelector(".qr").remove();
+      const pl = t.querySelector(".plate"); pl.hidden = false;
+      pl.querySelector("b").textContent = String(c.role).trim().toUpperCase().slice(0, 12);
+    } else t.querySelector(".qr").innerHTML = qrSvg(c.code);
     t.querySelector(".code span").textContent = c.code;
-    t.querySelector(".bot small").textContent = "Crew" + (c.role ? " · " + c.role : "");
+    t.querySelector(".bot small").textContent = c.role ? String(c.role).toUpperCase() : "CREW";
     return t;
   }
   async function load() {
@@ -147,11 +180,21 @@
     if (!r.ok) { $("note").textContent = d.error || "Couldn't load the crew."; return; }
     if (key) sessionStorage.setItem(KEY, key);
     $("login").hidden = true;
-    let list = (d.crew || []);
-    list = want.length ? list.filter(c => want.includes(c.code)) : list.filter(c => !c.revokedAt);
+    if (!((d.me && d.me.perms) || []).includes("crew")) { $("note").textContent = "Your login doesn't have Crew passes access."; return; }
+    all = (d.crew || []);
+    draw();
+  }
+  let all = [];
+  async function draw() {
+    let list = want.length ? all.filter(c => want.includes(c.code)) : all.filter(c => !c.revokedAt);
+    // Role filter: the roles of the passes on this sheet.
+    const sel = $("role"), roles = [...new Set(list.map(c => String(c.role || "").trim() || "Crew"))].sort();
+    if (sel.options.length !== roles.length + 1) { const cur = sel.value; while (sel.options.length > 1) sel.remove(1); roles.forEach(r => sel.add(new Option(r, r))); sel.value = roles.includes(cur) ? cur : ""; }
+    sel.hidden = roles.length < 2;
+    if (sel.value) list = list.filter(c => (String(c.role || "").trim() || "Crew") === sel.value);
     list.sort((a, b) => String(a.role).localeCompare(String(b.role)) || String(a.name).localeCompare(String(b.name)));
     const sheet = $("sheet"); sheet.textContent = "";
-    if (!list.length) { $("note").textContent = "No crew passes to print. Make them on the admin page first."; return; }
+    if (!list.length) { $("print").disabled = true; $("note").textContent = "No crew passes to print. Make them on the admin page first."; return; }
     if (document.fonts && document.fonts.load) await Promise.all([document.fonts.load('italic 500 40px "Tag Serif"'), document.fonts.load('800 40px "Tag Sans"')]).catch(() => {});
     list.forEach(c => sheet.appendChild(tagEl(c)));
     sheet.querySelectorAll(".nm span").forEach(fit);
@@ -159,6 +202,7 @@
     document.title = list.length === 1 ? "Crew tag · " + list[0].name : "Crew tags · " + list.length;
   }
   $("print").onclick = () => window.print();
+  $("role").onchange = () => draw();
   // Re-fit names at print size, then back.
   window.addEventListener("beforeprint", () => document.querySelectorAll(".nm span").forEach(fit));
   window.addEventListener("afterprint", () => document.querySelectorAll(".nm span").forEach(fit));
