@@ -1,7 +1,7 @@
 // NOCTRA Act 1 tickets (17 April 2027): the page's API. Logic lives in _act1.js.
 // Prices and caps live on the server; the browser never decides what a ticket costs.
 import { loadSite } from "./_site.js";
-import { MAX_QTY, json, readJson, save, tierOfCode, isCrewCode, readCrew, crewScan, stats, loadSettings, countUsed, paymentsMode, checkOrder, issue, findByRef, resendByEmail, staffOf, can } from "./_act1.js";
+import { MAX_QTY, json, readJson, save, tierOfCode, isCrewCode, readCrew, crewScan, stats, loadSettings, countUsed, paymentsMode, checkOrder, issue, findByRef, resendByEmail, staffOf, can, chargeMpesa, payStatus } from "./_act1.js";
 import { limited, hit, dbConfigured } from "./_db.js";
 import { mailConfigured } from "./_mail.js";
 
@@ -91,6 +91,20 @@ export async function POST(req) {
       return json({ ok: true, code: c, name: t.name, tierName: nameOf(cfg, tier), verified: !!t.verified, test: !!t.test, comp: !!t.comp, usedAt: at });
     }
 
+    // M-Pesa: send the prompt to the buyer's phone. Limited per phone and per connection, so nobody can flood a number with prompts.
+    if (body.action === "mpesa") {
+      const { error, order } = await checkOrder(body);
+      if (error) return json({ error }, 400);
+      const ip = String(req.headers.get("x-forwarded-for") || "local").split(",")[0].trim().slice(0, 64);
+      const tel = String(order.phone).replace(/[^\d]/g, "").slice(-9);
+      if (dbConfigured()) {
+        if (await limited("mpesa:" + tel, 4, 15 * 60e3) || await limited("mpesaip:" + ip, 12, 3600e3)) return json({ error: "Too many M-Pesa prompts. Wait a few minutes, or pay by card.", card: true }, 429);
+        await hit("mpesa:" + tel, 15 * 60e3); await hit("mpesaip:" + ip, 3600e3);
+      }
+      const r = await chargeMpesa(order);
+      return json(r.body, r.status);
+    }
+    if (body.action === "paystatus") return json(await payStatus(body.ref));
     if (body.action !== "buy") return json({ error: "Unknown action." }, 400);
     const { error, order } = await checkOrder(body);
     if (error) return json({ error }, 400);

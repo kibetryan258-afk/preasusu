@@ -86,6 +86,11 @@
   .total b { font-size:26px; font-weight:800; }
   .pay { width:100%; font:inherit; font-weight:800; letter-spacing:.14em; text-transform:uppercase; background:var(--red); color:#fff; border:0; border-radius:12px; padding:16px; cursor:pointer; font-size:15px; }
   .pay:disabled { opacity:.5; cursor:not-allowed; }
+  .pay.card { margin-top:10px; background:transparent; color:var(--bone); border:1px solid var(--line); font-size:12px; padding:13px; box-shadow:none !important; }
+  .pay.card:not(:disabled):hover { border-color:var(--red); }
+  .pay.card::before { content:"" !important; }
+  .mpnote { margin:0; color:var(--steel); font-size:13px; text-align:center; }
+  .msg.wait { border:1px solid rgba(229,72,77,.45); background:rgba(229,72,77,.08); border-radius:12px; padding:14px 16px; color:var(--bone); }
   .msg { font-size:14px; min-height:1.2em; }
   .msg.err { color:#ff8f92; }
   .msg.ok { color:#7ee2a0; }
@@ -352,10 +357,11 @@
       <div><label for="phone">Phone</label><input id="phone" name="phone" type="tel" autocomplete="tel" placeholder="0712 345 678" required maxlength="16"></div>
       <div class="full"><label for="email">Email (your tickets are sent here)</label><input id="email" name="email" type="email" autocomplete="email" required maxlength="120"></div>
       <div class="total full"><span>Total</span><b id="total">KSh 0</b></div>
-      <div class="full"><button class="pay" id="paybtn" type="submit" disabled>Pick a ticket</button></div>
+      <div class="full"><button class="pay" id="paybtn" type="submit" disabled>Pick a ticket</button><button class="pay card" id="cardbtn" type="submit" hidden disabled>Pay by card instead</button></div>
+      <p class="mpnote full" id="mpnote" hidden>The M-Pesa prompt goes straight to the phone number above. Just enter your PIN.</p>
       <p class="msg full" id="paused" hidden>Ticket sales open shortly. Check back soon.</p>
       <p class="msg full" id="msg" role="status"></p>
-      <p class="fine full">Pay by card or M-Pesa through Paystack. Each ticket has its own code and lets one person in once. Tickets can't be refunded, but you can give one to a friend: they just need the code.</p>
+      <p class="fine full">Pay by M-Pesa or card through Paystack. Each ticket has its own code and lets one person in once. Tickets can't be refunded, but you can give one to a friend: they just need the code.</p>
     </form>
   </section>
 
@@ -450,7 +456,7 @@
   const MAXQ = 5;
   let cart = {}, tiers = {};
   // A live card key must be matched by a live key on the server, or a paid order could not be checked.
-  let salesOpen = false, liveKey = false;
+  let salesOpen = false, liveKey = false, paying = false;
   const form = $("buyform");
   const picked = () => Object.keys(cart).filter(id => cart[id] > 0);
   const count = () => picked().reduce((a, id) => a + cart[id], 0);
@@ -549,8 +555,12 @@
   function update() {
     const total = totalOf(), n = count();
     $("total").textContent = money(total);
-    $("paybtn").disabled = !n || !salesOpen;
-    $("paybtn").textContent = !salesOpen ? "Sales open shortly" : n ? "Pay " + money(total) + " · " + n + " ticket" + (n > 1 ? "s" : "") : "Pick a ticket";
+    $("paybtn").disabled = paying || !n || !salesOpen;
+    // With live payments the main button sends the M-Pesa prompt straight to the buyer's phone; card is the second option.
+    const mp = salesOpen && liveKey;
+    $("paybtn").textContent = !salesOpen ? "Sales open shortly" : n ? "Pay " + money(total) + (mp ? " with M\u2011Pesa" : " · " + n + " ticket" + (n > 1 ? "s" : "")) : "Pick a ticket";
+    $("cardbtn").hidden = !mp; $("mpnote").hidden = !mp;
+    $("cardbtn").disabled = $("paybtn").disabled;
   }
   document.querySelectorAll(".tier").forEach(b => b.addEventListener("click", () => toggle(b.dataset.tier)));
 
@@ -625,8 +635,33 @@
     throw last;
   }
 
+  const busy = on => { paying = on; update(); };
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  // M-Pesa: the server asks Paystack to send the prompt to the typed number; then we wait for the PIN.
+  async function payMpesa(o, body) {
+    msg("Sending the M-Pesa prompt…");
+    const r = await fetch("/api/tickets", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(Object.assign({}, body, { action: "mpesa" })) }).catch(() => null);
+    const s = r ? await r.json().catch(() => ({})) : { error: "No connection. Try again.", card: true };
+    if (!r || !r.ok) { const e = new Error(s.error || "M-Pesa didn't start. Try again or pay by card."); e.card = s.card; throw e; }
+    const wait = t => { $("msg").textContent = t; $("msg").className = "msg full wait"; };
+    wait("Check your phone (" + s.phone + "): enter your M-Pesa PIN to pay " + money(s.total) + ". Keep this page open.");
+    const start = Date.now();
+    while (Date.now() - start < 150000) {
+      await sleep(4000);
+      try { return await claim(body, 1); }
+      catch (err) { if (err.status !== 402) throw err; }
+      try {
+        const st = await (await fetch("/api/tickets", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "paystatus", ref: o.ref }) })).json();
+        if (st.status === "failed" || (st.status === "abandoned" && Date.now() - start > 100000)) { const e = new Error("M-Pesa didn't go through" + (st.why ? " (" + st.why + ")" : "") + ". Nothing was charged. Try again or pay by card."); e.card = true; throw e; }
+      } catch (err) { if (err.card) throw err; }
+      if (Date.now() - start > 45000) wait("Still waiting for your M-Pesa PIN on " + s.phone + "… If no prompt came, try again or pay by card.");
+    }
+    return null;
+  }
+
   form.addEventListener("submit", async e => {
     e.preventDefault();
+    const byCard = !liveKey || (e.submitter && e.submitter.id === "cardbtn");
     if (!count() || !salesOpen) return;
     const name = $("name").value.trim(), email = $("email").value.trim();
     const phone = $("phone").value.replace(/[\s-]/g, "");
@@ -636,22 +671,26 @@
     const items = Object.keys(tiers).filter(id => cart[id] > 0).map(id => ({ tier: id, qty: cart[id] }));
     const o = { items, qty: count(), name, email, phone, amount: totalOf(), ref: newRef() };
     const body = { action: "buy", items, name: o.name, email: o.email, phone: o.phone, ref: o.ref, testMode: PAYSTACK_TEST };
-    $("paybtn").disabled = true; msg("Opening payment…");
+    busy(true); msg(byCard ? "Opening payment…" : "Getting M-Pesa ready…");
     // Sales may have been closed (or prices changed) since the page loaded.
     await loadTiers();
     const off = items.find(i => !tiers[i.tier] || !tiers[i.tier].open);
-    if (!salesOpen || off) { paint(); return msg("Sorry, " + (off ? (NAMES[off.tier] || "this ticket") + " isn't" : "tickets aren't") + " on sale right now.", true); }
+    if (!salesOpen || off) { busy(false); paint(); return msg("Sorry, " + (off ? (NAMES[off.tier] || "this ticket") + " isn't" : "tickets aren't") + " on sale right now.", true); }
     o.amount = items.reduce((a, i) => a + PRICES[i.tier] * i.qty, 0);
     let d;
-    try {
+    if (!byCard) {
+      try { d = await payMpesa(o, body); }
+      catch (err) { busy(false); return msg(err.message, true); }
+      if (!d) { busy(false); return msg("No M-Pesa payment came through yet. If you paid, your tickets are made and emailed to you as soon as it confirms. Otherwise try again or pay by card. Reference: " + o.ref + ".", true); }
+    } else try {
       await payWithPaystack(o);
     } catch (err) {
-      if (err.message !== "closed") { $("paybtn").disabled = false; return msg(err.message, true); }
+      if (err.message !== "closed") { busy(false); return msg(err.message, true); }
       msg("Checking whether your payment went through…");
       try { d = await paidAfterAll(body); }
-      catch (e2) { $("paybtn").disabled = false; return msg(e2.message + " Your payment reference is " + o.ref + ". Keep it and email noctranbo@gmail.com.", true); }
+      catch (e2) { busy(false); return msg(e2.message + " Your payment reference is " + o.ref + ". Keep it and email noctranbo@gmail.com.", true); }
       if (!d) {
-        $("paybtn").disabled = false; update();
+        busy(false);
         return msg(liveKey ? "No payment came through, so nothing was charged. If M-Pesa still takes money, your tickets are made and emailed to you as soon as it confirms. Reference: " + o.ref + "." : "Payment cancelled. Nothing was charged.");
       }
     }
@@ -668,7 +707,7 @@
       $("mine").scrollIntoView({ behavior: "smooth" });
     } catch (err) {
       msg(err.message + " Your payment reference is " + o.ref + ". Keep it and email noctranbo@gmail.com.", true);
-    } finally { $("paybtn").disabled = false; update(); }
+    } finally { busy(false); }
   });
 
   // Back-up email from this browser, same pass-style cards as the server email (act1/lib/ticket-mail.js).

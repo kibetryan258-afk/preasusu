@@ -255,6 +255,59 @@ export async function verifyPaystack(ref) {
 
 const clean = (s, n) => String(s || "").replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, n);
 
+// 0712 345 678 / 254712345678 / +254712345678 -> +254712345678 (what Paystack's M-Pesa charge expects).
+export const mpesaPhone = p => "+254" + String(p || "").replace(/[^\d]/g, "").replace(/^(254|0)/, "");
+
+// Sends the M-Pesa prompt straight to the buyer's phone (Paystack Charge API), so they only enter their PIN.
+// The order is checked and priced here; the tickets are made later by the page or the webhook, as for card.
+// Returns { status, body } for the HTTP reply.
+export async function chargeMpesa(o) {
+  const secret = secretKey();
+  if (!secret) return { status: 503, body: { error: "M-Pesa isn't set up. Pay by card instead.", card: true } };
+  const cfg = await loadSettings();
+  const s = await stats(cfg);
+  let total = 0;
+  for (const i of o.items) {
+    const st = s.tiers.find(x => x.id === i.tier), nm = (cfg.tiers[i.tier] || {}).name || i.tier;
+    if (!st || !st.open) return { status: 409, body: { error: `Sorry, ${nm} isn't on sale right now.` } };
+    if (st.left < i.qty) return { status: 409, body: { error: `Sorry, ${nm} doesn't have ${i.qty} ticket${i.qty > 1 ? "s" : ""} left.` } };
+    total += cfg.tiers[i.tier].price * i.qty;
+  }
+  const phone = mpesaPhone(o.phone);
+  if (!/^\+254[17]\d{8}$/.test(phone)) return { status: 400, body: { error: "Enter a Safaricom M-Pesa number, e.g. 0712 345 678." } };
+  const names = o.items.map(i => ((cfg.tiers[i.tier] || {}).name || i.tier) + " x" + i.qty).join(", ");
+  const [first, ...rest] = o.name.split(/\s+/);
+  const r = await fetch("https://api.paystack.co/charge", {
+    method: "POST", headers: { Authorization: "Bearer " + secret, "content-type": "application/json" },
+    body: JSON.stringify({
+      email: o.email, amount: total * 100, currency: "KES", reference: o.ref,
+      mobile_money: { phone, provider: "mpesa" },
+      metadata: { act1: { items: o.items, tier: o.items[0].tier, qty: o.qty, name: o.name, phone: o.phone, email: o.email }, first_name: first, last_name: rest.join(" "),
+        custom_fields: [{ display_name: "Event", variable_name: "event", value: "Act 1 · 17 Apr 2027" }, { display_name: "Ticket", variable_name: "ticket", value: names }, { display_name: "Phone", variable_name: "phone", value: o.phone }] },
+    }),
+  });
+  const d = await r.json().catch(() => ({}));
+  const t = (d && d.data) || {};
+  if (!r.ok || !d.status) return { status: 502, body: { error: (t.message || d.message || "M-Pesa didn't start.") + " Try again or pay by card.", card: true } };
+  if (t.status === "failed") return { status: 402, body: { error: (t.gateway_response || t.message || "M-Pesa declined it.") + " Try again or pay by card.", card: true } };
+  return { status: 200, body: { ok: true, status: t.status || "pay_offline", total, phone: phone.replace(/^\+254/, "0"), text: t.display_text || "" } };
+}
+
+// Where an M-Pesa payment is: "success", "failed" (cancelled, wrong PIN, timed out) or still waiting.
+export async function payStatus(ref) {
+  const secret = secretKey();
+  if (!secret || !/^ACT1-[A-Za-z0-9-]{6,40}$/.test(String(ref || ""))) return { status: "unknown" };
+  const r = await fetch("https://api.paystack.co/transaction/verify/" + encodeURIComponent(ref), { headers: { Authorization: "Bearer " + secret } });
+  const d = await r.json().catch(() => ({}));
+  const t = (d && d.data) || {};
+  if (!r.ok) return { status: "waiting" };
+  if (t.status === "success") return { status: "success" };
+  if (["failed", "reversed"].includes(t.status)) return { status: "failed", why: t.gateway_response || "" };
+  // Paystack can call a payment "abandoned" while the prompt is still on the phone, so the page only gives up on it after a while.
+  if (t.status === "abandoned") return { status: "abandoned" };
+  return { status: "waiting" };
+}
+
 // Checks a buyer's details. Returns an error message, or the cleaned order.
 // An order can hold several ticket types: items [{tier, qty}]. Older callers send one tier and qty.
 export async function checkOrder(b, cfg) {
