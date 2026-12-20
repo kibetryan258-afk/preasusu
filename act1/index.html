@@ -89,6 +89,50 @@
   .msg { font-size:14px; min-height:1.2em; }
   .msg.err { color:#ff8f92; }
   .msg.ok { color:#7ee2a0; }
+  /* Guess the lineup */
+  .lineup { --gold:#c9a45c; margin-top:56px; }
+  .lineup .kick { font-size:11px; letter-spacing:.3em; text-transform:uppercase; color:var(--gold); margin-bottom:8px; }
+  .lsteps { display:grid; grid-template-columns:repeat(3, 1fr); border-top:1px solid rgba(201,164,92,.3); border-bottom:1px solid rgba(201,164,92,.3); margin:18px 0 22px; }
+  .lsteps div { display:flex; gap:12px; align-items:baseline; padding:16px 14px; font-weight:600; font-size:15px; line-height:1.3; }
+  .lsteps div + div { border-left:1px solid rgba(201,164,92,.3); }
+  .lsteps b { color:var(--gold); font-weight:900; font-stretch:115%; font-size:24px; }
+  .lcards { display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:14px; }
+  .lcard { position:relative; aspect-ratio:3/4; border-radius:16px; overflow:hidden; border:1.5px solid rgba(201,164,92,.75); background:#16130d; cursor:pointer; padding:0; font:inherit; color:var(--bone); text-align:left; transition:transform .18s, box-shadow .18s; }
+  .lcard:hover, .lcard:focus-visible { transform:translateY(-3px) rotate(-.4deg); box-shadow:0 10px 28px rgba(201,164,92,.18); outline:none; }
+  .lcard img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+  .lcard .shade { position:absolute; inset:0; background:linear-gradient(180deg, transparent 45%, rgba(0,0,0,.82)); }
+  .lcard.hid { border-color:rgba(201,164,92,.35); background:radial-gradient(90% 70% at 50% 30%, #d8b56a 0%, #8a6a2c 38%, #1a150c 85%); }
+  .lcard.hid::before { content:""; position:absolute; left:50%; top:16%; width:46%; aspect-ratio:1; transform:translateX(-50%); border-radius:50%; background:#2a2012; filter:blur(6px); opacity:.75; }
+  .lcard.hid::after { content:""; position:absolute; left:50%; top:52%; width:84%; height:50%; transform:translateX(-50%); border-radius:48% 48% 0 0; background:#2a2012; filter:blur(8px); opacity:.7; }
+  .lcard .q { position:absolute; left:0; right:0; top:26%; text-align:center; font-size:clamp(54px, 9vw, 76px); font-weight:900; color:rgba(30,24,12,.85); z-index:1; text-shadow:0 0 18px rgba(216,181,106,.5); }
+  .lcard .cap { position:absolute; left:14px; right:14px; bottom:12px; z-index:2; }
+  .lcard .cap b { display:block; font-weight:900; font-stretch:112%; font-size:clamp(18px, 2.4vw, 24px); line-height:1.05; text-shadow:0 2px 10px rgba(0,0,0,.6); }
+  .lcard .cap small { display:block; margin-top:5px; font-size:13px; color:#e9d8b4; }
+  .lcard .mine { display:inline-block; margin-top:6px; font-size:11px; padding:3px 7px; border-radius:6px; background:rgba(0,0,0,.55); color:#f1dfb8; }
+  .lcard.hid .cap { background:linear-gradient(180deg, transparent, rgba(10,8,4,.75) 40%); margin:0 -14px -12px; padding:26px 14px 12px; }
+  .lfine { color:var(--steel); font-size:13px; margin-top:16px; }
+  @media (max-width:640px) {
+    .lsteps { grid-template-columns:1fr; }
+    .lsteps div + div { border-left:0; border-top:1px solid rgba(201,164,92,.3); }
+    .lsteps div { padding:11px 4px; }
+    .lcards { display:flex; overflow-x:auto; scroll-snap-type:x mandatory; padding-bottom:8px; margin:0 -20px; padding-left:20px; padding-right:20px; scrollbar-width:none; }
+    .lcards::-webkit-scrollbar { display:none; }
+    .lcard { flex:0 0 44%; scroll-snap-align:start; }
+  }
+  dialog.gdlg { background:#17150f; color:var(--bone); border:1px solid rgba(201,164,92,.5); border-radius:18px; padding:24px; width:min(420px, 100% - 28px); }
+  dialog.gdlg::backdrop { background:rgba(0,0,0,.7); }
+  .gdlg h3 { font-weight:900; font-stretch:115%; text-transform:uppercase; font-size:24px; }
+  .gdlg .hintline { color:#d8c49a; font-size:14px; margin-top:6px; }
+  .gdlg label { display:block; font-size:11px; letter-spacing:.16em; text-transform:uppercase; color:var(--steel); margin:14px 0 6px; }
+  .gdlg input[type=text], .gdlg input[type=email] { width:100%; font:inherit; font-size:16px; color:var(--bone); background:#0f0d09; border:1px solid #3d3626; border-radius:11px; padding:12px 13px; }
+  .gdlg input:focus { outline:none; border-color:#c9a45c; }
+  .gdlg .adult { display:flex; gap:10px; align-items:flex-start; text-transform:none; letter-spacing:0; font-size:14px; color:var(--bone); }
+  .gdlg .adult input { width:18px; height:18px; accent-color:#c9a45c; margin-top:1px; }
+  .gdlg .row { display:flex; gap:10px; margin-top:18px; justify-content:flex-end; }
+  .gdlg button { font:inherit; font-weight:800; letter-spacing:.06em; text-transform:uppercase; font-size:14px; border-radius:11px; padding:13px 18px; cursor:pointer; border:0; background:#c9a45c; color:#16130d; }
+  .gdlg button.ghost { background:transparent; color:var(--bone); border:1px solid #3d3626; }
+  .gdlg button:disabled { opacity:.6; }
+
   .fine { font-size:12px; color:var(--steel); line-height:1.5; }
 
   .ticket { position:relative; margin:18px 0; display:grid; grid-template-columns:1fr auto; background:linear-gradient(135deg, #22252f, #191b22); border:1px solid var(--line); border-radius:18px; overflow:hidden; }
@@ -206,6 +250,28 @@
       <p class="fine full">Pay by card or M-Pesa through Paystack. Each ticket has its own code and lets one person in once. Tickets can't be refunded, but you can give one to a friend: they just need the code.</p>
     </form>
   </section>
+
+  <section id="lineup" class="lineup" hidden>
+    <p class="kick">Win a free ticket</p>
+    <h2 id="l-title">Guess the lineup</h2>
+    <div class="lsteps"><div><b>01</b>Tap a face</div><div><b>02</b>Name the artist</div><div><b>03</b>Right answers go into the draw for a free ticket</div></div>
+    <div class="lcards" id="lcards"></div>
+    <p class="lfine" id="l-text"></p>
+  </section>
+
+  <dialog class="gdlg" id="gdlg">
+    <form id="gform" method="dialog" novalidate>
+      <h3 id="g-title">Who is it?</h3>
+      <p class="hintline" id="g-hint" hidden></p>
+      <label for="g-guess">The artist</label><input type="text" id="g-guess" maxlength="60" autocomplete="off" required>
+      <label for="g-name">Your name</label><input type="text" id="g-name" maxlength="60" autocomplete="name" required>
+      <label for="g-email">Your email (the free ticket goes here if you win)</label><input type="email" id="g-email" maxlength="120" autocomplete="email" required>
+      <div style="position:absolute;left:-5000px" aria-hidden="true"><input type="text" id="g-web" tabindex="-1" autocomplete="off"></div>
+      <label class="adult"><input type="checkbox" id="g-adult"> I'm 18 or older.</label>
+      <p class="msg" id="g-msg" role="status" style="margin-top:12px"></p>
+      <div class="row"><button type="button" class="ghost" id="g-close">Close</button><button type="submit" id="g-go">Send my guess</button></div>
+    </form>
+  </dialog>
 
   <section id="mine" class="mine">
     <h2>My tickets</h2>
@@ -581,6 +647,67 @@
     $("mine").scrollIntoView({ behavior: "smooth", block: "start" });
   })();
 
+
+  // ---------- Guess the lineup ----------
+  const GUESS = "noctra_guesses";
+  const myGuesses = () => { try { return JSON.parse(localStorage.getItem(GUESS) || "{}"); } catch { return {}; } };
+  let lineupSlot = null;
+  async function loadLineup() {
+    let d;
+    try { const r = await fetch("/api/lineup", { cache: "no-store" }); if (!r.ok) return; d = await r.json(); } catch { return; }
+    if (!d.on || !d.slots || !d.slots.length) { $("lineup").hidden = true; return; }
+    $("lineup").hidden = false; $("l-title").textContent = d.title || "Guess the lineup"; $("l-text").textContent = d.text || "";
+    const box = $("lcards"), mine = myGuesses(); box.textContent = "";
+    d.slots.forEach(sl => {
+      const b = document.createElement("button"); b.type = "button"; b.className = "lcard" + (sl.revealed ? "" : " hid");
+      const cap = document.createElement("div"); cap.className = "cap";
+      const t = document.createElement("b"), sm = document.createElement("small");
+      if (sl.revealed) {
+        if (sl.img) { const im = document.createElement("img"); im.src = "/api/lineup?img=" + encodeURIComponent(sl.id) + "&v=" + (sl.v || 1); im.alt = sl.name; im.loading = "lazy"; b.appendChild(im); }
+        const sh = document.createElement("div"); sh.className = "shade"; b.appendChild(sh);
+        t.textContent = sl.name; sm.textContent = sl.label + " · Revealed" + (sl.winner ? " · Winner: " + sl.winner : "");
+        b.setAttribute("aria-label", sl.label + " is " + sl.name); b.tabIndex = -1; b.style.cursor = "default";
+      } else {
+        const q = document.createElement("div"); q.className = "q"; q.textContent = "?"; q.setAttribute("aria-hidden", "true"); b.appendChild(q);
+        t.textContent = sl.label; sm.textContent = sl.hint ? "Hint: " + sl.hint : "Tap to guess";
+        b.setAttribute("aria-label", sl.label + ": tap to guess who it is");
+        b.onclick = () => openGuess(sl);
+      }
+      cap.append(t, sm);
+      if (!sl.revealed && mine[sl.id]) { const m = document.createElement("span"); m.className = "mine"; m.textContent = "Your guess: " + mine[sl.id]; cap.appendChild(m); }
+      b.appendChild(cap); box.appendChild(b);
+    });
+  }
+  function openGuess(sl) {
+    lineupSlot = sl;
+    $("g-title").textContent = "Who is " + sl.label + "?";
+    $("g-hint").hidden = !sl.hint; $("g-hint").textContent = sl.hint ? "Hint: " + sl.hint : "";
+    $("g-guess").value = myGuesses()[sl.id] || "";
+    try { const me = JSON.parse(localStorage.getItem("noctra_guesser") || "{}"); if (me.name && !$("g-name").value) $("g-name").value = me.name; if (me.email && !$("g-email").value) $("g-email").value = me.email; } catch {}
+    $("g-msg").textContent = ""; $("g-msg").className = "msg"; $("g-go").disabled = false; $("g-go").hidden = false; $("g-close").textContent = "Close";
+    $("gdlg").showModal(); $("g-guess").focus();
+  }
+  $("g-close").onclick = () => $("gdlg").close();
+  $("gform").addEventListener("submit", async e => {
+    e.preventDefault(); const m = $("g-msg"); m.className = "msg err";
+    const guess = $("g-guess").value.trim(), name = $("g-name").value.trim(), email = $("g-email").value.trim();
+    if (guess.length < 2) { m.textContent = "Type the artist you think it is."; return; }
+    if (name.length < 2) { m.textContent = "Enter your name."; return; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { m.textContent = "Enter a valid email."; return; }
+    if (!$("g-adult").checked) { m.textContent = "Tick the box to confirm you're 18 or older."; return; }
+    $("g-go").disabled = true; m.className = "msg"; m.textContent = "Sending…";
+    try {
+      const r = await fetch("/api/lineup", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "guess", slot: lineupSlot.id, guess, name, email, adult: true, website: $("g-web").value }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || "Couldn't send it. Try again.");
+      const g = myGuesses(); g[lineupSlot.id] = guess; try { localStorage.setItem(GUESS, JSON.stringify(g)); localStorage.setItem("noctra_guesser", JSON.stringify({ name, email })); } catch {}
+      m.className = "msg ok";
+      m.textContent = (d.changed ? "Guess changed. " : "You're in the draw if you're right. ") + (d.emailed ? "We've emailed you a copy. " : "") + "If you win, the free ticket comes to " + email + ".";
+      $("g-go").hidden = true; $("g-close").textContent = "Done";
+      loadLineup();
+    } catch (err) { m.className = "msg err"; m.textContent = err.message; $("g-go").disabled = false; }
+  });
+  loadLineup();
   loadTiers();
 })();
 </script>

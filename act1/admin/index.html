@@ -143,6 +143,25 @@
   .order .pick { display:inline-flex; align-items:center; margin:0 10px 0 0; vertical-align:-3px; cursor:pointer; }
   .order.picked { border-color:var(--red); }
   .sentpill { color:#7ee2a0; }
+  .lu-list { display:grid; gap:12px; margin:14px 0; }
+  .lu-card { display:grid; grid-template-columns:120px 1fr; gap:16px; background:var(--coal); border:1px solid var(--line); border-radius:14px; padding:14px; }
+  .lu-card.rev { border-color:rgba(201,164,92,.6); }
+  .lu-photo { aspect-ratio:3/4; border-radius:12px; overflow:hidden; border:1px solid var(--line); background:radial-gradient(90% 70% at 50% 30%, #d8b56a, #5b4520 60%, #1a150c); display:flex; align-items:center; justify-content:center; font-size:44px; font-weight:900; color:rgba(30,24,12,.8); position:relative; }
+  .lu-photo img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+  .lu-pbtns { display:flex; gap:6px; margin-top:6px; flex-wrap:wrap; }
+  .lu-pbtns button, .lu-pbtns label.btn { font-size:11px; padding:6px 8px; }
+  .lu-card .grid2 { margin-top:0; }
+  .lu-card .sw-row { padding:9px 12px; font-size:14px; }
+  .lu-stats { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:10px; font-size:13px; color:var(--steel); }
+  .lu-stats select { width:auto; padding:7px 10px; font-size:13px; }
+  .lu-win { color:#7ee2a0; font-size:13px; margin-top:8px; }
+  .lu-bar { position:sticky; bottom:10px; }
+  .btnlink { display:inline-flex; align-items:center; text-decoration:none; font-size:13px; padding:10px 14px; border:1px solid var(--line); border-radius:10px; }
+  .lu-table { max-height:55vh; overflow:auto; border:1px solid var(--line); border-radius:10px; }
+  .lu-table table { width:100%; border-collapse:collapse; font-size:13px; }
+  .lu-table th, .lu-table td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); }
+  .lu-table td.ok { color:#7ee2a0; font-weight:700; }
+  @media (max-width:640px) { .lu-card { grid-template-columns:90px 1fr; gap:10px; } }
   .drow { display:flex; gap:10px; margin-top:16px; justify-content:flex-end; flex-wrap:wrap; }
   .codes { font:700 16px ui-monospace, Menlo, Consolas, monospace; letter-spacing:.08em; background:var(--night); border-radius:10px; padding:12px; margin-top:10px; white-space:pre-wrap; }
   #toast { position:fixed; left:50%; bottom:22px; transform:translateX(-50%); background:var(--bone); color:var(--night); font-weight:600; font-size:14px; padding:11px 16px; border-radius:10px; box-shadow:0 8px 30px rgba(0,0,0,.4); z-index:9; max-width:calc(100% - 30px); }
@@ -219,6 +238,7 @@
     <button type="button" role="tab" data-tab="crew">Crew <i id="b-crew"></i></button>
     <button type="button" role="tab" data-tab="settings">Settings <i id="b-settings"></i></button>
     <button type="button" role="tab" data-tab="site">Site <i id="b-site"></i></button>
+    <button type="button" role="tab" data-tab="lineup">Lineup <i id="b-lineup"></i></button>
     <button type="button" role="tab" data-tab="staff">Staff <i id="b-staff"></i></button>
   </nav>
 
@@ -383,6 +403,21 @@
     </form>
    </section>
 
+   <section class="pane" data-pane="lineup" role="tabpanel" hidden>
+    <div class="card lu-intro">
+      <b>Guess the lineup</b>
+      <p class="count">Hidden acts show on the ticket page as gold "?" cards. People tap one, type who they think it is, and get an email with their guess. When you switch an act to <b>Revealed</b>, its photo and name appear, and you can draw a winner from the right guesses: they get a free ticket by email. Hidden names and photos never reach the public page.</p>
+      <label class="sw-row" style="margin-top:12px"><input type="checkbox" id="lu-on"> <span>Show the game on the ticket page</span></label>
+      <div class="grid2" style="margin-top:6px">
+        <div><label for="lu-title">Heading</label><input id="lu-title" maxlength="60"></div>
+        <div><label for="lu-text">Small print under the cards</label><input id="lu-text" maxlength="240"></div>
+      </div>
+    </div>
+    <div id="lu-list" class="lu-list"></div>
+    <div class="sbar lu-bar"><span class="count" id="lu-dirty"></span><button type="button" class="ghost" id="lu-add">+ Add an act</button><a class="ghost btnlink" href="/act1/#lineup" target="_blank" rel="noopener">See it on the ticket page ↗</a><button type="button" id="lu-save">Save lineup</button></div>
+    <p class="msg" id="lu-msg"></p>
+   </section>
+
    <section class="pane" data-pane="crew" role="tabpanel" hidden>
     <div class="crewtools">
       <div><label for="cq">Search crew</label><input id="cq" type="search" placeholder="Name, role or code" autocomplete="off"></div>
@@ -526,6 +561,15 @@
     <label for="ld-link">Link</label><input id="ld-link" readonly spellcheck="false" style="font-size:13px">
     <p class="hint" id="ld-life"></p>
     <div class="drow"><button type="button" class="ghost" id="ld-wa">Send on WhatsApp</button><button type="button" class="ghost" id="ld-copy">Copy link</button><button type="submit">Done</button></div>
+  </form>
+</dialog>
+
+<dialog id="ludlg">
+  <form method="dialog">
+    <h3 id="lud-title">Guesses</h3>
+    <p class="count" id="lud-sum"></p>
+    <div class="lu-table" id="lud-rows"></div>
+    <div class="drow"><button type="button" class="ghost" id="lud-csv">Download CSV</button><button type="submit">Close</button></div>
   </form>
 </dialog>
 
@@ -1236,11 +1280,109 @@
     toast(editingStaff ? "Access saved for " + editingStaff.name + ". It applies on their next click." : "Login added for " + body.name + ". Send them the email and password.");
   });
 
+
+  // ---------- Guess the lineup (Lineup tab) ----------
+  let lu = null, luDirty = false;
+  const luSlot = id => lu.slots.find(x => x.id === id);
+  function luMark(d) { luDirty = d; $("lu-dirty").textContent = d ? "Unsaved changes" : ""; $("lu-save").disabled = !d; $("b-lineup").className = d ? "dot" : ""; }
+  function renderLineup(force) {
+    if (!data.lineup || (luDirty && !force)) return;
+    lu = JSON.parse(JSON.stringify(data.lineup));
+    $("lu-on").checked = !!lu.on; $("lu-title").value = lu.title || ""; $("lu-text").value = lu.text || "";
+    drawLineup(); luMark(false);
+  }
+  function drawLineup() {
+    const box = $("lu-list"); box.textContent = "";
+    lu.slots.forEach((sl, i) => {
+      const card = el("div", "lu-card" + (sl.revealed ? " rev" : "")), left = el("div"), right = el("div");
+      const ph = el("div", "lu-photo", sl.img ? "" : "?");
+      if (sl.img) { const im = el("img"); im.src = "/api/act1-admin?lineupImg=" + encodeURIComponent(sl.id) + "&v=" + (sl.imgV || 1); im.alt = ""; ph.appendChild(im); }
+      const pb = el("div", "lu-pbtns"), file = el("input"); file.type = "file"; file.accept = "image/*"; file.hidden = true;
+      file.onchange = () => file.files[0] && luUpload(i, file.files[0]);
+      pb.append(file, btn(sl.img ? "Change photo" : "Add photo", "ghost sm", () => file.click()));
+      if (sl.img) pb.appendChild(btn("Remove", "ghost sm", () => luUpload(i, null)));
+      left.append(ph, pb);
+      const f = (lab, key, max, ph2) => { const w = el("div"), l = el("label", null, lab), inp = el("input"); inp.maxLength = max; inp.value = sl[key] || ""; if (ph2) inp.placeholder = ph2; inp.oninput = () => { sl[key] = inp.value; luMark(true); }; w.append(l, inp); return w; };
+      const g = el("div", "grid2");
+      g.append(f("Card label", "label", 30, "Act 0" + (i + 1)), f("The right answer (artist name)", "name", 60, "Kept secret until revealed"),
+        f("Other spellings that count", "aliases", 200, "Comma separated, e.g. Big Wiz, Wiz"), f("Hint on the card (optional)", "hint", 80, "e.g. Lagos · Afrobeats"));
+      const sw = el("label", "sw-row"), cb = el("input"); cb.type = "checkbox"; cb.checked = !!sl.revealed;
+      cb.onchange = () => { if (cb.checked && !String(sl.name || "").trim()) { cb.checked = false; toast("Type the right answer first"); return; } sl.revealed = cb.checked; luMark(true); card.classList.toggle("rev", cb.checked); };
+      sw.append(cb, el("span", null, "Revealed: show the photo and name on the ticket page"));
+      const st = el("div", "lu-stats"), gs = sl.guesses || { total: 0, right: 0 };
+      st.appendChild(el("span", null, gs.total + " guess" + (gs.total === 1 ? "" : "es") + (sl.name ? " · " + gs.right + " right" : "")));
+      if (gs.total) st.appendChild(btn("See guesses", "ghost sm", () => luGuesses(sl)));
+      if (sl.revealed && !sl.winner) {
+        const sel = el("select"); (data.summary.tiers || []).forEach(t => { const o = el("option", null, t.name); o.value = t.id; sel.appendChild(o); });
+        sel.setAttribute("aria-label", "Ticket type for the winner");
+        st.append(el("span", null, "Free ticket:"), sel, btn("Draw a winner", "sm", b => luDraw(sl, sel.value, b)));
+      }
+      right.append(g, sw, st);
+      if (sl.winner) {
+        const w = el("div", "lu-win", "Winner: " + sl.winner.name + " (" + sl.winner.email + ")" + (sl.winner.ref ? " · ticket " + sl.winner.ref : "") + " · drawn " + when(sl.winner.at) + " ");
+        w.appendChild(btn("Clear winner", "ghost sm", () => { if (confirm("Clear the winner for " + sl.label + "? Their free ticket stays valid: cancel it in Orders if needed.")) luPost({ action: "lineup_clear", slot: sl.id }, "Winner cleared"); }));
+        right.appendChild(w);
+      }
+      const rm = btn("Remove act", "ghost sm", () => { if (confirm("Remove " + (sl.label || "this act") + " and its photo? Guesses for it are kept but no longer shown.")) { lu.slots.splice(i, 1); drawLineup(); luMark(true); } });
+      rm.style.marginTop = "10px"; right.appendChild(rm);
+      card.append(left, right); box.appendChild(card);
+    });
+  }
+  ["lu-on", "lu-title", "lu-text"].forEach(id => $(id).addEventListener("input", () => luMark(true)));
+  $("lu-on").addEventListener("change", () => luMark(true));
+  $("lu-add").onclick = () => { const n = lu.slots.length + 1; lu.slots.push({ id: "", label: "Act " + String(n).padStart(2, "0"), name: "", aliases: "", hint: "", revealed: false, img: false, guesses: { total: 0, right: 0 } }); drawLineup(); luMark(true); };
+  async function luPost(body, okMsg) {
+    const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify(body) });
+    if (!r.ok) { if (r.status !== 401 && r.status !== 403) { $("lu-msg").className = "msg err"; $("lu-msg").textContent = d.error || "Didn't work."; } return null; }
+    $("lu-msg").textContent = ""; data.lineup = d.lineup; luDirty = false; renderLineup(true); if (okMsg) toast(okMsg); return d;
+  }
+  async function luSave() {
+    return luPost({ action: "lineup_save", on: $("lu-on").checked, title: $("lu-title").value, text: $("lu-text").value, slots: lu.slots.map(({ id, label, name, aliases, hint, revealed }) => ({ id, label, name, aliases, hint, revealed })) }, "Lineup saved");
+  }
+  $("lu-save").onclick = async () => { $("lu-save").disabled = true; await luSave(); if (luDirty) $("lu-save").disabled = false; };
+  // Shrinks the photo in the browser (longest side 900px, JPEG) before sending it.
+  async function luUpload(i, file) {
+    if (luDirty || !lu.slots[i].id) { if (!(await luSave())) return; }
+    const sl = lu.slots[i];
+    if (!file) return luPost({ action: "lineup_img", slot: sl.id, data: "" }, "Photo removed");
+    try {
+      const url = await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(file); });
+      const img = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error("That file isn't a picture.")); im.src = url; });
+      const k = Math.min(1, 900 / Math.max(img.width, img.height)), cv = document.createElement("canvas");
+      cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k); cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
+      toast("Uploading photo…");
+      await luPost({ action: "lineup_img", slot: sl.id, data: cv.toDataURL("image/jpeg", 0.82) }, "Photo saved");
+    } catch (e) { toast(e.message || "Couldn't read that picture."); }
+  }
+  let luRows = [];
+  async function luGuesses(sl) {
+    const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify({ action: "lineup_guesses", slot: sl.id }) });
+    if (!r.ok) return toast(d.error || "Couldn't load the guesses.");
+    luRows = d.rows; $("lud-title").textContent = "Guesses for " + d.label;
+    $("lud-sum").textContent = d.rows.length + " guess" + (d.rows.length === 1 ? "" : "es") + (sl.name ? " · " + d.rows.filter(x => x.right).length + " right (answer: " + sl.name + (sl.aliases ? ", " + sl.aliases : "") + ")" : " · no answer typed yet, so none are marked right");
+    const t = el("table"), hd = el("tr"); ["Guess", "Name", "Email", "When", ""].forEach(h => hd.appendChild(el("th", null, h))); t.appendChild(hd);
+    d.rows.slice().reverse().forEach(x => { const tr = el("tr"); [x.guess, x.name, x.email, when(x.at)].forEach(v => tr.appendChild(el("td", null, v))); tr.appendChild(el("td", x.right ? "ok" : null, x.right ? "✓ right" : "")); t.appendChild(tr); });
+    $("lud-rows").textContent = ""; $("lud-rows").appendChild(t); $("ludlg").showModal();
+  }
+  $("lud-csv").onclick = () => {
+    const rows = [["Guess", "Right", "Name", "Email", "When"], ...luRows.map(x => [x.guess, x.right ? "yes" : "no", x.name, x.email, x.at])];
+    const csv = rows.map(r => r.map(v => '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"').join(",")).join("\n");
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = "lineup-guesses.csv"; a.click();
+  };
+  async function luDraw(sl, tier, b) {
+    if (luDirty) { if (!(await luSave())) return; }
+    const tn = ((data.summary.tiers || []).find(t => t.id === tier) || {}).name || tier;
+    if (!confirm("Draw a winner for " + sl.label + " (" + sl.name + ")?\nOne random right guess gets a free " + tn + " ticket by email.")) return;
+    b.disabled = true;
+    const d = await luPost({ action: "lineup_draw", slot: sl.id, tier });
+    b.disabled = false;
+    if (d) { alert("Winner: " + d.winner.name + " (" + d.winner.email + ")\nThey guessed \u201c" + d.winner.guess + "\u201d, out of " + d.pool + " right guess" + (d.pool === 1 ? "" : "es") + ".\n\n" + (d.emailed ? "Their free ticket (" + d.tickets.join(", ") + ") has been emailed to them." : "Their free ticket is " + d.tickets.join(", ") + ", but the email didn't send. Use Resend email in Orders (search " + d.ref + ").")); load(); }
+  }
   // ---------- login ----------
   function render() {
-    renderSummary(); renderSettings(); renderCrew(); renderOrders(); renderOverview(); renderStaff(); renderSite(); badges();
+    renderSummary(); renderSettings(); renderCrew(); renderOrders(); renderOverview(); renderStaff(); renderSite(); renderLineup(); badges();
     // Only the tabs and buttons this login may use.
-    const show = { overview: can("find", "edit", "guests"), orders: can("find", "edit", "guests"), crew: can("crew"), settings: can("settings"), site: can("site"), staff: can("staff") };
+    const show = { overview: can("find", "edit", "guests"), orders: can("find", "edit", "guests"), crew: can("crew"), settings: can("settings"), site: can("site"), lineup: can("site"), staff: can("staff") };
     document.querySelectorAll("#tabs [data-tab]").forEach(b => b.hidden = !show[b.dataset.tab]);
     ["addcomp"].forEach(id => $(id).hidden = !can("guests"));
     document.querySelectorAll('[data-do="addcomp"]').forEach(b => b.hidden = !can("guests"));
@@ -1310,7 +1452,7 @@
   });
 
   // ---------- tabs ----------
-  const TABS = ["overview", "orders", "crew", "settings", "site", "staff"];
+  const TABS = ["overview", "orders", "crew", "settings", "site", "lineup", "staff"];
   const open_ = () => TABS.filter(t => !document.querySelector('#tabs [data-tab="' + t + '"]').hidden);
   function showTab(name, focus) {
     if (!open_().includes(name)) name = open_()[0] || "overview";

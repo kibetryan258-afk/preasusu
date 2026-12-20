@@ -8,6 +8,7 @@
 //   staff_link makes a new invite or reset link (emailed, and returned so it can be sent by WhatsApp too).
 import crypto from "node:crypto";
 import { MAX_QTY, json, readJson, save, remove, listAll, stats, paymentsMode, tierOfCode, newCode, staffOf, loadSettings, saveSettings, addType, deleteType, isCrewCode, readCrew, saveCrew, mailOrder, isAdminRole, can } from "./_act1.js";
+import { loadLineup, saveLineup, saveImage, readImage, listGuesses, guessCounts, pickWinner, setWinner } from "./_lineup.js";
 import { mailConfigured, mailProviders, sendCrew, sendTest, sendStaffLink, SITE } from "./_mail.js";
 import { dbConfigured, PERMS, ALL_PERMS, cleanPerms, listStaff, getStaff, addStaff, setPerms, setDisabled, setPassword, removeStaff, newToken, INVITED, listRequests, getRequest, deleteRequest } from "./_db.js";
 import { loadSite, saveSite } from "./_site.js";
@@ -32,11 +33,19 @@ const NEEDS = {
   crew_add: "crew", crew_revoke: "crew", crew_restore: "crew", crew_email: "crew", crew_email_many: "crew",
   mail_test: "settings",
   site: "site",
+  lineup_save: "site", lineup_img: "site", lineup_guesses: "site", lineup_draw: "site", lineup_clear: "site",
 };
 
 export async function GET(req) {
   const { res, me } = await gate(req);
   if (res) return res;
+  // A lineup photo, hidden acts included (only for people who edit the site).
+  const imgId = new URL(req.url).searchParams.get("lineupImg");
+  if (imgId) {
+    if (!can(me, "site")) return json({ error: "No access." }, 403);
+    const img = await readImage(String(imgId).slice(0, 20), true);
+    return img ? new Response(Buffer.from(img.data, "base64"), { headers: { "content-type": img.type, "cache-control": "no-store" } }) : new Response("Not found", { status: 404 });
+  }
   try {
     const cfg = await loadSettings();
     // One query per kind of record, data included.
@@ -78,7 +87,7 @@ export async function GET(req) {
     let requests = [];
     if (dbConfigured() && can(me, "staff")) { try { staff = await listStaff(); requests = await listRequests(); } catch (e) { console.error("staff list failed:", e && e.code, String((e && e.message) || e).slice(0, 200)); staff = null; } }
     const seesOrders = can(me, "find", "edit", "guests");
-    return json({ me: meView(me), perms: PERMS, logins: dbConfigured(), staff: can(me, "staff") ? staff : null, requests: can(me, "staff") ? requests : [], site: can(me, "site") ? await loadSite() : null, summary: { tiers: s.tiers, total: s.total, totalSold: s.totalSold, revenue, tickets, inside, comps, test, crew: crew.filter(c => !c.revokedAt).length, crewIn, payments: paymentsMode(), mail: mailConfigured(), mailVia: mailProviders(), now: new Date().toISOString() }, orders: seesOrders ? orders : [], crew: can(me, "crew") ? crew : [] });
+    return json({ me: meView(me), perms: PERMS, logins: dbConfigured(), staff: can(me, "staff") ? staff : null, requests: can(me, "staff") ? requests : [], site: can(me, "site") ? await loadSite() : null, lineup: can(me, "site") ? await lineupView() : null, summary: { tiers: s.tiers, total: s.total, totalSold: s.totalSold, revenue, tickets, inside, comps, test, crew: crew.filter(c => !c.revokedAt).length, crewIn, payments: paymentsMode(), mail: mailConfigured(), mailVia: mailProviders(), now: new Date().toISOString() }, orders: seesOrders ? orders : [], crew: can(me, "crew") ? crew : [] });
   } catch {
     return json({ error: "Couldn't load the orders. Try again in a minute." }, 503);
   }
@@ -95,6 +104,14 @@ export async function POST(req) {
   if (!need) return json({ error: "Unknown action." }, 400);
   if (!can(me, need)) return json({ error: "Your login doesn't have " + PERMS[need] + " access. Ask someone with Staff logins access." }, 403);
   try {
+    if (b.action === "lineup_save") { const r = await saveLineup(b); return r.error ? json(r, 400) : json({ ok: true, lineup: await lineupView() }); }
+    if (b.action === "lineup_img") { const r = await saveImage(String(b.slot || ""), b.data); return r.error ? json(r, 400) : json({ ok: true, lineup: await lineupView() }); }
+    if (b.action === "lineup_guesses") {
+      const r = await listGuesses(String(b.slot || ""));
+      return r ? json({ ok: true, label: r.slot.label, rows: r.rows }) : json({ error: "That act isn't in the lineup." }, 404);
+    }
+    if (b.action === "lineup_draw") return json(...await lineupDraw(b));
+    if (b.action === "lineup_clear") { await setWinner(String(b.slot || ""), null); return json({ ok: true, lineup: await lineupView() }); }
     if (b.action === "site") {
       const r = await saveSite(b, me.name || me.email);
       if (r.error) return json({ error: r.error }, 400);
@@ -168,6 +185,22 @@ export async function POST(req) {
     console.error("admin " + String(b && b.action).slice(0, 20) + " failed:", e && e.code, String((e && e.message) || e).slice(0, 200));
     return json({ error: "Something went wrong. Try again." }, 500);
   }
+}
+
+// The lineup for the admin page: every act with its answer, plus how many guesses (and right ones) it has.
+async function lineupView() {
+  const c = await loadLineup(), counts = await guessCounts(c);
+  return { ...c, slots: c.slots.map(s => ({ ...s, guesses: counts[s.id] || { total: 0, right: 0 } })) };
+}
+// Draws a winner for a revealed act and gives them a free ticket of the chosen type, emailed to them.
+async function lineupDraw(b) {
+  const slot = String(b.slot || "");
+  const p = await pickWinner(slot);
+  if (p.error) return [p, 409];
+  const [r, status] = await comp({ tier: b.tier, qty: 1, name: p.winner.name, email: p.winner.email, phone: "", note: "Lineup winner: " + p.slot.label + " (" + p.slot.name + ")" });
+  if (status !== 200) return [r, status];
+  await setWinner(slot, { name: p.winner.name, email: p.winner.email, ref: r.ref });
+  return [{ ok: true, winner: { name: p.winner.name, email: p.winner.email, guess: p.winner.guess }, ref: r.ref, tickets: r.tickets, emailed: r.emailed, pool: p.pool, lineup: await lineupView() }, 200];
 }
 
 // Free guest-list tickets. They take a place in the tier (even before it opens) but earn nothing.
