@@ -228,6 +228,49 @@
     .ticket .qr { width:180px; height:180px; }
   }
   @media (prefers-reduced-motion:reduce) { .star .ln, .star .sp { animation:none; stroke-dashoffset:0; opacity:1; } }
+  /* NOCTRA polish */
+  header nav { display:flex; gap:clamp(12px, 3vw, 26px); }
+  .hero { isolation:isolate; }
+  .hero::before { content:""; position:absolute; inset:-40px -20px 0; z-index:-1; pointer-events:none; background:
+      radial-gradient(1px 1px at 12% 18%, rgba(231,226,217,.7), transparent 60%),
+      radial-gradient(1px 1px at 26% 62%, rgba(231,226,217,.45), transparent 60%),
+      radial-gradient(1.5px 1.5px at 78% 22%, rgba(231,226,217,.6), transparent 60%),
+      radial-gradient(1px 1px at 88% 58%, rgba(231,226,217,.45), transparent 60%),
+      radial-gradient(1px 1px at 64% 8%, rgba(231,226,217,.5), transparent 60%),
+      radial-gradient(1px 1px at 40% 30%, rgba(231,226,217,.35), transparent 60%),
+      radial-gradient(1.5px 1.5px at 6% 80%, rgba(231,226,217,.4), transparent 60%),
+      radial-gradient(1px 1px at 95% 86%, rgba(231,226,217,.4), transparent 60%),
+      radial-gradient(45% 40% at 50% 38%, rgba(229,72,77,.16), transparent 70%); }
+  .act::before { content:"✦ "; }
+  .cta { display:flex; gap:12px; justify-content:center; flex-wrap:wrap; margin-top:24px; }
+  .btn { display:inline-flex; align-items:center; gap:6px; font-weight:800; letter-spacing:.14em; text-transform:uppercase; font-size:13px; text-decoration:none; padding:14px 22px; border-radius:12px; background:var(--red); color:#fff; box-shadow:0 0 24px -4px rgba(229,72,77,.65); transition:transform .15s, box-shadow .15s; }
+  .btn::before { content:"✦"; font-size:11px; }
+  .btn:hover { transform:translateY(-1px); box-shadow:0 0 30px -2px rgba(229,72,77,.8); }
+  .btn.ghost { background:transparent; color:var(--bone); border:1px solid var(--line); box-shadow:none; }
+  .btn.ghost::before { color:var(--red); }
+  .btn.ghost:hover { border-color:var(--red); }
+  .kick { font-size:11px; letter-spacing:.32em; text-transform:uppercase; color:var(--red); margin-bottom:8px; }
+  .kick::before { content:"✦ "; font-size:9px; vertical-align:2px; }
+  .hrule { display:block; width:34px; height:2px; margin:10px 0 14px; background:var(--red); box-shadow:0 0 8px rgba(229,72,77,.8); }
+  section[id] { scroll-margin-top:16px; }
+  .tier::after { content:"✦"; position:absolute; top:14px; right:16px; color:var(--red); font-size:12px; opacity:.85; }
+  .tier:has(.badge)::after { display:none; }
+  .tier[aria-pressed="true"] { background:linear-gradient(180deg, rgba(229,72,77,.09), transparent 55%), var(--coal); }
+  .pay:not(:disabled) { box-shadow:0 0 26px -4px rgba(229,72,77,.65); }
+  .pay:not(:disabled)::before { content:"✦ "; }
+  footer .fstar { display:block; color:var(--red); font-size:14px; margin-bottom:10px; text-shadow:0 0 10px rgba(229,72,77,.7); }
+  footer b { color:var(--bone); letter-spacing:.14em; }
+  .stick { display:none; }
+  @media (min-width:641px) { .lcards { grid-template-columns:repeat(4, 1fr); } }
+  @media (max-width:640px) {
+    header nav a#navlineup { display:none; }
+    footer { padding-bottom:110px; }
+    .stick { position:fixed; left:12px; right:12px; bottom:calc(12px + env(safe-area-inset-bottom)); z-index:50; display:flex; align-items:center; justify-content:space-between; gap:10px; padding:12px 12px 12px 16px; border-radius:14px; text-decoration:none; color:var(--bone); background:rgba(29,32,40,.92); backdrop-filter:blur(10px); border:1px solid color-mix(in srgb, var(--red) 45%, var(--line)); box-shadow:0 0 30px -8px rgba(229,72,77,.5), 0 14px 30px -10px rgba(0,0,0,.8); transition:transform .25s, opacity .25s; }
+    .stick span { font-size:11px; letter-spacing:.16em; text-transform:uppercase; color:var(--steel); }
+    .stick b { font-weight:800; letter-spacing:.12em; text-transform:uppercase; font-size:13px; background:var(--red); color:#fff; padding:10px 14px; border-radius:10px; }
+    .stick b::before { content:"✦ "; font-size:10px; }
+    .stick.off { transform:translateY(140%); opacity:0; pointer-events:none; }
+  }
   [hidden] { display:none !important; }
 </style>
 </head>
@@ -235,7 +278,7 @@
 <div class="wrap">
   <header>
     <a class="brand" href="/">NOCTRA</a>
-    <nav><a href="#mine">My tickets</a></nav>
+    <nav><a href="#buy">Tickets</a><a href="#lineup" id="navlineup" hidden>Who's in the dark</a><a href="#mine">My tickets</a></nav>
   </header>
 
   <div class="hero">
@@ -243,6 +286,7 @@
     <h1>One night<span>in Nairobi</span></h1>
     <p class="when"><b>Saturday 17 April 2027</b> · Nairobi</p>
     <p class="soon">Venue and time are announced to ticket holders first.</p>
+    <div class="cta"><a class="btn" href="#buy">Get tickets</a><a class="btn ghost" href="#lineup" id="heroguess" hidden>Guess who's in the dark</a></div>
     <svg class="star" viewBox="40 60 160 140" aria-hidden="true">
       <defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="58" y1="0" x2="182" y2="0"><stop offset="0" stop-color="#dfe8ff"/><stop offset=".5" stop-color="#fff"/><stop offset="1" stop-color="#ff8f92"/></linearGradient></defs>
       <g stroke="url(#g)">
@@ -263,7 +307,8 @@
   </div>
 
   <section id="buy">
-    <h2>Tickets</h2>
+    <p class="kick">Get in</p>
+    <h2>Tickets</h2><i class="hrule" aria-hidden="true"></i>
     <p class="sub">Early Bird first. When it sells out or ends<span id="ebends"> on 28 February</span>, Regular opens.</p>
     <div id="closed" hidden style="border:1px solid #3a3f4b;border-radius:16px;padding:22px;margin:18px 0;text-align:center"><b style="display:block;font-size:18px;letter-spacing:.08em;text-transform:uppercase;margin-bottom:8px">Ticket sales are closed</b><p style="margin:0;color:#8C95A6"></p></div>
     <div class="tiers" id="tiers">
@@ -328,7 +373,8 @@
   </dialog>
 
   <section id="mine" class="mine">
-    <h2>My tickets</h2>
+    <p class="kick">At the door</p>
+    <h2>My tickets</h2><i class="hrule" aria-hidden="true"></i>
     <p class="sub" id="minesub">Tickets you buy on this phone show up here, each with a QR code for the door.</p>
     <div id="mylist"></div>
     <form class="lookup" id="lookup">
@@ -356,7 +402,8 @@
     </div>
   </section>
 
-  <footer>NOCTRA · Discipline in the Dark · <a href="/">Back to the site</a></footer>
+  <footer><span class="fstar" aria-hidden="true">✦</span><b>NOCTRA®</b> · Discipline in the Dark · <a href="/">Back to the site</a></footer>
+  <a class="stick" id="stick" href="#buy" hidden><span>Act 1 · Sat 17 Apr</span><b>Get tickets</b></a>
 </div>
 
 <script src="/act1/lib/qrcode.min.js"></script>
@@ -710,7 +757,7 @@
     let d;
     try { const r = await fetch("/api/lineup", { cache: "no-store" }); if (!r.ok) return; d = await r.json(); } catch { return; }
     if (!d.on || !d.slots || !d.slots.length) { $("lineup").hidden = true; return; }
-    $("lineup").hidden = false; $("l-title").textContent = d.title || "Who's in the dark?"; $("l-text").textContent = d.text || "";
+    $("lineup").hidden = false; $("navlineup").hidden = false; $("heroguess").hidden = false; $("l-title").textContent = d.title || "Who's in the dark?"; $("l-text").textContent = d.text || "";
     const box = $("lcards"), mine = myGuesses(); box.textContent = "";
     d.slots.forEach(sl => {
       const b = document.createElement("button"); b.type = "button"; b.className = "lcard" + (sl.revealed ? "" : " hid");
@@ -774,6 +821,15 @@
   loadLineup();
   loadTiers();
 })();
+
+  // Phone: a "Get tickets" bar while the hero and the ticket section are both off screen.
+  (() => {
+    const st = document.getElementById("stick"); if (!st || !("IntersectionObserver" in window)) return;
+    const seen = new Map();
+    const io = new IntersectionObserver(es => { es.forEach(e => seen.set(e.target, e.isIntersecting)); st.classList.toggle("off", [...seen.values()].some(Boolean)); });
+    st.classList.add("off"); st.hidden = false;
+    [document.querySelector(".hero"), document.getElementById("buy")].forEach(el => el && io.observe(el));
+  })();
 </script>
 </body>
 </html>
