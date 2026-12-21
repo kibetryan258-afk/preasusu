@@ -170,13 +170,43 @@
   .rv-post.wide .rv-ph { aspect-ratio: auto; min-height: 280px; height: 100%; }
   .rv-post.wide .rv-tx b { font-size: clamp(2rem, 4vw, 3.2rem); }
   .rv-post.wide .rv-num { font-size: clamp(3.6rem, 6vw, 5rem); }
+  /* Poster frame: a band with the NOCTRA name running round it */
+  .rv-post { --acc: var(--brass); padding: 22px; }
+  .rv-post:hover { border-color: var(--acc); box-shadow: 0 0 50px -18px color-mix(in srgb, var(--acc) 70%, transparent); }
+  .rv-frame { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; overflow: visible; }
+  .rv-frame text { font-family: var(--font); font-size: 9.5px; font-weight: 800; font-stretch: 125%; letter-spacing: .2em; fill: color-mix(in srgb, var(--acc) 85%, var(--bone)); dominant-baseline: central; }
+  .rv-post .rv-ph { border: 1px solid color-mix(in srgb, var(--acc) 30%, var(--line2)); }
+  .rv-post .rv-ph::before { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; mix-blend-mode: color; opacity: 0; }
+  .rv-num { -webkit-text-stroke-color: color-mix(in srgb, var(--acc) 55%, var(--bone)); }
+  .rv-tx small::before { color: var(--acc); }
+  .rv-tx .rv-go::after { color: var(--acc); }
+  .rv-post:hover .rv-go { border-color: var(--acc); background: color-mix(in srgb, var(--acc) 12%, transparent); }
+  .rv-tx .rv-won { border-left-color: var(--acc); }
+  .rv-post.lead .rv-tx, .rv-post.wide .rv-tx { padding: 30px 30px 30px 44px; }
+  /* Four looks, one per shadow number */
+  .rv-post.t-ember { --acc: #E5484D; background: radial-gradient(90% 70% at 0% 0%, rgba(229,72,77,.14), transparent 60%), var(--coal); }
+  .rv-post.t-ice { --acc: #8FB3FF; background: radial-gradient(90% 70% at 100% 0%, rgba(143,179,255,.12), transparent 60%), var(--coal); }
+  .rv-post.t-ice .rv-ph img { filter: saturate(.75) contrast(1.05); }
+  .rv-post.t-ice .rv-ph::before { opacity: .22; background: #5f86e8; }
+  .rv-post.t-bone { --acc: #E7E2D9; background: repeating-linear-gradient(135deg, rgba(231,226,217,.035) 0 2px, transparent 2px 9px), var(--coal); }
+  .rv-post.t-bone .rv-ph img { filter: grayscale(1) contrast(1.15) brightness(1.03); }
+  .rv-post.t-gold { --acc: #E0A84E; background: radial-gradient(90% 70% at 50% 100%, rgba(224,168,78,.13), transparent 60%), var(--coal); }
+  .rv-post.t-gold .rv-ph img { filter: sepia(.28) saturate(1.15) contrast(1.05); }
+  .rv-post.t-gold .rv-ph::before { opacity: .16; background: #c98a2b; }
+  .rv-post.t-ice .rv-ph .rv-star { color: #8FB3FF; text-shadow: 0 0 24px rgba(143,179,255,.8); }
+  .rv-post.t-bone .rv-ph .rv-star { color: var(--bone); text-shadow: 0 0 24px rgba(231,226,217,.5); }
+  .rv-post.t-gold .rv-ph .rv-star { color: #E0A84E; text-shadow: 0 0 24px rgba(224,168,78,.8); }
+  .rv-new { top: 34px; left: 34px; }
+  .rv-post .rv-tx { padding: 18px 4px 6px; }
   @media (max-width: 860px) {
     .rv-list { grid-template-columns: 1fr 1fr; }
     .rv-post.lead, .rv-post.wide { display: flex; flex-direction: column; }
     .rv-post.lead .rv-ph, .rv-post.wide .rv-ph { min-height: 0; max-height: none; height: auto; aspect-ratio: 4 / 5; }
     .rv-post.lead .rv-ph.empty, .rv-post.wide .rv-ph.empty { aspect-ratio: 16 / 9; }
     .rv-post.lead .rv-ph::after, .rv-post.wide .rv-ph::after { background: linear-gradient(180deg, transparent 60%, rgba(29,32,40,.85)); }
-    .rv-post.lead .rv-tx, .rv-post.wide .rv-tx { padding: 22px 22px 26px; }
+    .rv-post.lead .rv-tx, .rv-post.wide .rv-tx { padding: 22px 4px 8px; }
+    .rv-post { padding: 18px; }
+    .rv-new { top: 30px; left: 30px; }
     .rv-post.lead .rv-num, .rv-post.wide .rv-num { font-size: 4rem; left: 18px; bottom: 12px; }
   }
   @media (max-width: 520px) { .rv-list { grid-template-columns: 1fr; } .rv-head { margin-bottom: 28px; } .rv-ph.empty { aspect-ratio: 16 / 9 !important; } }
@@ -966,6 +996,47 @@
   if (!sec || !list) return;
   const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
   const day = t => new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Africa/Nairobi" });
+  const THEMES = [
+    { id: "ember", band: "NOCTRA \u2726 ACT 1 \u2726 ", dir: 1 },
+    { id: "ice", band: "NOCTRA \u2726 OUT OF THE DARK \u2726 ", dir: -1 },
+    { id: "bone", band: "NOCTRA \u2726 NAIROBI \u2726 17.04.2027 \u2726 ", dir: 1 },
+    { id: "gold", band: "NOCTRA \u2726 DISCIPLINE IN THE DARK \u2726 ", dir: -1 },
+  ];
+  // The NOCTRA band that runs around each poster's frame, round and round.
+  const NS = "http://www.w3.org/2000/svg", still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function frame(card) {
+    const svg = document.createElementNS(NS, "svg"); svg.setAttribute("class", "rv-frame"); svg.setAttribute("aria-hidden", "true");
+    card.appendChild(svg);
+    let size = "";
+    const draw = () => {
+      const w = card.clientWidth, h = card.clientHeight; if (!w || !h || size === w + "x" + h) return; size = w + "x" + h;
+      const i = 11, P = 2 * ((w - 2 * i) + (h - 2 * i)), loop = `H${w - i}V${h - i}H${i}V${i}`;
+      svg.setAttribute("viewBox", `0 0 ${w} ${h}`); svg.textContent = "";
+      const id = "rvp" + Math.random().toString(36).slice(2, 8);
+      const path = document.createElementNS(NS, "path"); path.id = id; path.setAttribute("d", `M${i} ${i}${loop}`); path.setAttribute("fill", "none");
+      svg.appendChild(path);
+      // One lap, two copies of the band: as one slides off the end the other slides on, so nothing is drawn twice.
+      const back = card.dataset.dir === "-1";
+      let k = 1;
+      [0, 1].forEach(n => {
+        const text = document.createElementNS(NS, "text"), tp = document.createElementNS(NS, "textPath");
+        tp.setAttribute("href", "#" + id); text.appendChild(tp); svg.appendChild(text);
+        if (!n) { tp.textContent = card.dataset.band; k = Math.max(1, Math.round(P / (text.getComputedTextLength() || 120))); }
+        tp.textContent = card.dataset.band.repeat(k);
+        tp.setAttribute("textLength", P); tp.setAttribute("lengthAdjust", "spacing");
+        const a = n ? -P : 0, b = n ? 0 : P;
+        tp.setAttribute("startOffset", n ? (still ? -P : a) : 0);
+        if (!still) {
+          const an = document.createElementNS(NS, "animate");
+          an.setAttribute("attributeName", "startOffset"); an.setAttribute("from", back ? b : a); an.setAttribute("to", back ? a : b);
+          an.setAttribute("dur", Math.round(P / 38) + "s"); an.setAttribute("repeatCount", "indefinite");
+          tp.appendChild(an);
+        }
+      });
+    };
+    draw(); if ("ResizeObserver" in window) new ResizeObserver(draw).observe(card);
+    return draw;
+  }
   fetch("/api/lineup", { cache: "no-cache" }).then(r => r.ok ? r.json() : null).then(d => {
     if (!d || !d.on || !Array.isArray(d.slots)) return;
     const out = d.slots.map((s, i) => ({ ...s, i })).filter(s => s.revealed && s.name)
@@ -973,13 +1044,17 @@
     if (!out.length) return;
     const left = d.slots.filter(s => !s.revealed).length;
     out.forEach((s, n) => {
-      const a = mk("a", "rv-post" + (n === 0 ? " lead" : out.length === 2 ? " wide" : "")); a.href = "/act1/#lineup";
+      const num = ((s.label || "").match(/\d+/) || [""])[0];
+      // Each artist keeps their own poster style, picked by their shadow number.
+      const th = THEMES[((parseInt(num, 10) || s.i + 1) - 1) % THEMES.length];
+      const a = mk("a", "rv-post t-" + th.id + (n === 0 ? " lead" : out.length === 2 ? " wide" : "")); a.href = "/act1/#lineup";
+      a.dataset.band = th.band; a.dataset.dir = th.dir;
       const fresh = s.revealedAt && Date.now() - Date.parse(s.revealedAt) < 3 * 864e5;
       if (fresh) a.appendChild(mk("span", "rv-new", n === 0 ? "Just revealed" : "New"));
       const ph = mk("div", "rv-ph");
       if (s.img) { const im = new Image(); im.src = "/api/lineup?img=" + encodeURIComponent(s.id) + "&v=" + (s.v || 1); im.alt = s.name; im.loading = n ? "lazy" : "eager"; im.decoding = "async"; ph.appendChild(im); }
       else { ph.classList.add("empty"); ph.appendChild(mk("span", "rv-star", "\u2726")); }
-      const num = ((s.label || "").match(/\d+/) || [""])[0]; if (num) ph.appendChild(mk("span", "rv-num", num.padStart(2, "0")));
+      if (num) ph.appendChild(mk("span", "rv-num", num.padStart(2, "0")));
       const tx = mk("div", "rv-tx");
       tx.append(mk("small", "", (s.label || "Shadow") + (s.revealedAt ? " \u00b7 Revealed " + day(s.revealedAt) : "")), mk("b", "", s.name));
       tx.appendChild(mk("p", "rv-hint", s.hint || "On the NOCTRA Act 1 lineup."));
@@ -998,7 +1073,8 @@
       b.style.fontSize = ""; let px = parseFloat(getComputedStyle(b).fontSize);
       while (b.scrollWidth > b.clientWidth + 1 && px > 16) { px -= 2; b.style.fontSize = px + "px"; }
     });
-    fit(); if (document.fonts) document.fonts.ready.then(fit);
+    fit(); const frames = [...list.children].map(frame);
+    if (document.fonts) document.fonts.ready.then(() => { fit(); frames.forEach(f => f()); });
     let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(fit, 150); });
     if (window.ScrollTrigger) ScrollTrigger.refresh();
   }).catch(() => {});
