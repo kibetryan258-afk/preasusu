@@ -275,10 +275,15 @@
     .links { flex-wrap:wrap; gap:8px 14px; font-size:12px; width:100%; }
     .links a { white-space:nowrap; }
     #mode { flex-basis:100%; display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
-    .tabs { display:flex; overflow-x:auto; scrollbar-width:none; -webkit-overflow-scrolling:touch; scroll-snap-type:x proximity; margin-left:-4px; margin-right:-4px; }
-    .tabs::-webkit-scrollbar { display:none; }
-    .tabs button { flex:0 0 auto; font-size:11.5px; letter-spacing:.08em; padding:11px 13px; gap:6px; scroll-snap-align:start; }
-    .tabs i { display:inline-block; }
+    #mode > * { margin-left:0 !important; }
+    #mode button.sm { padding:4px 9px; font-size:10px; }
+    /* Every tab in view at once: a grid of 4 per row, each count as a small badge in the corner. */
+    .tabs { display:grid; grid-auto-flow:row; grid-template-columns:repeat(4, 1fr); gap:6px 3px; padding:8px 4px 4px; margin-left:-4px; margin-right:-4px; }
+    .tabs button { position:relative; font-size:10.5px; letter-spacing:.03em; padding:11px 2px; min-width:0; overflow:visible; }
+    .tabs button[hidden] { display:none; }
+    .tabs i { position:absolute; top:-6px; right:-2px; min-width:15px; padding:1px 4px; font-size:9px; line-height:12px; display:inline-block; border:1px solid var(--line); }
+    .mkrow button { flex:1 1 100%; }
+    .tabs i:empty { display:none; }
     .order { padding:13px 12px; min-width:0; }
     .order .head { flex-direction:column; gap:8px; }
     .order .meta { display:flex; flex-wrap:wrap; gap:2px 12px; align-items:baseline; }
@@ -309,9 +314,9 @@
     dialog .drow button { flex:1 1 auto; }
   }
   @media (max-width:360px) {
-    .tabs { gap:2px; padding:4px; }
-    .tabs button { font-size:9.5px; letter-spacing:0; }
-    .tabs i { display:none; }
+    .tabs { gap:2px; padding:3px; }
+    .tabs button { font-size:9.5px; letter-spacing:0; padding:10px 1px; }
+    .tabs i:not(.alert):not(.dot) { display:none; }
   }
 </style>
 </head>
