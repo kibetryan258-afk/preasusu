@@ -57,6 +57,17 @@
 
   .cd { display:flex; justify-content:center; gap:clamp(10px, 3vw, 28px); margin:26px 0 4px; }
   .cd div { min-width:64px; }
+  .cd.last div:last-child b { color:var(--red); animation:lastsec 1s ease-out infinite; }
+  @keyframes lastsec { 0% { transform:scale(1.2); } 100% { transform:scale(1); } }
+  .cdnow { display:flex; flex-direction:column; align-items:center; gap:10px; margin:26px auto 4px; max-width:460px; text-align:center; }
+  .cdnow[hidden] { display:none; }
+  .cdnow .pill { display:inline-flex; align-items:center; gap:8px; padding:6px 13px; border:1px solid var(--red); border-radius:99px; font-size:11px; font-weight:700; letter-spacing:.24em; text-transform:uppercase; background:rgba(229,72,77,.16); box-shadow:0 0 24px -6px var(--red); }
+  .cdnow .pill i { width:7px; height:7px; border-radius:50%; background:var(--red); box-shadow:0 0 8px var(--red); animation:nowpulse 1.2s ease-in-out infinite; }
+  @keyframes nowpulse { 50% { opacity:.3; } }
+  .cdnow b { font-size:clamp(30px, 7vw, 52px); font-weight:900; font-stretch:115%; line-height:1; text-transform:uppercase; text-shadow:0 0 40px rgba(229,72,77,.45); }
+  .cdnow span:not(.pill) { color:var(--steel); font-size:15px; line-height:1.5; }
+  .cdnow.after .pill { display:none; }
+  @media (prefers-reduced-motion: reduce) { .cd.last div:last-child b, .cdnow .pill i { animation:none; } }
   .cd b { display:block; font-size:clamp(30px, 6vw, 52px); font-weight:800; font-stretch:110%; font-variant-numeric:tabular-nums; }
   .cd small { font-size:11px; letter-spacing:.24em; text-transform:uppercase; color:var(--steel); }
 
@@ -332,7 +343,8 @@
       </g>
       <path class="sp" d="M120 76 C121 85 123 87 132 88 C123 89 121 91 120 100 C119 91 117 89 108 88 C117 87 119 85 120 76Z"/>
     </svg>
-    <div class="cd" id="cd" aria-label="Time until Act 1">
+    <div class="cdnow" id="cdnow" hidden aria-live="polite"><span class="pill"><i></i>Live now</span><b id="cdnowbig"></b><span id="cdnowtxt"></span><a class="btn" href="#mine" id="cdnowbtn">Show my tickets</a></div>
+    <div class="cd" id="cd" aria-label="Time until the doors open">
       <div><b data-u="d">--</b><small>Days</small></div>
       <div><b data-u="h">--</b><small>Hours</small></div>
       <div><b data-u="m">--</b><small>Min</small></div>
@@ -449,7 +461,7 @@
   const PAYSTACK_PUBLIC_KEY = "pk_live_b2ddd012d87ec887dc2918b10543ff64462d42d8";
   const PAYSTACK_TEST = PAYSTACK_PUBLIC_KEY.indexOf("pk_test_") === 0;
   const EMAILJS = { service_id: "service_mpqcaof", template_id: "template_3bs7mzr", user_id: "OqswkUe3C76QUq_Ks" };
-  const EVENT = new Date("2027-04-17T18:00:00+03:00");
+  let EVENT = Date.parse("2027-04-17T11:00:00+03:00");   // doors open; staff change it on the admin page
   const PRICES = { early: 1000, regular: 1500, vip: 3000 }; // replaced by the server's prices on load
   const NAMES = { early: "Early Bird", regular: "Regular", vip: "VIP" };
   const STORE = "noctra-act1-tickets";
@@ -460,8 +472,23 @@
 
   // Countdown
   const cdEls = {}; document.querySelectorAll("#cd b").forEach(b => cdEls[b.dataset.u] = b);
+  // At zero the countdown makes way for "doors are open"; after the event (if staff set an end time), a thank you.
+  // The times and words come from the admin page (Site tab) with the ticket types. ?cd=live / ?cd=after previews them.
+  const CDF = new URLSearchParams(location.search).get("cd");
+  let EVENT_END = 0, cdText = { name: "Act 1", done: "Act 1 is here", doneText: "Doors are open. Show your QR code at the door.", after: "That was Act 1", afterText: "Thank you for coming out of the dark with us." }, cdState = "";
+  function cdDraw(st) {
+    const live = st === "live";
+    $("cd").hidden = st !== "count"; $("cdnow").hidden = st === "count"; $("cdnow").classList.toggle("after", st === "after");
+    if (st === "count") return;
+    $("cdnowbig").textContent = live ? cdText.done : cdText.after;
+    $("cdnowtxt").textContent = live ? cdText.doneText : cdText.afterText;
+    $("cdnowbtn").hidden = !live;
+  }
   function tick() {
-    let s = Math.max(0, Math.floor((EVENT - Date.now()) / 1000));
+    const now = Date.now(), st = CDF === "live" || CDF === "after" ? CDF : now < EVENT ? "count" : EVENT_END && now >= EVENT_END ? "after" : "live";
+    if (st !== cdState) { cdState = st; cdDraw(st); }
+    $("cd").classList.toggle("last", st === "count" && EVENT - now <= 60e3);
+    let s = Math.max(0, Math.floor((EVENT - now) / 1000));
     const d = Math.floor(s / 86400); s -= d * 86400;
     const h = Math.floor(s / 3600); s -= h * 3600;
     const m = Math.floor(s / 60); s -= m * 60;
@@ -544,6 +571,10 @@
       liveKey = d.payments === "live";
       salesOpen = (PAYSTACK_TEST || liveKey) && !d.closed;
       showClosed(d.closed, d.closedMessage);
+      if (Number.isFinite(Date.parse(d.countdownTo))) EVENT = Date.parse(d.countdownTo);
+      EVENT_END = Date.parse(d.eventEndsAt) || 0;
+      cdText = { name: d.eventName || cdText.name, done: d.doneLabel || cdText.done, doneText: d.doneText || cdText.doneText, after: d.afterLabel || cdText.after, afterText: d.afterText || cdText.afterText };
+      cdState = ""; tick();
       drawVenue($("venuetop"), d.venue, "The venue"); $("soon").hidden = !!d.venue;
       $("paused").hidden = salesOpen;
       render();

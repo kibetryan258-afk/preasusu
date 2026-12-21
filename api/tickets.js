@@ -60,7 +60,8 @@ export async function GET(req) {
     const s = await stats();
     const tiers = s.tiers.filter(t => !t.custom || t.on).map(t => ({ id: t.id, name: t.name, prefix: t.prefix, custom: t.custom, perks: t.perks, people: t.people, price: t.price, open: t.open, waiting: t.waiting, soldOut: t.left === 0, until: t.until, max: Math.min(MAX_QTY, t.left) }));
     const site = await loadSite();
-    return json({ tiers, payments: paymentsMode(), closed: !!site.ticketsClosed, closedMessage: site.ticketsClosed ? site.closedMessage : "", venue: venueOf(site, "everyone") });
+    return json({ tiers, payments: paymentsMode(), closed: !!site.ticketsClosed, closedMessage: site.ticketsClosed ? site.closedMessage : "", venue: venueOf(site, "everyone"),
+      countdownTo: site.countdownTo, eventEndsAt: site.eventEndsAt || "", eventName: site.eventName, doneLabel: site.doneLabel, doneText: site.doneText, afterLabel: site.afterLabel, afterText: site.afterText });
   } catch (e) {
     console.error("tickets GET failed:", e && e.code, String((e && e.message) || e).slice(0, 200));
     return json({ error: "Tickets are unavailable right now. Try again in a minute." }, 503);

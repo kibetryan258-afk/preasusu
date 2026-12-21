@@ -118,6 +118,8 @@
   .ep-v b { color:var(--bone); }
   .ep-b { display:inline-block; margin-top:8px; background:var(--bone); color:var(--night); font-size:11px; font-weight:700; padding:6px 10px; border-bottom:2px solid var(--red); }
   .evprev.off { opacity:.4; }
+  .cdprev { font-size:13px; color:var(--steel); margin-top:14px; display:flex; flex-wrap:wrap; gap:6px 14px; }
+  .cdprev a { color:var(--bone); }
   .smore { margin-top:14px; border-top:1px solid var(--line); padding-top:12px; }
   .smore summary { cursor:pointer; font-size:13px; color:var(--steel); margin-bottom:10px; }
   .vshow { display:grid; gap:8px; margin:8px 0; }
@@ -389,7 +391,7 @@
           <button type="button" class="ghost" data-job="venue" data-focus="sf-venueName">📍 Add or change the venue</button>
           <button type="button" class="ghost" data-job="event" data-focus="sf-eventDate">📅 Event name, date or text</button>
           <button type="button" class="ghost" data-job="sales" data-focus="st-closed">🎟 Open or close ticket sales</button>
-          <button type="button" class="ghost" data-job="top" data-focus="st-to">⏳ The countdown</button>
+          <button type="button" class="ghost" data-job="top" data-focus="st-to">⏳ Countdown and doors open</button>
           <button type="button" class="ghost" data-job="story" data-focus="sf-storyTitle">✍️ Other words on the site</button>
         </div>
         <p>Change the boxes, then press <b>Save</b> at the bottom. The site updates within a minute. Nothing changes until you save (poster uploads save on their own).</p>
@@ -480,18 +482,31 @@
         </div>
       </details>
       <details class="sgroup" data-g="top">
-        <summary><span class="sg-n">4</span><span class="sg-t"><b>Countdown and top of the page</b><small>The first thing people see: headline, countdown and button</small></span><span class="sg-state"></span><span class="sg-chev" aria-hidden="true"></span></summary>
+        <summary><span class="sg-n">4</span><span class="sg-t"><b>Countdown and doors open</b><small>Headline, countdown, and what shows when it hits zero and after the event</small></span><span class="sg-state"></span><span class="sg-chev" aria-hidden="true"></span></summary>
         <div class="sg-body">
         <div class="grid2">
-          <div class="full"><label for="st-to">The countdown ends at (Nairobi time)</label><input id="st-to" type="datetime-local" required><p class="hint">Usually the moment the event starts.</p></div>
+          <div><label for="st-to">Doors open at (Nairobi time)</label><input id="st-to" type="datetime-local" required><p class="hint">The countdown hits zero here and the site switches to “doors are open”.</p></div>
+          <div><label for="st-end">Event ends at (optional)</label><input id="st-end" type="datetime-local"><p class="hint">After this the site says thank you. Leave empty to keep showing “doors are open”.</p></div>
           <div><label for="sf-headline">Big headline</label><input id="sf-headline" data-k="headline" maxlength="60"></div>
           <div><label for="sf-countdownLabel">Small line above the headline</label><input id="sf-countdownLabel" data-k="countdownLabel" maxlength="60"></div>
-          <div><label for="sf-doneLabel">Line shown when the countdown reaches zero</label><input id="sf-doneLabel" data-k="doneLabel" maxlength="60"></div>
+
           <div><label for="sf-skyLine">Line under the countdown</label><input id="sf-skyLine" data-k="skyLine" maxlength="60"><p class="hint">Next to the live Nairobi clock.</p></div>
           <div><label for="sf-heroButton">Ticket button under the countdown: first part</label><input id="sf-heroButton" data-k="heroButton" maxlength="80"></div>
           <div><label for="sf-heroButtonBold">Ticket button: bold last part</label><input id="sf-heroButtonBold" data-k="heroButtonBold" maxlength="30"><p class="hint">Shows as: first part + bold part →</p></div>
         </div>
         <label class="sw-row"><input type="checkbox" data-sw="ticketsButton"> <span>Show the ticket button under the countdown</span></label>
+        <p class="sg-sub">When the doors open (countdown at zero)</p>
+        <div class="grid2">
+          <div><label for="sf-doneLabel">Big words</label><input id="sf-doneLabel" data-k="doneLabel" maxlength="60" placeholder="Act 1 is here"></div>
+          <div class="full"><label for="sf-doneText">Line under them</label><input id="sf-doneText" data-k="doneText" maxlength="160"><p class="hint">People also get “Show my tickets” and “Get tickets” buttons, and the venue if it's shown to everyone.</p></div>
+        </div>
+        <p class="sg-sub">After the event (from “Event ends at”)</p>
+        <div class="grid2">
+          <div><label for="sf-afterLabel">Big words</label><input id="sf-afterLabel" data-k="afterLabel" maxlength="60" placeholder="That was Act 1"></div>
+          <div class="full"><label for="sf-afterText">Line under them</label><input id="sf-afterText" data-k="afterText" maxlength="200"><p class="hint">With buttons to join the newsletter and to Instagram.</p></div>
+        </div>
+        <p class="cdprev">See it now: <a href="/?cd=soon" target="_blank" rel="noopener">Watch it hit zero (12 seconds) ↗</a> <a href="/?cd=live" target="_blank" rel="noopener">Doors open ↗</a> <a href="/?cd=after" target="_blank" rel="noopener">After the event ↗</a> <a href="/act1/?cd=live" target="_blank" rel="noopener">Ticket page, doors open ↗</a></p>
+        <p class="hint">Previews show the saved words. Save first to see your changes.</p>
         <a class="sg-view" href="/" target="_blank" rel="noopener">See this part on the home page ↗</a>
         </div>
       </details>
@@ -1648,7 +1663,7 @@
     if (!data.site || (siteDirty && !force)) return;
     const st = data.site;
     $("st-closed").checked = !!st.ticketsClosed; $("st-closedmsg").value = st.closedMessage || "";
-    $("st-to").value = toLocal(st.countdownTo);
+    $("st-to").value = toLocal(st.countdownTo); $("st-end").value = toLocal(st.eventEndsAt);
     document.querySelectorAll("#siteform [data-k]").forEach(el => el.value = st[el.dataset.k] == null ? "" : st[el.dataset.k]);
     document.querySelectorAll("#siteform [data-sw]").forEach(el => el.checked = st[el.dataset.sw] !== false);
     $("st-info").textContent = st.updatedAt ? "Last saved " + when(st.updatedAt) + (st.updatedBy ? " by " + st.updatedBy : "") : "Not changed yet: the site uses its starting settings.";
@@ -1664,6 +1679,7 @@
     if ($("st-closed").checked !== !!st.ticketsClosed) out.push($("st-closed"));
     if ($("st-closedmsg").value !== (st.closedMessage || "")) out.push($("st-closedmsg"));
     if ($("st-to").value !== toLocal(st.countdownTo)) out.push($("st-to"));
+    if ($("st-end").value !== toLocal(st.eventEndsAt)) out.push($("st-end"));
     return out;
   }
   function siteState() {
@@ -1692,7 +1708,7 @@
     if (closing && !confirm("Close ticket sales? The ticket page stops taking payments straight away.")) return;
     if (opening && !confirm("Open ticket sales again?")) return;
     $("st-save").disabled = true;
-    const body = { action: "site", ticketsClosed: $("st-closed").checked, closedMessage: $("st-closedmsg").value, countdownTo: fromLocal($("st-to").value) };
+    const body = { action: "site", ticketsClosed: $("st-closed").checked, closedMessage: $("st-closedmsg").value, countdownTo: fromLocal($("st-to").value), eventEndsAt: fromLocal($("st-end").value) };
     document.querySelectorAll("#siteform [data-k]").forEach(el => body[el.dataset.k] = el.value);
     document.querySelectorAll("#siteform [data-sw]").forEach(el => body[el.dataset.sw] = el.checked);
     const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify(body) });

@@ -15,6 +15,9 @@ export const TEXT_FIELDS = [
   ["countdownLabel", "Counting down to Act 1", 60],
   ["headline", "Discipline in the dark.", 60],
   ["doneLabel", "Act 1 is here", 60],
+  ["doneText", "Doors are open. Bring your QR code and come through.", 160],
+  ["afterLabel", "That was Act 1", 60],
+  ["afterText", "Thank you for coming out of the dark with us. Be first to hear about the next one.", 200],
   ["skyLine", "Live sky over Nairobi", 60],
   ["heroButton", "Act 1 · 17 April 2027 ·", 80],
   ["heroButtonBold", "Get tickets", 30],
@@ -69,7 +72,8 @@ const VENUE_KEYS = ["venueName", "venueAddress", "venueTime", "venueMap", "venue
 
 export const SITE_DEFAULTS = {
   venueShow: "hidden",
-  countdownTo: "2027-04-17T00:00:00+03:00", // home page countdown end (Nairobi time)
+  countdownTo: "2027-04-17T11:00:00+03:00", // when the doors open: the countdown ends here (Nairobi time)
+  eventEndsAt: "",                           // optional: when the event is over (the site then says thank you)
   closedMessage: "Ticket sales are closed right now. Check back soon.",
   ...Object.fromEntries(TEXT_FIELDS.map(([k, v]) => [k, v])),
   ...Object.fromEntries(SWITCHES),
@@ -93,6 +97,8 @@ export async function loadSite() {
   // Old wording from before the home page was about Act 1: move it to the Act 1 lines unless staff changed it
   if (out.countdownLabel === "Counting down to April") out.countdownLabel = SITE_DEFAULTS.countdownLabel;
   if (out.doneLabel === "April is here") out.doneLabel = SITE_DEFAULTS.doneLabel;
+  // Doors open at 11 AM: the countdown used to end at midnight starting 17 April
+  if (out.countdownTo === "2027-04-16T21:00:00.000Z" || out.countdownTo === "2027-04-17T00:00:00+03:00") out.countdownTo = SITE_DEFAULTS.countdownTo;
   return out;
 }
 
@@ -103,6 +109,15 @@ export async function saveSite(b, by) {
     const t = Date.parse(b.countdownTo);
     if (!Number.isFinite(t)) return { error: "The countdown date isn't a valid date." };
     next.countdownTo = new Date(t).toISOString();
+  }
+  if (b.eventEndsAt !== undefined) {
+    if (!b.eventEndsAt) next.eventEndsAt = "";
+    else {
+      const e = Date.parse(b.eventEndsAt);
+      if (!Number.isFinite(e)) return { error: "The “event ends at” time isn't a valid date." };
+      if (e <= Date.parse(next.countdownTo)) return { error: "The event has to end after the doors open (after the countdown ends)." };
+      next.eventEndsAt = new Date(e).toISOString();
+    }
   }
   if (b.closedMessage !== undefined) next.closedMessage = plain(b.closedMessage, 200);
   for (const [k, , n, kind] of TEXT_FIELDS) {
@@ -134,7 +149,7 @@ export function venueOf(s, who) {
 
 // What the public pages may see: everything except who saved it and when, and the venue only once it is for everyone.
 export const publicSite = s => {
-  const out = { countdownTo: s.countdownTo, closedMessage: s.closedMessage, venue: venueOf(s, "everyone") };
+  const out = { countdownTo: s.countdownTo, eventEndsAt: s.eventEndsAt || "", closedMessage: s.closedMessage, venue: venueOf(s, "everyone") };
   for (const [k] of TEXT_FIELDS) if (!VENUE_KEYS.includes(k)) out[k] = s[k];
   for (const [k] of SWITCHES) out[k] = s[k];
   return out;
