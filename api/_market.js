@@ -13,17 +13,27 @@ const DEFAULT_REWARD = "The marketer who sells the most tickets wins a reward fr
 
 export async function loadMarketers() {
   const d = (await readJson(PATH)) || {};
-  return { reward: typeof d.reward === "string" ? d.reward : DEFAULT_REWARD, list: Array.isArray(d.list) ? d.list : [] };
+  const m = { reward: typeof d.reward === "string" ? d.reward : DEFAULT_REWARD, list: Array.isArray(d.list) ? d.list : [] };
+  // Links used to be made from the first name (KIBET, KIBET2). Give those a random code; sales under the old code still count.
+  let moved = false;
+  for (const x of m.list) {
+    const first = tidyMk(String(x.name || "").split(" ")[0]);
+    if (!x.rnd && first && new RegExp("^" + first + "X?\\d*$").test(x.code)) { x.old = [...(x.old || []), x.code]; x.code = codeFor(m, x.name); moved = true; }
+    x.rnd = true;
+  }
+  if (moved) await store(m);
+  return m;
 }
 const store = m => save(PATH, m, true);
 
-// A code from the name ("Kibet Ryan" -> KIBET, then KIBET2 ...), or the one staff typed.
+// A link code is random, so the link doesn't show who it belongs to. No 0/O or 1/I, so it reads clearly if typed.
+const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 function codeFor(m, name, want) {
-  let base = tidyMk(want) || tidyMk(String(name).split(" ")[0]) || "SELL";
-  if (base.length < 2) base += "X";
-  let c = base, i = 1;
-  while (m.list.some(x => x.code === c)) c = base.slice(0, 14) + (++i);
-  return c;
+  if (want && okMk(tidyMk(want)) && !m.list.some(x => x.code === tidyMk(want))) return tidyMk(want);
+  for (;;) {
+    const c = Array.from(crypto.randomBytes(6), n => CODE_CHARS[n % CODE_CHARS.length]).join("");
+    if (!m.list.some(x => x.code === c)) return c;
+  }
 }
 
 export async function marketerAction(b) {
@@ -35,7 +45,7 @@ export async function marketerAction(b) {
     if (b.code && !okMk(tidyMk(b.code))) return { error: "A link code is 2 to 16 letters or numbers." };
     if (b.code && m.list.some(x => x.code === tidyMk(b.code))) return { error: "That link code is taken. Choose another." };
     if (m.list.length >= 300) return { error: "That's the most marketers the list can hold." };
-    const rec = { code: codeFor(m, name, b.code), name, phone: clean(b.phone, 20), email: clean(b.email, 120), note: clean(b.note, 120), key: crypto.randomBytes(12).toString("base64url"), at: new Date().toISOString(), off: false };
+    const rec = { rnd: true, code: codeFor(m, name, b.code), name, phone: clean(b.phone, 20), email: clean(b.email, 120), note: clean(b.note, 120), key: crypto.randomBytes(12).toString("base64url"), at: new Date().toISOString(), off: false };
     m.list.push(rec); await store(m); return { ok: true, code: rec.code };
   }
   const rec = m.list.find(x => x.code === tidyMk(b.code));
@@ -61,11 +71,12 @@ export async function marketerStats(m) {
   const [refs, voids] = await Promise.all([listAll("act1/refs/", true), listAll("act1/void/")]);
   const voided = new Set(voids.map(v => v.pathname.split("/").pop().replace(/\.json$/, "")));
   const by = new Map(m.list.map(x => [x.code, { tickets: 0, orders: 0, money: 0, last: null }]));
+  const owner = new Map(m.list.flatMap(x => [[x.code, x.code], ...(x.old || []).map(o => [o, x.code])]));
   for (const { data: r } of refs) {
-    if (!r || r.status !== "done" || r.test || r.comp || r.giftFor || !r.by || !by.has(r.by)) continue;
+    if (!r || r.status !== "done" || r.test || r.comp || r.giftFor || !r.by || !owner.has(r.by)) continue;
     const live = (r.tickets || []).filter(c => !voided.has(c));
     if (!live.length) continue;
-    const s = by.get(r.by);
+    const s = by.get(owner.get(r.by));
     s.orders++; s.tickets += live.length;
     s.money += live.reduce((a, c) => a + priceIn(r, tierOfCode(c, cfg) || r.tier, cfg), 0);
     if (!s.last || r.at > s.last) s.last = r.at;
