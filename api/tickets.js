@@ -1,6 +1,7 @@
 // NOCTRA Act 1 tickets (17 April 2027): the page's API. Logic lives in _act1.js.
 // Prices and caps live on the server; the browser never decides what a ticket costs.
 import { loadSite, venueOf } from "./_site.js";
+import { marketerPage, marketerName } from "./_market.js";
 import { MAX_QTY, json, readJson, save, tierOfCode, isCrewCode, readCrew, crewScan, stats, loadSettings, countUsed, paymentsMode, checkOrder, issue, findByRef, resendByEmail, staffOf, can, chargeMpesa, payStatus } from "./_act1.js";
 import { limited, hit, dbConfigured } from "./_db.js";
 import { mailConfigured } from "./_mail.js";
@@ -28,6 +29,12 @@ export async function GET(req) {
       let venue = null; try { venue = venueOf(await loadSite(), "holders"); } catch {}
       return json({ ...found, venue });
     }
+    // ?mk=<private key>: a marketer's own stats page. ?by=<code>: the first name on a marketer's link.
+    if (u.searchParams.has("mk")) {
+      const d = await marketerPage(u.searchParams.get("mk"));
+      return d ? json(d) : json({ error: "This link isn't on the marketers list. Ask NOCTRA for your link." }, 404);
+    }
+    if (u.searchParams.has("by")) return json({ name: await marketerName(u.searchParams.get("by")) });
     // ?venue&code=…: the venue for someone holding a real ticket (when staff share it with ticket holders)
     if (u.searchParams.has("venue")) {
       const cfg = await loadSettings(), c = String(code || "").toUpperCase().trim(), tier = tierOfCode(c, cfg);

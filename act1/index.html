@@ -41,6 +41,7 @@
   .when { font-size:clamp(16px, 2.4vw, 20px); color:var(--bone); letter-spacing:.04em; }
   .when b { color:#fff; }
   .soon { color:var(--steel); font-size:14px; margin-top:8px; }
+  .viamk { font-size:13px; color:var(--steel); margin:-4px 0 0; } .viamk::before { content:"✦ "; color:var(--red); }
   .venue { margin:18px 0 6px; padding:16px 18px; border:1px solid var(--red); border-radius:14px; background:rgba(229,72,77,.06); text-align:left; max-width:440px; }
   .hero .venue { margin-left:auto; margin-right:auto; }
   .venue .vk { font-size:10px; letter-spacing:.3em; color:var(--red); text-transform:uppercase; }
@@ -386,6 +387,7 @@
       <div><label for="phone">Phone</label><input id="phone" name="phone" type="tel" autocomplete="tel" placeholder="0712 345 678" required maxlength="16"></div>
       <div class="full"><label for="email">Email (your tickets are sent here)</label><input id="email" name="email" type="email" autocomplete="email" required maxlength="120"></div>
       <div class="total full"><span>Total</span><b id="total">KSh 0</b></div>
+      <p class="viamk full" id="viamk" hidden></p>
       <div class="full"><button class="pay" id="paybtn" type="submit" disabled>Pick a ticket</button><button class="pay card" id="cardbtn" type="submit" hidden disabled>Pay by card instead</button></div>
       <p class="mpnote full" id="mpnote" hidden>The M-Pesa prompt goes straight to the phone number above. Just enter your PIN.</p>
       <p class="msg full" id="paused" hidden>Ticket sales open shortly. Check back soon.</p>
@@ -642,6 +644,23 @@
     if (closed) { box.querySelector("p").textContent = text || "Ticket sales are closed right now. Check back soon."; $("paused").hidden = true; form.hidden = true; }
   }
 
+  // Marketers: a link like /act1/?m=KIBET credits the sale to that marketer. Kept on this phone for 30 days,
+  // so a buyer who comes back later still counts for them. A newer link replaces an older one.
+  const MK = "noctra_by";
+  function marketer() { try { const v = JSON.parse(localStorage.getItem(MK) || "null"); return v && Date.now() - v.at < 30 * 864e5 ? v.code : ""; } catch { return ""; } }
+  (async () => {
+    const u = new URL(location.href), raw = u.searchParams.get("m");
+    if (raw !== null) { u.searchParams.delete("m"); history.replaceState(null, "", u.pathname + u.search + u.hash); }
+    const code = String(raw || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 16) || marketer();
+    if (!code) return;
+    try {
+      const d = await (await fetch("/api/tickets?by=" + encodeURIComponent(code), { cache: "no-store" })).json();
+      if (!d.name) { if (code === marketer()) localStorage.removeItem(MK); return; }
+      if (raw !== null) localStorage.setItem(MK, JSON.stringify({ code, at: Date.now() }));
+      $("viamk").textContent = "You're buying through " + d.name + "'s link."; $("viamk").hidden = false;
+    } catch {}
+  })();
+
   // Payment (Paystack InlineJS v2)
   function loadPaystack() {
     return new Promise((res, rej) => {
@@ -659,7 +678,7 @@
       const [firstName, ...rest] = o.name.split(/\s+/);
       new PaystackPop().newTransaction({ key: PAYSTACK_PUBLIC_KEY, email: o.email, amount: o.amount * 100, currency: "KES", reference: o.ref,
         phone: intlPhone(o.phone), firstName, lastName: rest.join(" ") || undefined,
-        metadata: { act1: { items: o.items, tier: o.items[0].tier, qty: o.qty, name: o.name, phone: o.phone, email: o.email }, custom_fields: [cf("Event", "Act 1 · 17 Apr 2027"), cf("Ticket", o.items.map(i => (NAMES[i.tier] || i.tier) + " x" + i.qty).join(", ")), cf("Name", o.name), cf("Phone", o.phone)] },
+        metadata: { act1: { items: o.items, tier: o.items[0].tier, qty: o.qty, name: o.name, phone: o.phone, email: o.email, ...(o.by ? { by: o.by } : {}) }, custom_fields: [cf("Event", "Act 1 · 17 Apr 2027"), cf("Ticket", o.items.map(i => (NAMES[i.tier] || i.tier) + " x" + i.qty).join(", ")), cf("Name", o.name), cf("Phone", o.phone)] },
         onSuccess: r => res(r), onCancel: () => rej(new Error("closed")), onError: e => rej(new Error((e && e.message) || "The payment window had a problem. Try again.")) });
     }));
   }
@@ -741,8 +760,9 @@
     if (!/^(\+?254|0)[17]\d{8}$/.test(phone)) return msg("Please enter a valid Kenyan phone number, e.g. 0712 345 678.", true);
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return msg("Please enter a valid email address.", true);
     const items = Object.keys(tiers).filter(id => cart[id] > 0).map(id => ({ tier: id, qty: cart[id] }));
-    const o = { items, qty: count(), name, email, phone, amount: totalOf(), ref: newRef() };
-    const body = { action: "buy", items, name: o.name, email: o.email, phone: o.phone, ref: o.ref, testMode: PAYSTACK_TEST };
+    const by = marketer();
+    const o = { items, qty: count(), name, email, phone, amount: totalOf(), ref: newRef(), ...(by ? { by } : {}) };
+    const body = { action: "buy", items, name: o.name, email: o.email, phone: o.phone, ref: o.ref, ...(by ? { by } : {}), testMode: PAYSTACK_TEST };
     busy(true); msg(byCard ? "Opening payment…" : "Getting M-Pesa ready…");
     // Sales may have been closed (or prices changed) since the page loaded.
     await loadTiers();

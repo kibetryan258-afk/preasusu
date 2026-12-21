@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>NOCTRA · My sales</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#14161C">
+<link rel="icon" type="image/png" href="/icon-256.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..900&display=swap" rel="stylesheet">
+<style>
+  :root { --night:#14161C; --coal:#1D2028; --bone:#E7E2D9; --steel:#8C95A6; --red:#E5484D; --line:#3a3f4b; }
+  * { box-sizing:border-box; margin:0; }
+  html { background:var(--night); color:var(--bone); font-family:"Archivo","Helvetica Neue",Arial,sans-serif; -webkit-text-size-adjust:100%; }
+  body { min-height:100vh; background:radial-gradient(120% 60% at 50% 0%, #2a1c22 0%, var(--night) 60%); padding:28px 18px 60px; }
+  main { max-width:560px; margin:0 auto; }
+  .brand { font-size:12px; letter-spacing:.4em; color:var(--bone); } .brand b { color:var(--red); }
+  .kick { font-size:11px; letter-spacing:.28em; text-transform:uppercase; color:var(--red); margin-top:26px; }
+  h1 { font-size:clamp(30px, 8vw, 44px); font-weight:900; font-stretch:120%; line-height:1; margin-top:8px; text-transform:uppercase; }
+  .card { background:var(--coal); border:1px solid var(--line); border-radius:16px; padding:18px; margin-top:16px; }
+  .big { display:grid; grid-template-columns:repeat(3, 1fr); gap:10px; margin-top:18px; }
+  .big div { background:var(--coal); border:1px solid var(--line); border-radius:14px; padding:14px 12px; }
+  .big b { display:block; font-size:clamp(26px, 7vw, 38px); font-weight:900; font-stretch:115%; font-variant-numeric:tabular-nums; }
+  .big small { font-size:10px; letter-spacing:.2em; text-transform:uppercase; color:var(--steel); }
+  .big .rank b { color:var(--red); }
+  .lbl { font-size:10px; letter-spacing:.24em; text-transform:uppercase; color:var(--steel); margin-bottom:8px; }
+  .link { display:flex; gap:8px; }
+  .link input { flex:1; min-width:0; font:inherit; font-size:14px; color:var(--bone); background:var(--night); border:1px solid var(--line); border-radius:10px; padding:11px 12px; }
+  button, .btn { font:inherit; font-weight:700; font-size:13px; letter-spacing:.06em; text-transform:uppercase; border:0; border-radius:10px; padding:11px 14px; cursor:pointer; background:var(--red); color:#fff; text-decoration:none; display:inline-flex; align-items:center; justify-content:center; white-space:nowrap; }
+  .ghost { background:transparent; color:var(--bone); border:1px solid var(--line); }
+  .row { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+  .reward { border-color:var(--red); background:linear-gradient(160deg, rgba(229,72,77,.14), transparent 60%); }
+  .reward p { font-size:15px; line-height:1.5; }
+  ol { list-style:none; padding:0; }
+  li { display:flex; align-items:center; gap:12px; padding:10px 4px; border-top:1px solid var(--line); font-size:15px; }
+  li:first-child { border-top:0; }
+  li .n { min-width:28px; white-space:nowrap; font-weight:800; color:var(--steel); font-variant-numeric:tabular-nums; }
+  li .t { margin-left:auto; font-weight:800; font-variant-numeric:tabular-nums; }
+  li.me { color:#fff; } li.me .n { color:var(--red); } li.me::after { content:"you"; font-size:10px; letter-spacing:.2em; text-transform:uppercase; color:var(--red); }
+  li.top .n::before { content:"🏆 "; }
+  .muted a { color:var(--bone); }
+  .muted { color:var(--steel); font-size:14px; line-height:1.5; }
+  .off { border-color:#5a2a2d; color:#ff8f92; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<main>
+  <div class="brand"><b>✦</b> NOCTRA · ACT 1</div>
+  <div id="err" class="card" hidden><p class="muted" id="errmsg"></p></div>
+  <div id="page" hidden>
+    <p class="kick">My sales</p>
+    <h1 id="name"></h1>
+    <div class="card off" id="paused" hidden>Your link is paused right now: sales through it aren't being counted. Ask NOCTRA about it.</div>
+    <div class="big">
+      <div><b id="tickets">0</b><small>Tickets sold</small></div>
+      <div class="rank"><b id="rank">–</b><small id="rankof">Your rank</small></div>
+      <div><b id="money">0</b><small>KSh sold</small></div>
+    </div>
+    <div class="card reward"><div class="lbl">The reward</div><p id="reward"></p></div>
+    <div class="card">
+      <div class="lbl">Your link: share it to sell tickets</div>
+      <div class="link"><input id="link" readonly aria-label="Your link"><button type="button" id="copy">Copy</button></div>
+      <div class="row"><a class="btn ghost" id="wa" target="_blank" rel="noopener">Share on WhatsApp</a><button type="button" class="ghost" id="share" hidden>Share…</button></div>
+      <p class="muted" style="margin-top:10px">Anyone who buys tickets after opening your link counts for you, even if they come back to buy later (up to 30 days, on the same phone).</p>
+    </div>
+    <div class="card"><div class="lbl">Top sellers</div><ol id="board"></ol><p class="muted" id="noboard">No sales yet. Be the first on the board.</p></div>
+    <p class="muted" style="margin-top:16px">Counts paid tickets only. Updated every time you open this page. <a href="" id="refresh">Refresh</a></p>
+  </div>
+</main>
+<script>
+(() => {
+  const $ = id => document.getElementById(id), money = n => Number(n || 0).toLocaleString("en-KE");
+  const key = new URLSearchParams(location.search).get("k") || "";
+  const fail = t => { $("errmsg").textContent = t; $("err").hidden = false; };
+  if (!key) return fail("Open this page with the link NOCTRA gave you.");
+  fetch("/api/tickets?mk=" + encodeURIComponent(key), { cache: "no-store" }).then(r => r.json().then(d => ({ r, d }))).then(({ r, d }) => {
+    if (!r.ok) return fail(d.error || "Couldn't load your sales.");
+    $("name").textContent = d.name; $("paused").hidden = !d.off;
+    $("tickets").textContent = d.tickets; $("money").textContent = money(d.money);
+    $("rank").textContent = d.rank ? "#" + d.rank : "–"; $("rankof").textContent = d.rank ? "of " + d.of + " selling" : "Not ranked yet";
+    $("reward").textContent = d.reward;
+    const link = location.origin + "/act1/?m=" + d.code;
+    $("link").value = link;
+    const text = "Get your NOCTRA Act 1 tickets here: " + link;
+    $("wa").href = "https://wa.me/?text=" + encodeURIComponent(text);
+    $("copy").onclick = async () => { try { await navigator.clipboard.writeText(link); } catch { $("link").select(); document.execCommand("copy"); } $("copy").textContent = "Copied"; setTimeout(() => $("copy").textContent = "Copy", 1600); };
+    if (navigator.share) { $("share").hidden = false; $("share").onclick = () => navigator.share({ title: "NOCTRA Act 1", text: "Get your NOCTRA Act 1 tickets here:", url: link }).catch(() => {}); }
+    const ol = $("board"); ol.textContent = "";
+    d.board.forEach(x => { const li = document.createElement("li"); li.className = (x.me ? "me " : "") + (x.rank === 1 ? "top" : ""); const n = document.createElement("span"); n.className = "n"; n.textContent = x.rank; const nm = document.createElement("span"); nm.textContent = x.name; const t = document.createElement("span"); t.className = "t"; t.textContent = x.tickets; li.append(n, nm, t); ol.appendChild(li); });
+    $("noboard").hidden = d.board.length > 0;
+    $("page").hidden = false;
+  }).catch(() => fail("Couldn't load your sales. Check your connection and try again."));
+  $("refresh").onclick = e => { e.preventDefault(); location.reload(); };
+})();
+</script>
+</body>
+</html>

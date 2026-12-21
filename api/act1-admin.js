@@ -12,6 +12,7 @@ import { loadLineup, saveLineup, saveImage, readImage, listGuesses, guessCounts,
 import { mailConfigured, mailProviders, sendCrew, sendTest, sendStaffLink, sendTickets, SITE } from "./_mail.js";
 import { dbConfigured, PERMS, ALL_PERMS, cleanPerms, listStaff, getStaff, addStaff, setPerms, setDisabled, setPassword, removeStaff, newToken, INVITED, listRequests, getRequest, deleteRequest } from "./_db.js";
 import { loadSite, saveSite, savePoster, venueOf } from "./_site.js";
+import { loadMarketers, marketerAction, marketerStats } from "./_market.js";
 
 const codeOf = pathname => pathname.split("/").pop().replace(/\.json$/, "");
 const iso = d => (d ? new Date(d).toISOString() : null);
@@ -33,6 +34,7 @@ const NEEDS = {
   crew_add: "crew", crew_revoke: "crew", crew_restore: "crew", crew_email: "crew", crew_email_many: "crew",
   mail_test: "settings",
   site: "site", site_poster: "site",
+  mk_add: "settings", mk_edit: "settings", mk_remove: "settings", mk_reward: "settings", mk_newkey: "settings",
   lineup_save: "site", lineup_img: "site", lineup_guesses: "site", lineup_draw: "site", lineup_clear: "site",
 };
 
@@ -80,7 +82,7 @@ export async function GET(req) {
       return {
         ref: codeOf(refBlobs[i].pathname), status: r.status, tier: r.tier, tierName: T.name, price: T.price, multi: !one,
         paid: r.status === "done" ? live.reduce((n, t) => n + t.price, 0) : itemsOf(r).reduce((n, it) => n + (Number(it.each) || nowPrice[it.tier] || 0) * (Number(it.qty) || 0), 0),
-        qty: r.qty, name: r.name, email: r.email, phone: r.phone, at: r.at, note: r.note || "",
+        qty: r.qty, name: r.name, email: r.email, phone: r.phone, at: r.at, note: r.note || "", by: r.by || "",
         verified: !!r.verified, test: !!r.test, comp: !!r.comp, lucky: r.lucky || (r.gift && r.gift.n) || null, giftFor: r.giftFor || null, message: r.message || "", editedAt: r.editedAt || null, tickets: list,
       };
     }).filter(Boolean).sort((a, b) => String(b.at).localeCompare(String(a.at)));
@@ -90,10 +92,16 @@ export async function GET(req) {
     let requests = [];
     if (dbConfigured() && can(me, "staff")) { try { staff = await listStaff(); requests = await listRequests(); } catch (e) { console.error("staff list failed:", e && e.code, String((e && e.message) || e).slice(0, 200)); staff = null; } }
     const seesOrders = can(me, "find", "edit", "guests");
-    return json({ me: meView(me), perms: PERMS, logins: dbConfigured(), staff: can(me, "staff") ? staff : null, requests: can(me, "staff") ? requests : [], site: can(me, "site") ? await loadSite() : null, lineup: can(me, "site") ? await lineupView() : null, summary: { tiers: s.tiers, total: s.total, milestones: cfg.milestones || [], customers: await countDocsSafe("act1/seq/"), totalSold: s.totalSold, revenue, tickets, inside, comps, test, crew: crew.filter(c => !c.revokedAt).length, crewIn, payments: paymentsMode(), mail: mailConfigured(), mailVia: mailProviders(), now: new Date().toISOString() }, orders: seesOrders ? orders : [], crew: can(me, "crew") ? crew : [] });
+    return json({ me: meView(me), perms: PERMS, logins: dbConfigured(), staff: can(me, "staff") ? staff : null, requests: can(me, "staff") ? requests : [], site: can(me, "site") ? await loadSite() : null, lineup: can(me, "site") ? await lineupView() : null, marketers: can(me, "settings") ? await marketersView() : null, summary: { tiers: s.tiers, total: s.total, milestones: cfg.milestones || [], customers: await countDocsSafe("act1/seq/"), totalSold: s.totalSold, revenue, tickets, inside, comps, test, crew: crew.filter(c => !c.revokedAt).length, crewIn, payments: paymentsMode(), mail: mailConfigured(), mailVia: mailProviders(), now: new Date().toISOString() }, orders: seesOrders ? orders : [], crew: can(me, "crew") ? crew : [] });
   } catch {
     return json({ error: "Couldn't load the orders. Try again in a minute." }, 503);
   }
+}
+
+// The marketers and their sales, for the Marketers tab
+async function marketersView() {
+  try { const m = await loadMarketers(); return { reward: m.reward, list: await marketerStats(m) }; }
+  catch (e) { console.error("marketers failed:", e && e.code, String((e && e.message) || e).slice(0, 200)); return { reward: "", list: [], error: true }; }
 }
 
 // How many real paying customers there have been (for the lucky customer numbers).
@@ -117,6 +125,12 @@ export async function POST(req) {
     }
     if (b.action === "lineup_draw") return json(...await lineupDraw(b));
     if (b.action === "lineup_clear") { await setWinner(String(b.slot || ""), null); return json({ ok: true, lineup: await lineupView() }); }
+    if (String(b.action || "").startsWith("mk_")) {
+      const r = await marketerAction(b);
+      if (r.error) return json({ error: r.error }, 400);
+      const m = await loadMarketers();
+      return json({ ok: true, code: r.code, marketers: { reward: m.reward, list: await marketerStats(m) } });
+    }
     if (b.action === "site_poster") {
       const r = await savePoster(b.data, me.name || me.email);
       return r.error ? json({ error: r.error }, 400) : json({ ok: true, site: r.site });

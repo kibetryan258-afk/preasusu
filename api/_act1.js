@@ -2,7 +2,8 @@
 // Files starting with "_" are not routes on Vercel.
 // Storage: the kv table in Turso (see _db.js), one JSON row per path. Paths:
 //   act1/tickets/<tier>/<code>.json  one per ticket
-//   act1/refs/<paystack ref>.json    one per payment: {status:"issuing"|"done"|"problem", items:[{tier,qty,each}], tickets?}
+//   act1/refs/<paystack ref>.json    one per payment: {status:"issuing"|"done"|"problem", items:[{tier,qty,each}], tickets?, by?}
+//                                    (by: the marketer whose link the buyer used; see _market.js)
 //   act1/used/<code>.json            written at the door when a ticket is scanned in
 //   act1/void/<tier>/<code>.json     a cancelled ticket (refunded): frees its place, the door refuses it
 //   act1/crew/<code>.json            a crew pass (CR- code): lets its holder in and out, uses no ticket place
@@ -328,7 +329,7 @@ export async function chargeMpesa(o) {
     body: JSON.stringify({
       email: o.email, amount: total * 100, currency: "KES", reference: o.ref,
       mobile_money: { phone, provider: "mpesa" },
-      metadata: { act1: { items: o.items, tier: o.items[0].tier, qty: o.qty, name: o.name, phone: o.phone, email: o.email }, first_name: first, last_name: rest.join(" "),
+      metadata: { act1: { items: o.items, tier: o.items[0].tier, qty: o.qty, name: o.name, phone: o.phone, email: o.email, ...(o.by ? { by: o.by } : {}) }, first_name: first, last_name: rest.join(" "),
         custom_fields: [{ display_name: "Event", variable_name: "event", value: "Act 1 · 17 Apr 2027" }, { display_name: "Ticket", variable_name: "ticket", value: names }, { display_name: "Phone", variable_name: "phone", value: o.phone }] },
     }),
   });
@@ -378,7 +379,12 @@ export async function checkOrder(b, cfg) {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "Enter a valid email." };
   if (!/^\+?[0-9 ]{9,15}$/.test(phone)) return { error: "Enter a valid phone number." };
   if (!/^ACT1-[A-Za-z0-9-]{6,40}$/.test(ref)) return { error: "Missing payment reference." };
-  return { order: { tier: items[0].tier, qty, items, name, email, phone, ref } };
+  // The marketer whose link the buyer came through (see _market.js), if any
+  const by = String(b.by || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 16);
+  // Only an active marketer's code is kept (a paused, removed or made-up code is dropped). Loaded here, not at the top: _market.js imports this file.
+  let keep = false;
+  if (by.length >= 2) { try { keep = !!(await (await import("./_market.js")).marketerName(by)); } catch { keep = false; } }
+  return { order: { tier: items[0].tier, qty, items, name, email, phone, ref, ...(keep ? { by } : {}) } };
 }
 
 // An order's ticket types with the price paid for each: [{tier, qty, each}]. Older orders have one type.
@@ -449,7 +455,7 @@ export async function issue(o, { paid = null, testMode = true } = {}) {
   const mode = paymentsMode();
   const test = mode === "off" ? testMode !== false : mode === "test";
   const at = new Date().toISOString();
-  const base = { tier: items[0].tier, qty, items, ...(one ? { each: items[0].each } : {}), total, name: o.name, email: o.email, phone: o.phone, at, verified, test };
+  const base = { tier: items[0].tier, qty, items, ...(one ? { each: items[0].each } : {}), total, name: o.name, email: o.email, phone: o.phone, ...(o.by ? { by: o.by } : {}), at, verified, test };
 
   // Claim the payment reference first, so the same payment can't make tickets twice.
   try { await save(refPath, { status: "issuing", ...base }); }
