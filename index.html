@@ -145,6 +145,11 @@
   .rv-ph img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 18%; display: block; transition: transform .6s; }
   .rv-post:hover .rv-ph img { transform: scale(1.04); }
   .rv-ph::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 60%, rgba(29,32,40,.85)); pointer-events: none; }
+  .rv-ph .rv-mark { position: absolute; z-index: 2; top: 14px; right: 12px; left: auto; width: 26%; max-width: 120px; height: auto; transform: none; opacity: .95; contain: none; filter: drop-shadow(0 0 8px rgba(0,0,0,.7)); }
+  .rv-ph.empty .rv-mark { top: 50%; left: 50%; right: auto; width: 62%; max-width: 260px; transform: translate(-50%, -56%); opacity: 1; filter: none; }
+  .rv-ph .rv-mark .ln { stroke-width: 1.3; }
+  @media (max-width: 520px) { .rv-ph.empty .rv-mark { width: auto; height: 74%; } }
+  .rv-ph:not(.empty) .rv-mark .halo { display: none; }
   .rv-ph .rv-star { font-size: 54px; color: var(--brass); text-shadow: 0 0 24px rgba(229,72,77,.8); }
   .rv-tx { position: relative; min-width: 0; padding: 20px 22px 24px; }
   .rv-tx small { display: block; font-size: .7rem; letter-spacing: .22em; text-transform: uppercase; color: var(--steel); }
@@ -1037,6 +1042,16 @@
     draw(); if ("ResizeObserver" in window) new ResizeObserver(draw).observe(card);
     return draw;
   }
+  const heroMark = document.querySelector(".hero .constel");
+  const markIO = "IntersectionObserver" in window ? new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("run"); markIO.unobserve(e.target); } }), { rootMargin: "0px 0px -12% 0px" }) : null;
+  const mark = () => {
+    if (!heroMark) return null;
+    const c = heroMark.cloneNode(true), defs = c.querySelector("defs");
+    if (defs) defs.remove();   // gradients and glow are shared from the hero copy
+    c.removeAttribute("style"); c.setAttribute("class", "constel sec-logo rv-mark");
+    if (markIO) markIO.observe(c); else c.classList.add("run");
+    return c;
+  };
   fetch("/api/lineup", { cache: "no-cache" }).then(r => r.ok ? r.json() : null).then(d => {
     if (!d || !d.on || !Array.isArray(d.slots)) return;
     const out = d.slots.map((s, i) => ({ ...s, i })).filter(s => s.revealed && s.name)
@@ -1053,7 +1068,9 @@
       if (fresh) a.appendChild(mk("span", "rv-new", n === 0 ? "Just revealed" : "New"));
       const ph = mk("div", "rv-ph");
       if (s.img) { const im = new Image(); im.src = "/api/lineup?img=" + encodeURIComponent(s.id) + "&v=" + (s.v || 1); im.alt = s.name; im.loading = n ? "lazy" : "eager"; im.decoding = "async"; ph.appendChild(im); }
-      else { ph.classList.add("empty"); ph.appendChild(mk("span", "rv-star", "\u2726")); }
+      else ph.classList.add("empty");
+      // The NOCTRA mark from the top of the page: in the corner of a photo, or filling the frame when there's none.
+      const logo = mark(); if (logo) ph.appendChild(logo); else if (!s.img) ph.appendChild(mk("span", "rv-star", "\u2726"));
       if (num) ph.appendChild(mk("span", "rv-num", num.padStart(2, "0")));
       const tx = mk("div", "rv-tx");
       tx.append(mk("small", "", (s.label || "Shadow") + (s.revealedAt ? " \u00b7 Revealed " + day(s.revealedAt) : "")), mk("b", "", s.name));
