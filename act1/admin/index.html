@@ -219,6 +219,46 @@
     .tools .q { grid-column:1 / -1; }
     .order .meta { text-align:left; }
   }
+  /* Phones: tabs scroll sideways instead of squeezing, order cards stack, buttons wrap, the save bar stays in reach. */
+  @media (max-width:640px) {
+    header { gap:10px; margin-bottom:14px; }
+    header h1 { font-size:15px; letter-spacing:.16em; }
+    .links { flex-wrap:wrap; gap:8px 14px; font-size:12px; width:100%; }
+    .links a { white-space:nowrap; }
+    #mode { flex-basis:100%; display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+    .tabs { display:flex; overflow-x:auto; scrollbar-width:none; -webkit-overflow-scrolling:touch; scroll-snap-type:x proximity; margin-left:-4px; margin-right:-4px; }
+    .tabs::-webkit-scrollbar { display:none; }
+    .tabs button { flex:0 0 auto; font-size:11.5px; letter-spacing:.08em; padding:11px 13px; gap:6px; scroll-snap-align:start; }
+    .tabs i { display:inline-block; }
+    .order { padding:13px 12px; min-width:0; }
+    .order .head { flex-direction:column; gap:8px; }
+    .order .meta { display:flex; flex-wrap:wrap; gap:2px 12px; align-items:baseline; }
+    .order .meta b { flex-basis:100%; font-size:18px; }
+    .order .meta div { margin-top:0; }
+    .tk { padding:10px; gap:6px 10px; }
+    .tk code { min-width:0; }
+    .tk .acts { flex-wrap:wrap; width:100%; }
+    .tk .acts button { flex:1 1 auto; padding:10px 8px; }
+    .ofoot { display:flex; flex-wrap:wrap; gap:6px; }
+    .ofoot button { flex:1 1 auto; }
+    .lucky { padding:14px 12px; }
+    .lrow { display:grid; grid-template-columns:78px 1fr auto; gap:8px; padding:10px 0; border-top:1px solid var(--line); margin:0; }
+    .lrow span { display:none; }
+    .lrow input, .lrow select { width:100%; min-width:0; }
+    .lrow button { padding:10px; font-size:0; width:42px; }
+    .lrow button::before { content:"✕"; font-size:14px; }
+    #luckyadd { width:100%; margin-top:6px; }
+    .sfoot { position:sticky; bottom:0; z-index:4; gap:8px; margin:12px -14px -14px; padding:10px 14px calc(10px + env(safe-area-inset-bottom)); background:rgba(29,32,40,.97); border-top:1px solid var(--line); border-radius:0 0 14px 14px; }
+    .sfoot > div:first-child { width:100%; display:flex; align-items:center; gap:10px; }
+    .sfoot > div:first-child label { flex:1; margin:0; }
+    .sfoot > div:first-child input { width:96px; padding:9px 12px; }
+    .sfoot .info { display:none; }
+    .sfoot button { flex:1; padding:12px 8px; }
+    dialog { width:calc(100vw - 20px); max-width:none; margin:auto; }
+    dialog .grid2 { grid-template-columns:1fr; }
+    dialog .drow { flex-wrap:wrap; }
+    dialog .drow button { flex:1 1 auto; }
+  }
   @media (max-width:360px) {
     .tabs { gap:2px; padding:4px; }
     .tabs button { font-size:9.5px; letter-spacing:0; }
@@ -1010,10 +1050,10 @@
     const row = el("div", "lrow");
     const n = el("input"); n.type = "number"; n.min = 1; n.max = 100000; n.step = 1; n.value = m ? m.n : ""; n.placeholder = "e.g. 500"; n.dataset.l = "n"; n.setAttribute("aria-label", "Customer number");
     const sel = el("select"); sel.dataset.l = "tier"; sel.setAttribute("aria-label", "Free ticket type");
-    sel.add(new Option("Same type they bought", ""));
+    sel.add(new Option(matchMedia("(max-width:640px)").matches ? "As bought" : "Same type they bought", ""));
     data.summary.tiers.forEach(t => sel.add(new Option(t.name + (t.people > 1 ? " (group of " + t.people + ")" : ""), t.id)));
     sel.value = m ? m.tier || "" : "";
-    const x = btn("Remove", "ghost sm", () => { row.remove(); setDirty = true; badges(); });
+    const x = btn("Remove", "ghost sm", () => { row.remove(); setDirty = true; badges(); }); x.setAttribute("aria-label", "Remove customer no. " + (m ? m.n : "row"));
     row.append(el("span", null, "Customer no."), n, el("span", null, "gets a free"), sel, x);
     $("luckyrows").appendChild(row);
     return row;
@@ -1563,6 +1603,8 @@
   function showTab(name, focus) {
     if (!open_().includes(name)) name = open_()[0] || "overview";
     document.querySelectorAll("#tabs [data-tab]").forEach(b => { const on = b.dataset.tab === name; b.setAttribute("aria-selected", on); b.tabIndex = on ? 0 : -1; });
+    const cur = document.querySelector('#tabs [data-tab="' + name + '"]'), bar = $("tabs");
+    if (cur && bar.scrollWidth > bar.clientWidth) bar.scrollTo({ left: cur.offsetLeft - (bar.clientWidth - cur.offsetWidth) / 2, behavior: "smooth" }); // phones: keep the open tab in view
     document.querySelectorAll(".pane").forEach(p => p.hidden = p.dataset.pane !== name);
     if (location.hash.slice(1) !== name) history.replaceState(null, "", "#" + name);
     if (focus) document.querySelector('#tabs [data-tab="' + name + '"]').focus();
