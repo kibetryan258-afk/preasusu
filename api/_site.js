@@ -1,7 +1,7 @@
 // Main site settings that staff change on the admin page (Site tab): every piece of text on the home page,
 // the countdown, which sections show, and whether Act 1 ticket sales are open. Stored at site/settings.json.
 // The home page has the same words built in, so it reads right even before these load.
-import { getDoc, putDoc } from "./_db.js";
+import { getDoc, putDoc, delDoc } from "./_db.js";
 
 const PATH = "site/settings.json";
 
@@ -115,3 +115,20 @@ export const publicSite = s => {
   for (const [k] of SWITCHES) out[k] = s[k];
   return out;
 };
+
+// The poster picture staff upload on the Site tab. Kept in the database (site/poster.json) and served by
+// /api/site?poster=<version>, so a new upload gets a new address and nobody sees the old one from a cache.
+const POSTER = "site/poster.json";
+export const DEFAULT_POSTER = SITE_DEFAULTS.posterImage;
+export async function savePoster(dataUrl, by) {
+  if (dataUrl === "") {   // back to the poster that ships with the site
+    await delDoc(POSTER).catch(() => {});
+    return saveSite({ posterImage: DEFAULT_POSTER }, by);
+  }
+  const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(dataUrl || ""));
+  if (!m) return { error: "That isn't a JPEG, PNG or WebP picture." };
+  if (m[2].length > 2500000) return { error: "That picture is too big. Try a smaller one." };
+  await putDoc(POSTER, { type: m[1], data: m[2] }, true);
+  return saveSite({ posterImage: "/api/site?poster=" + Date.now().toString(36) }, by);
+}
+export const readPoster = () => getDoc(POSTER);

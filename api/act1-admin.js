@@ -11,7 +11,7 @@ import { MAX_QTY, json, readJson, save, remove, listAll, stats, paymentsMode, ti
 import { loadLineup, saveLineup, saveImage, readImage, listGuesses, guessCounts, pickWinner, setWinner } from "./_lineup.js";
 import { mailConfigured, mailProviders, sendCrew, sendTest, sendStaffLink, sendTickets, SITE } from "./_mail.js";
 import { dbConfigured, PERMS, ALL_PERMS, cleanPerms, listStaff, getStaff, addStaff, setPerms, setDisabled, setPassword, removeStaff, newToken, INVITED, listRequests, getRequest, deleteRequest } from "./_db.js";
-import { loadSite, saveSite } from "./_site.js";
+import { loadSite, saveSite, savePoster } from "./_site.js";
 
 const codeOf = pathname => pathname.split("/").pop().replace(/\.json$/, "");
 const iso = d => (d ? new Date(d).toISOString() : null);
@@ -32,7 +32,7 @@ const NEEDS = {
   settings: "settings", type_add: "settings", type_delete: "settings",
   crew_add: "crew", crew_revoke: "crew", crew_restore: "crew", crew_email: "crew", crew_email_many: "crew",
   mail_test: "settings",
-  site: "site",
+  site: "site", site_poster: "site",
   lineup_save: "site", lineup_img: "site", lineup_guesses: "site", lineup_draw: "site", lineup_clear: "site",
 };
 
@@ -117,6 +117,10 @@ export async function POST(req) {
     }
     if (b.action === "lineup_draw") return json(...await lineupDraw(b));
     if (b.action === "lineup_clear") { await setWinner(String(b.slot || ""), null); return json({ ok: true, lineup: await lineupView() }); }
+    if (b.action === "site_poster") {
+      const r = await savePoster(b.data, me.name || me.email);
+      return r.error ? json({ error: r.error }, 400) : json({ ok: true, site: r.site });
+    }
     if (b.action === "site") {
       const r = await saveSite(b, me.name || me.email);
       if (r.error) return json({ error: r.error }, 400);

@@ -176,6 +176,16 @@
   .srow .tag { display:inline-block; font-size:10px; letter-spacing:.12em; padding:2px 6px; border-radius:5px; background:var(--night); color:var(--blue); margin-left:6px; vertical-align:2px; }
   .srow.off .nm b { color:var(--steel); }
   .hint { font-size:12px; color:var(--steel); line-height:1.5; margin-top:12px; }
+  .pst { display:flex; gap:16px; align-items:flex-start; margin-top:6px; }
+  .pst-img { width:150px; flex:none; aspect-ratio:4/5; border:1px solid var(--line); border-radius:10px; overflow:hidden; background:#0e1015; display:grid; place-items:center; }
+  .pst-img img { width:100%; height:100%; object-fit:cover; display:block; }
+  .pst-img span { font-size:11px; color:var(--steel); text-align:center; padding:10px; line-height:1.4; }
+  .pst-side { display:flex; flex-direction:column; align-items:flex-start; gap:8px; min-width:0; }
+  .pst-side .hint { margin-top:2px; }
+  .pst-link { margin-top:12px; } .pst-link summary { cursor:pointer; font-size:12px; color:var(--steel); } .pst-link input { margin-top:8px; }
+  .lbl { display:block; font-size:11px; letter-spacing:.14em; text-transform:uppercase; color:var(--steel); }
+  .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
+  @media (max-width:520px) { .pst-img { width:110px; } }
   button.danger { color:#ff8f92; border-color:#5a2a2d; }
   .srow input { min-width:0; }
   .srow .nm b { display:block; font-size:14px; letter-spacing:.06em; text-transform:uppercase; }
@@ -359,7 +369,19 @@
           <div class="full"><label for="sf-eventNote">Small note under the text</label><input id="sf-eventNote" data-k="eventNote" maxlength="200"></div>
           <div><label for="sf-eventButton">Button text</label><input id="sf-eventButton" data-k="eventButton" maxlength="30"></div>
           <div class="full"><label for="sf-eventLink">Where the button goes</label><input id="sf-eventLink" data-k="eventLink" maxlength="200" inputmode="url" placeholder="https://… or /page/"><p class="hint">/act1/ is the ticket page. Leave it unless tickets are sold somewhere else.</p></div>
-          <div class="full"><label for="sf-posterImage">Poster picture</label><input id="sf-posterImage" data-k="posterImage" maxlength="300" inputmode="url" placeholder="https://… or /page/"><p class="hint">/act1-poster.jpg is the current poster. Paste a picture link to use another one, or empty this box to hide the poster.</p></div>
+          <div class="full"><span class="lbl">Poster picture</span>
+            <div class="pst">
+              <div class="pst-img"><img id="pst-img" alt=""><span id="pst-none">No poster: the home page shows the event without one</span></div>
+              <div class="pst-side">
+                <input type="file" id="pst-file" accept="image/jpeg,image/png,image/webp" hidden>
+                <button type="button" id="pst-up">Upload new poster</button>
+                <button type="button" class="ghost sm" id="pst-orig">Use the original poster</button>
+                <button type="button" class="ghost sm danger" id="pst-off">Show no poster</button>
+                <p class="hint" id="pst-msg">Upload a JPEG, PNG or WebP. It goes on the home page straight away (within a minute). Tall pictures (4:5, like 1080×1350) look best.</p>
+              </div>
+            </div>
+            <details class="pst-link"><summary>Or use a picture link</summary><label for="sf-posterImage" class="sr">Poster picture link</label><input id="sf-posterImage" data-k="posterImage" maxlength="300" inputmode="url" placeholder="https://… or /page/"><p class="hint">Paste a picture link and press Save. Empty this box and save to hide the poster.</p></details>
+          </div>
           <div class="full"><label for="sf-posterAlt">Describe the poster in words</label><input id="sf-posterAlt" data-k="posterAlt" maxlength="200"><p class="hint">For people who can&#x27;t see pictures (screen readers).</p></div>
         </div>
         <a class="sg-view" href="/#act1" target="_blank" rel="noopener">See this part on the home page ↗</a>
@@ -1547,7 +1569,7 @@
     document.querySelectorAll("#siteform [data-k]").forEach(el => el.value = st[el.dataset.k] == null ? "" : st[el.dataset.k]);
     document.querySelectorAll("#siteform [data-sw]").forEach(el => el.checked = st[el.dataset.sw] !== false);
     $("st-info").textContent = st.updatedAt ? "Last saved " + when(st.updatedAt) + (st.updatedBy ? " by " + st.updatedBy : "") : "Not changed yet: the site uses its starting settings.";
-    $("stmsg").textContent = ""; siteDirty = false; siteState();
+    $("stmsg").textContent = ""; siteDirty = false; siteState(); posterShow();
     const b = $("b-site"); b.className = st.ticketsClosed ? "alert" : ""; b.textContent = st.ticketsClosed ? "!" : ""; b.title = st.ticketsClosed ? "Ticket sales are closed" : "";
   }
   // What is different from the saved settings: counted in the save bar, and each part of the page says if it has edits
@@ -1596,6 +1618,51 @@
     toast(d.site.ticketsClosed ? "Saved. Ticket sales are closed." : "Saved. The site shows it within a minute.");
     $("st-dirty").textContent = "Saved. The home page shows it within a minute.";
   });
+
+  // ---------- the poster picture (Site tab) ----------
+  // Uploading saves at once, on its own: other unsaved edits on the Site tab stay as they are.
+  function posterShow() {
+    const v = $("sf-posterImage").value.trim(), img = $("pst-img");
+    $("pst-none").hidden = !!v; img.hidden = !v;
+    if (v && img.getAttribute("src") !== v) img.src = v;
+    $("pst-orig").hidden = v === "/act1-poster.jpg"; $("pst-off").hidden = !v;
+  }
+  $("sf-posterImage").addEventListener("input", posterShow);
+  async function posterSend(dataUrl, done) {
+    ["pst-up", "pst-orig", "pst-off"].forEach(id => $(id).disabled = true);
+    const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify({ action: "site_poster", data: dataUrl }) });
+    ["pst-up", "pst-orig", "pst-off"].forEach(id => $(id).disabled = false);
+    if (!r.ok) { $("pst-msg").textContent = d.error || "Didn't save. Try again."; return toast(d.error || "Didn't save."); }
+    data.site.posterImage = d.site.posterImage; data.site.updatedAt = d.site.updatedAt; data.site.updatedBy = d.site.updatedBy;
+    $("sf-posterImage").value = d.site.posterImage; posterShow(); siteState();
+    $("pst-msg").textContent = done; toast(done);
+  }
+  $("pst-up").onclick = () => $("pst-file").click();
+  $("pst-file").onchange = async () => {
+    const file = $("pst-file").files[0]; $("pst-file").value = "";
+    if (!file) return;
+    try {
+      $("pst-msg").textContent = "Uploading…";
+      const url = await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(file); });
+      const img = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error("That file isn't a picture.")); im.src = url; });
+      // Shrink in the browser: longest side 1800px, JPEG (sharp on phones, small enough to load fast)
+      const k = Math.min(1, 1800 / Math.max(img.width, img.height)), cv = document.createElement("canvas");
+      cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
+      const cx = cv.getContext("2d"); cx.fillStyle = "#14161C"; cx.fillRect(0, 0, cv.width, cv.height); cx.drawImage(img, 0, 0, cv.width, cv.height);
+      await posterSend(cv.toDataURL("image/jpeg", 0.88), "New poster saved. The home page shows it within a minute.");
+    } catch (e) { $("pst-msg").textContent = e.message || "Couldn't read that picture."; toast(e.message || "Couldn't read that picture."); }
+  };
+  $("pst-orig").onclick = () => { if (confirm("Put the original Act 1 poster back on the home page?")) posterSend("", "The original poster is back on the home page."); };
+  $("pst-off").onclick = () => {
+    if (!confirm("Hide the poster on the home page? You can upload one again any time.")) return;
+    posterOff();
+  };
+  async function posterOff() {
+    const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify({ action: "site", posterImage: "" }) });
+    if (!r.ok) return toast(d.error || "Didn't save.");
+    data.site.posterImage = ""; $("sf-posterImage").value = ""; posterShow(); siteState();
+    $("pst-msg").textContent = "The poster is hidden on the home page."; toast("The poster is hidden on the home page.");
+  }
 
   // ---------- tabs ----------
   const TABS = ["overview", "orders", "crew", "settings", "site", "lineup", "staff"];
