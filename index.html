@@ -354,9 +354,14 @@
   .hero .constel .pts circle { animation-duration: 34s; animation-delay: calc(var(--d, 0s) + var(--i) * .25s); }
   .hero .constel .spark { filter: drop-shadow(0 0 3px #fff) drop-shadow(0 0 9px var(--brass)) drop-shadow(0 0 18px var(--brass)); }
   /* ---- When the countdown ends: the final day, the last minute, doors open, and after the event ---- */
-  .cd.final .cd-n { color: var(--bone); text-shadow: 0 0 28px color-mix(in srgb, var(--brass) 55%, transparent); }
-  .cd.last .cd-u:last-child .cd-n { color: var(--brass); animation: lastsec 1s ease-out infinite; }
+  /* last day: solid bright numbers with a red glow round them (not through them) */
+  .cd.final { background: none; }
+  .cd.final .cd-n { -webkit-text-fill-color: var(--bone); color: var(--bone); filter: drop-shadow(0 0 6px color-mix(in srgb, var(--brass) 45%, transparent)); animation: finalglow 3s ease-in-out infinite; }
+  @keyframes finalglow { 50% { filter: drop-shadow(0 0 12px color-mix(in srgb, var(--brass) 70%, transparent)); } }
+  /* last minute: the seconds turn red and thump every second */
+  .cd.last .cd-u:last-child .cd-n { -webkit-text-fill-color: var(--brass); color: var(--brass); filter: drop-shadow(0 0 10px color-mix(in srgb, var(--brass) 70%, transparent)); animation: lastsec 1s ease-out infinite; }
   @keyframes lastsec { 0% { transform: scale(1.18); } 100% { transform: scale(1); } }
+  .cd.last .cd-u:last-child .cd-l { -webkit-text-fill-color: var(--brass); color: var(--brass); }
   .hero.is-live .cd, .hero.is-after .cd, .hero.is-live .act1-cta, .hero.is-after .act1-cta { display: none; }
   .hero.is-after .cd-night { display: none; }
   .cd-now { position: relative; z-index: 2; max-width: 640px; }
@@ -383,7 +388,7 @@
   .burst.go i { animation: spark 1.9s cubic-bezier(.15,.7,.3,1) both; animation-delay: var(--d); }
   @keyframes spark { 0% { opacity: 1; transform: translate(0,0) scale(1.4); } 80% { opacity: .9; } 100% { opacity: 0; transform: translate(var(--x), var(--y)) scale(.4); } }
   .hero.is-live .constel .spark, .hero.is-live .constel .halo { filter: drop-shadow(0 0 14px var(--brass)); }
-  @media (prefers-reduced-motion: reduce) { .burst { display: none; } .cd.last .cd-u:last-child .cd-n, .hero.is-live .now-big, .hero.is-live .now-pill, .hero.is-live .now-text, .hero.is-live .now-btns { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .burst { display: none; } .cd.final .cd-n, .cd.last .cd-u:last-child .cd-n, .hero.is-live .now-big, .hero.is-live .now-pill, .hero.is-live .now-text, .hero.is-live .now-btns { animation: none; } }
   @media (max-width: 860px) { .cd-now { margin-top: 4px; } .now-btns .btn { padding: 13px 22px; } }
   .cd-night { margin: clamp(18px, 2.4vw, 28px) 0 0; color: var(--steel); font-size: clamp(.86rem, 1.1vw, 1rem); letter-spacing: .01em; }
   .cd-night strong { color: var(--bone); font-weight: 600; }
