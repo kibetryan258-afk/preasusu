@@ -132,6 +132,37 @@
   .event-body .event-note { font-size: .9rem; border-left: 2px solid var(--brass); padding-left: 12px; margin-top: 22px; }
   .event-body .btn { margin-top: 28px; }
   body.hide-event #act1, body.hide-story #story, body.hide-join #join { display: none; }
+
+  /* Artists revealed in the lineup game ("Who's in the dark?"): a post for each, newest first */
+  #revealed[hidden] { display: none; }
+  .rv-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; flex-wrap: wrap; margin-bottom: 40px; }
+  .rv-head p.rv-sub { color: var(--steel); margin-top: 12px; max-width: 520px; }
+  .rv-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+  .rv-post { position: relative; display: flex; flex-direction: column; background: var(--coal); border: 1px solid var(--line2); color: var(--bone); text-decoration: none; overflow: hidden; transition: transform .3s, border-color .3s, box-shadow .3s; }
+  .rv-post:hover { transform: translateY(-4px); border-color: var(--brass); box-shadow: 0 0 50px -18px color-mix(in srgb, var(--brass) 70%, transparent); }
+  .rv-ph { position: relative; aspect-ratio: 4 / 3; overflow: hidden; display: grid; place-items: center; background: radial-gradient(60% 60% at 50% 42%, rgba(229,72,77,.3), transparent 70%), #101217; }
+  .rv-ph img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 22%; display: block; }
+  .rv-ph::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 55%, rgba(20,22,28,.75)); pointer-events: none; }
+  .rv-ph .rv-star { font-size: 54px; color: var(--brass); text-shadow: 0 0 24px rgba(229,72,77,.8); }
+  .rv-tx { padding: 20px 22px 24px; }
+  .rv-tx small { display: block; font-size: .7rem; letter-spacing: .22em; text-transform: uppercase; color: var(--steel); }
+  .rv-tx small::before { content: "\2726  "; color: var(--brass); }
+  .rv-tx b { display: block; font-weight: 900; font-stretch: 125%; text-transform: uppercase; font-size: clamp(1.5rem, 2.6vw, 2.1rem); line-height: 1; margin: 12px 0 8px; overflow-wrap: normal; }
+  .rv-tx .rv-hint { color: var(--steel); }
+  .rv-tx .rv-won { margin-top: 14px; font-size: .9rem; border-left: 2px solid var(--brass); padding-left: 10px; }
+  .rv-tx .rv-go { display: inline-block; margin-top: 16px; font-size: .78rem; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--brass); }
+  .rv-new { position: absolute; z-index: 1; top: 14px; left: 14px; background: var(--brass); color: #fff; font-size: .66rem; font-weight: 800; letter-spacing: .2em; text-transform: uppercase; padding: 5px 11px; border-radius: 99px; box-shadow: 0 0 18px rgba(229,72,77,.6); }
+  .rv-post.lead { grid-column: 1 / -1; flex-direction: row; }
+  .rv-post.lead .rv-ph { flex: 0 0 54%; aspect-ratio: 16 / 10; }
+  .rv-post.lead .rv-ph::after { background: linear-gradient(90deg, transparent 60%, rgba(29,32,40,.9)); }
+  .rv-post.lead .rv-tx { flex: 1; min-width: 0; align-self: center; padding: 36px 40px; }
+  .rv-tx { min-width: 0; }
+  .rv-post.lead .rv-tx b { font-size: clamp(2.4rem, 5.6vw, 4.6rem); margin: 16px 0 12px; }
+  .rv-post.lead .rv-hint { font-size: 1.1rem; }
+  @media (max-width: 860px) { .rv-list { grid-template-columns: 1fr 1fr; } .rv-post.lead { flex-direction: column; } .rv-post.lead .rv-ph { flex: none; aspect-ratio: 4 / 3; } .rv-post.lead .rv-ph::after { background: linear-gradient(180deg, transparent 55%, rgba(20,22,28,.75)); } .rv-post.lead .rv-tx { padding: 22px 22px 26px; } }
+  .rv-ph.empty { aspect-ratio: 16 / 9; }
+  @media (max-width: 860px) { .rv-post.lead .rv-ph.empty { aspect-ratio: 16 / 9; } }
+  @media (max-width: 520px) { .rv-list { grid-template-columns: 1fr; } .rv-head { margin-bottom: 28px; } }
   @media (max-width: 860px) { .event-grid { grid-template-columns: 1fr; gap: 32px; } .event-poster { width: min(100%, 440px); margin: 0 auto; } }
   /* Newsletter */
   .news { max-width: 600px; margin: 0 auto; text-align: center; }
@@ -521,6 +552,20 @@
     </div>
   </section>
 
+  <section class="section" id="revealed" aria-label="Artists revealed" hidden>
+    <div class="wrap">
+      <div class="rv-head">
+        <div>
+          <p class="kicker">Out of the dark</p>
+          <h2>Just revealed.</h2>
+          <p class="rv-sub" id="rvSub">The Act 1 lineup comes out one name at a time.</p>
+        </div>
+        <a class="btn ghost" id="rvGuess" href="/act1/#lineup">Guess who's next</a>
+      </div>
+      <div class="rv-list" id="rvList"></div>
+    </div>
+  </section>
+
   <section class="section brand" id="story">
     <div class="wrap">
       <div class="brand-grid">
@@ -895,6 +940,50 @@
     addEventListener("scroll", kick, { passive: true }); addEventListener("resize", kick); kick();
   })();
   try { const ic = document.createElement("link"); ic.rel = "icon"; ic.type = "image/png"; ic.href = IMG["logo-white.png"]; document.head.appendChild(ic); } catch (x) {}
+</script>
+<script>
+// A post for every artist revealed in "Who's in the dark?" (admin Lineup tab), newest first.
+// Nothing shows until the first one is out of the dark.
+(() => {
+  const sec = document.getElementById("revealed"), list = document.getElementById("rvList");
+  if (!sec || !list) return;
+  const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
+  const day = t => new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Africa/Nairobi" });
+  fetch("/api/lineup", { cache: "no-cache" }).then(r => r.ok ? r.json() : null).then(d => {
+    if (!d || !d.on || !Array.isArray(d.slots)) return;
+    const out = d.slots.map((s, i) => ({ ...s, i })).filter(s => s.revealed && s.name)
+      .sort((a, b) => (Date.parse(b.revealedAt) || 0) - (Date.parse(a.revealedAt) || 0) || b.i - a.i);
+    if (!out.length) return;
+    const left = d.slots.filter(s => !s.revealed).length;
+    out.forEach((s, n) => {
+      const a = mk("a", "rv-post" + (n === 0 ? " lead" : "")); a.href = "/act1/#lineup";
+      const fresh = s.revealedAt && Date.now() - Date.parse(s.revealedAt) < 3 * 864e5;
+      if (fresh) a.appendChild(mk("span", "rv-new", n === 0 ? "Just revealed" : "New"));
+      const ph = mk("div", "rv-ph");
+      if (s.img) { const im = new Image(); im.src = "/api/lineup?img=" + encodeURIComponent(s.id) + "&v=" + (s.v || 1); im.alt = s.name; im.loading = n ? "lazy" : "eager"; im.decoding = "async"; ph.appendChild(im); }
+      else { ph.classList.add("empty"); ph.appendChild(mk("span", "rv-star", "\u2726")); }
+      const tx = mk("div", "rv-tx");
+      tx.append(mk("small", "", (s.label || "Shadow") + (s.revealedAt ? " \u00b7 Revealed " + day(s.revealedAt) : "")), mk("b", "", s.name));
+      if (s.hint) tx.appendChild(mk("p", "rv-hint", s.hint));
+      if (s.winner) tx.appendChild(mk("p", "rv-won", s.winner + " guessed it and walks into Act 1 free."));
+      if (n === 0) tx.appendChild(mk("span", "rv-go", left ? "Guess the next one \u2192" : "See the lineup \u2192"));
+      a.append(ph, tx); list.appendChild(a);
+    });
+    document.getElementById("rvSub").textContent = left
+      ? out.length + " out of the dark, " + left + " still hidden. Guess one right and you could walk in free."
+      : "The whole lineup is out of the dark.";
+    const g = document.getElementById("rvGuess"); g.textContent = left ? "Guess who's next" : "See the lineup";
+    sec.hidden = false;
+    // Long names stay whole: shrink a name until its longest word fits the card.
+    const fit = () => list.querySelectorAll(".rv-tx b").forEach(b => {
+      b.style.fontSize = ""; let px = parseFloat(getComputedStyle(b).fontSize);
+      while (b.scrollWidth > b.clientWidth + 1 && px > 16) { px -= 2; b.style.fontSize = px + "px"; }
+    });
+    fit(); if (document.fonts) document.fonts.ready.then(fit);
+    let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(fit, 150); });
+    if (window.ScrollTrigger) ScrollTrigger.refresh();
+  }).catch(() => {});
+})();
 </script>
 </body>
 </html>

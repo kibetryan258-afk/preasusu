@@ -44,6 +44,7 @@ export function publicLineup(c) {
       name: s.revealed ? s.name : "", img: !!(s.revealed && s.img),
       v: s.revealed && s.img ? s.imgV || 1 : undefined,
       winner: s.revealed && s.winner ? s.winner.short : "",
+      revealedAt: s.revealed ? s.revealedAt || null : null,
     })),
   };
 }
@@ -55,7 +56,9 @@ export async function saveLineup(b) {
     const id = /^s[a-z0-9]{1,12}$/.test(String(s.id || "")) ? s.id : "s" + crypto.randomBytes(4).toString("hex");
     const prev = byId[id] || {};
     return { id, label: clean(s.label, 30) || "Shadow " + String(i + 1).padStart(2, "0"), name: clean(s.name, 60), aliases: clean(s.aliases, 200), hint: clean(s.hint, 80),
-      revealed: !!s.revealed, img: !!prev.img, imgV: prev.imgV, winner: prev.winner || null };
+      revealed: !!s.revealed, img: !!prev.img, imgV: prev.imgV, winner: prev.winner || null,
+      // When the act came out of the dark: dates the post on the main site and puts the newest first.
+      revealedAt: s.revealed ? (prev.revealed ? prev.revealedAt || null : new Date().toISOString()) : null };
   });
   for (const s of slots) if (s.revealed && !s.name) return { error: `${s.label} is out of the dark but has no name. Add the artist name first.` };
   const next = { on: !!b.on, title: clean(b.title, 60) || DEFAULTS.title, text: clean(b.text, 240), slots };
