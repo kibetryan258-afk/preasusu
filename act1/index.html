@@ -689,6 +689,7 @@
 
   form.addEventListener("submit", async e => {
     e.preventDefault();
+    if (paying) return; // a second click or Enter while one payment is already going
     const byCard = !liveKey || (e.submitter && e.submitter.id === "cardbtn");
     if (!count() || !salesOpen) return;
     const name = $("name").value.trim(), email = $("email").value.trim();
@@ -935,13 +936,13 @@
   loadTiers();
 })();
 
-  // Phone: a "Get tickets" bar while the hero and the ticket section are both off screen.
+  // Phone: a "Get tickets" bar while the hero, the ticket section and My tickets are all off screen.
   (() => {
     const st = document.getElementById("stick"); if (!st || !("IntersectionObserver" in window)) return;
     const seen = new Map();
     const io = new IntersectionObserver(es => { es.forEach(e => seen.set(e.target, e.isIntersecting)); st.classList.toggle("off", [...seen.values()].some(Boolean)); });
     st.classList.add("off"); st.hidden = false;
-    [document.querySelector(".hero"), document.getElementById("buy")].forEach(el => el && io.observe(el));
+    [document.querySelector(".hero"), document.getElementById("buy"), document.getElementById("mine")].forEach(el => el && io.observe(el));
   })();
 
   // A reload or refresh always starts at the top. Menu links scroll without putting #… in the address,
