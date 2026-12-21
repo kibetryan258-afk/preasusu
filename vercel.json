@@ -1,5 +1,6 @@
 {
   "name": "noctra",
+  "git": { "deploymentEnabled": { "claude/zealous-heisenberg-eanxlm": false } },
   "headers": [
     {
       "source": "/(.*)",
