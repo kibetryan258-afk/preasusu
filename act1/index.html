@@ -663,6 +663,8 @@
     throw last;
   }
 
+  // Codes typed by hand: "eb svck xq9v" or "EBSVCKXQ9V" become EB-SVCK-XQ9V.
+  const tidyCode = v => { const s = String(v || "").toUpperCase().replace(/[^A-Z0-9]/g, ""); return /^[A-Z]{2}[A-Z0-9]{8}$/.test(s) ? s.slice(0, 2) + "-" + s.slice(2, 6) + "-" + s.slice(6) : String(v || "").trim().toUpperCase(); };
   const busy = on => { paying = on; update(); };
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   // M-Pesa: the server asks Paystack to send the prompt to the typed number; then we wait for the PIN.
@@ -803,7 +805,7 @@
 
   $("lookup").addEventListener("submit", async e => {
     e.preventDefault();
-    const code = $("lcode").value.trim().toUpperCase();
+    const code = tidyCode($("lcode").value);
     $("lmsg").className = "msg"; $("lmsg").textContent = "Checking…";
     try {
       const r = await fetch("/api/tickets?code=" + encodeURIComponent(code), { cache: "no-store" });

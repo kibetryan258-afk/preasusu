@@ -15,7 +15,7 @@ export async function GET(req) {
   try {
     if (u.searchParams.has("admin")) {
       const me = await staffOf(req);
-      if (!me) return json({ error: "Wrong key." }, 401);
+      if (!me) return json({ error: "Please log in." }, 401);
       if (!can(me, "door", "find")) return json({ error: "Your login can't use the door scanner." }, 403);
       const s = await stats();
       const revenue = s.tiers.reduce((a, t) => a + t.sold * t.price, 0);
@@ -28,7 +28,7 @@ export async function GET(req) {
     }
     if (code && isCrewCode(code)) {
       const me = await staffOf(req);
-      if (!me) return json({ error: "Wrong key." }, 401);
+      if (!me) return json({ error: "Please log in." }, 401);
       if (!can(me, "door", "crew", "find")) return json({ error: "Your login can't look up crew passes." }, 403);
       const r = await readCrew(code);
       if (!r) return json({ error: "Crew pass not found." }, 404);
@@ -75,7 +75,7 @@ export async function POST(req) {
     }
     if (body.action === "checkin") {
       const me = await staffOf(req);
-      if (!me) return json({ error: "Wrong key." }, 401);
+      if (!me) return json({ error: "Please log in." }, 401);
       if (!can(me, "door", "edit")) return json({ error: "Your login can't let people in." }, 403);
       if (isCrewCode(body.code)) return json(...await crewScan(body.code));
       const cfg = await loadSettings();

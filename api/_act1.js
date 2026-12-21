@@ -93,7 +93,7 @@ export async function loadSettings() {
       tiers[id] = { custom: true, prefix: o.prefix, name: String(o.name || id), perks: String(o.perks || ""), createdAt: o.createdAt || null,
         people: Math.min(MAX_PEOPLE, Math.max(1, int(o.people, 1))), price: int(o.price, 1000), cap: int(o.cap, 0), on: o.on !== false, until: o.until || null };
     });
-  return { tiers, total: int(s.total, DEFAULT_TOTAL), milestones: luckyList(Array.isArray(s.milestones) ? s.milestones : DEFAULT_MILESTONES, tiers), updatedAt: s.updatedAt || null };
+  return { tiers, total: int(s.total, DEFAULT_TOTAL), milestones: luckyList(Array.isArray(s.milestones) ? s.milestones : DEFAULT_MILESTONES, tiers), milestonesSet: Array.isArray(s.milestones), updatedAt: s.updatedAt || null };
 }
 // Lucky customers: the 100th paying customer gets a free Regular ticket, the 1000th VIP and the 2000th VVIP.
 // Each entry is { n, tier }; tier "" means the type they bought. Staff change them in Settings.
@@ -127,7 +127,8 @@ function stored(cfg) {
     if (!t.custom) Object.assign(tiers[id], { name: t.name, perks: t.perks || "" });
     if (t.custom) Object.assign(tiers[id], { custom: true, name: t.name, prefix: t.prefix, perks: t.perks || "", people: t.people || 1, createdAt: t.createdAt });
   }
-  return { tiers, total: cfg.total, milestones: cfg.milestones || DEFAULT_MILESTONES, updatedAt: new Date().toISOString() };
+  // Until staff change the lucky customers, keep the defaults unsaved so "@VVIP" still finds a VVIP type made later.
+  return { tiers, total: cfg.total, ...(cfg.milestonesSet ? { milestones: cfg.milestones } : {}), updatedAt: new Date().toISOString() };
 }
 // Two letters for a new type's codes, from its name ("Late Night" -> LN), never one in use.
 function pickPrefix(name, used) {
@@ -177,7 +178,7 @@ export async function saveSettings(b) {
   if (b.milestones !== undefined) {
     const m = parseMilestones(b.milestones, cur.tiers);
     if (m.error) return m.error;
-    cur.milestones = m.list;
+    cur.milestones = m.list; cur.milestonesSet = true;
   }
   for (const id of Object.keys(cur.tiers)) {
     const { error, t } = checkType((b.tiers && b.tiers[id]) || {}, cur.tiers[id], cur, id);

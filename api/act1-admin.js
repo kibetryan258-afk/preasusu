@@ -20,7 +20,7 @@ const iso = d => (d ? new Date(d).toISOString() : null);
 const PAGE_PERMS = ALL_PERMS.filter(p => p !== "door");
 async function gate(req) {
   const me = await staffOf(req);
-  if (!me) return { res: json({ error: "Wrong key." }, 401) };
+  if (!me) return { res: json({ error: "Please log in." }, 401) };
   if (!can(me, ...PAGE_PERMS)) return { res: json({ error: "Your login is for the door scanner only.", role: me.role }, 403) };
   return { me };
 }

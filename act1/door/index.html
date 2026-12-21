@@ -89,6 +89,8 @@
   <div class="bar"><button type="button" class="ghost" id="torch" hidden>Light</button><span class="count" id="scount"></span><button type="button" id="sclose">Done</button></div>
 </div>
 <script>
+  // Codes typed by hand: "eb svck xq9v" or "EBSVCKXQ9V" become EB-SVCK-XQ9V.
+  const tidyCode = v => { const s = String(v || "").toUpperCase().replace(/[^A-Z0-9]/g, ""); return /^[A-Z]{2}[A-Z0-9]{8}$/.test(s) ? s.slice(0, 2) + "-" + s.slice(2, 6) + "-" + s.slice(6) : String(v || "").trim().toUpperCase(); };
 (() => {
   const $ = id => document.getElementById(id);
   let staff = null; // the staff login on this phone
@@ -135,7 +137,7 @@
 
   $("check").addEventListener("submit", async e => {
     e.preventDefault();
-    const code = $("code").value.trim().toUpperCase(); if (!code) return;
+    const code = tidyCode($("code").value); if (!code) return;
     const { r, d } = await api("/api/tickets", { method: "POST", body: JSON.stringify({ action: "checkin", code }) });
     if (r.status === 401) return lock(why());
     if (d.ok && d.crew) show("crew", "CREW", [(d.role ? d.role + " · " : "") + d.name, d.scans > 1 ? "Back in · scan " + d.scans : "First time in tonight", code]);
@@ -148,7 +150,7 @@
     $("code").value = ""; $("code").focus(); loadStats();
   });
   $("look").onclick = async () => {
-    const code = $("code").value.trim().toUpperCase(); if (!code) return;
+    const code = tidyCode($("code").value); if (!code) return;
     const { r, d } = await api("/api/tickets?code=" + encodeURIComponent(code));
     if (!r.ok) return show("bad", "NOT FOUND", [d.error, code]);
     if (d.crew) return show(d.voidAt ? "bad" : "crew", d.voidAt ? "REVOKED" : "CREW PASS", [(d.role ? d.role + " · " : "") + d.name, d.phone, d.lastScan ? "Last scanned " + when(d.lastScan) + " · " + d.scans + " scan" + (d.scans === 1 ? "" : "s") : "Not scanned yet", code]);
