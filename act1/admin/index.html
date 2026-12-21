@@ -625,13 +625,9 @@
     </div>
     <div class="card" style="margin-top:12px">
       <b>Add a marketer</b>
-      <div class="mkgrid">
-        <div><label for="mk-name">Name</label><input id="mk-name" maxlength="60" autocomplete="off"></div>
-        <div><label for="mk-phone">Phone</label><input id="mk-phone" maxlength="20" inputmode="tel" autocomplete="off"></div>
-        <div><label for="mk-email">Email (optional)</label><input id="mk-email" maxlength="120" type="email" autocomplete="off"></div>
-        <div><label for="mk-code">Link code (optional)</label><input id="mk-code" maxlength="16" placeholder="Made from the name" autocomplete="off"></div>
-      </div>
-      <div class="mkrow" style="margin-top:10px"><span class="count" id="mk-amsg"></span><button type="button" id="mk-add">+ Add marketer</button></div>
+      <div style="margin-top:10px"><label for="mk-name">Name</label>
+      <div class="mkrow"><input id="mk-name" maxlength="60" autocomplete="off" placeholder="e.g. Akinyi Wambui"><button type="button" id="mk-add">+ Add marketer</button></div></div>
+      <p class="count" id="mk-amsg" style="margin-top:8px"></p>
     </div>
     <p class="count" id="mkcount" style="margin-top:14px"></p>
     <div class="orders" id="mklist"></div>
@@ -1848,7 +1844,7 @@
       const card = el("div", "order" + (x.rank === 1 ? " mktop" : "")), head = el("div", "head"), who = el("div", "who"), meta = el("div", "meta");
       const nm = el("b"); nm.appendChild(el("span", "mkrank", x.rank ? (x.rank === 1 ? "🏆 #1" : "#" + x.rank) : "–")); nm.appendChild(document.createTextNode(" " + x.name + " "));
       nm.appendChild(el("span", "pill " + (x.off ? "p-void" : "p-live"), x.off ? "Paused" : "Code " + x.code));
-      who.append(nm, el("div", null, [x.phone, x.email].filter(Boolean).join(" · ") || "No contact saved"));
+      who.append(nm);
       if (x.note) who.appendChild(el("div", null, x.note));
       const big = el("div", "mkbig", x.tickets + (x.tickets === 1 ? " ticket" : " tickets"));
       meta.append(big, el("div", null, x.orders + (x.orders === 1 ? " order · " : " orders · ") + money(x.money)), el("div", null, x.last ? "Last sale " + when(x.last) : "No sales yet"));
@@ -1857,12 +1853,11 @@
       const sale = location.origin + "/act1/?m=" + x.code, stats = location.origin + "/act1/m/?k=" + x.key;
       foot.appendChild(btn("Copy sales link", "sm", () => copy(sale)));
       foot.appendChild(btn("Copy stats link", "ghost sm", () => copy(stats)));
-      if (x.phone) { const a = el("a", "ghost btnlink sm", "Send on WhatsApp"); a.href = "https://wa.me/" + x.phone.replace(/\D/g, "").replace(/^0/, "254") + "?text=" + encodeURIComponent("Hi " + x.name.split(" ")[0] + "! Your NOCTRA Act 1 sales link: " + sale + "\nShare it: everyone who buys through it counts for you. See your sales and rank here (keep this one to yourself): " + stats); a.target = "_blank"; a.rel = "noopener"; foot.appendChild(a); }
+      { const a = el("a", "ghost btnlink sm", "Send on WhatsApp"); a.href = "https://wa.me/?text=" + encodeURIComponent("Hi " + x.name.split(" ")[0] + "! Your NOCTRA Act 1 sales link: " + sale + "\nShare it: everyone who buys through it counts for you. See your sales and rank here (keep this one to yourself): " + stats); a.target = "_blank"; a.rel = "noopener"; foot.appendChild(a); }
       foot.appendChild(btn("Edit", "ghost sm", () => {
         const name = prompt("Name", x.name); if (name === null) return;
-        const phone = prompt("Phone", x.phone || ""); if (phone === null) return;
         const note = prompt("Note (only staff see it)", x.note || ""); if (note === null) return;
-        mkAct({ action: "mk_edit", code: x.code, name, phone, note }, "Saved.");
+        mkAct({ action: "mk_edit", code: x.code, name, note }, "Saved.");
       }));
       foot.appendChild(btn(x.off ? "Resume link" : "Pause link", "ghost sm", () => mkAct({ action: "mk_edit", code: x.code, off: !x.off }, x.off ? "Link working again." : "Link paused: new sales won't count.")));
       foot.appendChild(btn("New stats link", "ghost sm", () => { if (confirm("Make a new stats link for " + x.name + "? The old one stops working.")) mkAct({ action: "mk_newkey", code: x.code }, "New stats link made. Copy it and send it."); }));
@@ -1880,11 +1875,12 @@
   }
   $("mk-reward").addEventListener("input", () => mkRewardDirty = true);
   $("mk-rsave").onclick = async () => { const d = await mkAct({ action: "mk_reward", reward: $("mk-reward").value }, "Reward saved. Marketers see it on their page.", $("mk-rsave")); if (d) { mkRewardDirty = false; renderMarketers(); } };
+  $("mk-name").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); $("mk-add").click(); } });
   $("mk-add").onclick = async () => {
-    const body = { action: "mk_add", name: $("mk-name").value, phone: $("mk-phone").value, email: $("mk-email").value, code: $("mk-code").value };
+    const body = { action: "mk_add", name: $("mk-name").value };
     const d = await mkAct(body, "Marketer added.", $("mk-add"));
     if (!d) return;
-    ["mk-name", "mk-phone", "mk-email", "mk-code"].forEach(id => $(id).value = "");
+    $("mk-name").value = "";
     $("mk-amsg").textContent = "Added with code " + d.code + ". Copy their links below.";
   };
 
