@@ -41,6 +41,13 @@
   .when { font-size:clamp(16px, 2.4vw, 20px); color:var(--bone); letter-spacing:.04em; }
   .when b { color:#fff; }
   .soon { color:var(--steel); font-size:14px; margin-top:8px; }
+  .venue { margin:18px 0 6px; padding:16px 18px; border:1px solid var(--red); border-radius:14px; background:rgba(229,72,77,.06); text-align:left; max-width:440px; }
+  .hero .venue { margin-left:auto; margin-right:auto; }
+  .venue .vk { font-size:10px; letter-spacing:.3em; color:var(--red); text-transform:uppercase; }
+  .venue .vn { font-weight:900; font-size:20px; text-transform:uppercase; letter-spacing:.02em; margin-top:4px; color:var(--bone); }
+  .venue .va, .venue .vo { color:var(--steel); font-size:14px; margin-top:2px; }
+  .venue .vt { color:var(--bone); font-weight:700; font-size:14px; margin-top:4px; }
+  .venue a { display:inline-block; margin-top:8px; color:var(--red); font-weight:700; font-size:13px; text-decoration:none; }
   .star { width:min(150px, 34vw); margin:26px auto 6px; display:block; filter:drop-shadow(0 0 18px rgba(229,72,77,.35)); }
   .star .ln { fill:none; stroke-width:1.2; stroke-linecap:round; stroke-dasharray:1; stroke-dashoffset:1; animation:draw 3.4s ease forwards; }
   .star .ln.b { animation-delay:1.1s; }
@@ -312,7 +319,8 @@
     <span class="act">Act 1</span>
     <h1>One night<span>in Nairobi</span></h1>
     <p class="when"><b>Saturday 17 April 2027</b> · Nairobi</p>
-    <p class="soon">Venue and time are announced to ticket holders first.</p>
+    <p class="soon" id="soon">Venue and time are announced to ticket holders first.</p>
+    <div class="venue" id="venuetop" hidden></div>
     <div class="cta"><a class="btn" href="#buy">Get tickets</a><a class="btn ghost" href="#lineup" id="heroguess" hidden>Guess who's in the dark</a></div>
     <svg class="star" viewBox="40 60 160 140" aria-hidden="true">
       <defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="58" y1="0" x2="182" y2="0"><stop offset="0" stop-color="#dfe8ff"/><stop offset=".5" stop-color="#fff"/><stop offset="1" stop-color="#ff8f92"/></linearGradient></defs>
@@ -403,6 +411,7 @@
     <p class="kick">At the door</p>
     <h2>My tickets</h2><i class="hrule" aria-hidden="true"></i>
     <p class="sub" id="minesub">Tickets you buy on this phone show up here, each with a QR code for the door.</p>
+    <div class="venue" id="venuemine" hidden></div>
     <div id="mylist"></div>
     <form class="lookup" id="lookup">
       <input id="lcode" placeholder="Ticket code, e.g. EB-ABCD-2345" autocapitalize="characters" maxlength="14" aria-label="Ticket code">
@@ -535,6 +544,7 @@
       liveKey = d.payments === "live";
       salesOpen = (PAYSTACK_TEST || liveKey) && !d.closed;
       showClosed(d.closed, d.closedMessage);
+      drawVenue($("venuetop"), d.venue, "The venue"); $("soon").hidden = !!d.venue;
       $("paused").hidden = salesOpen;
       render();
       if (firstLoad && !picked().length) { const first = d.tiers.find(t => t.open); if (first) { cart[first.id] = 1; paint(); } }
@@ -795,10 +805,26 @@
     document.addEventListener("keydown", esc);
     box.append(img, c, n, h, b); document.body.appendChild(box); b.focus();
   }
+  // The venue box: on the top of the page once it's for everyone, in "My tickets" once it's shared with ticket holders.
+  function drawVenue(box, v, kicker) {
+    box.hidden = !v; box.textContent = "";
+    if (!v) return;
+    const add = (cls, text, tag = "div") => { if (!text) return; const e = document.createElement(tag); e.className = cls; e.textContent = text; box.appendChild(e); return e; };
+    add("vk", kicker); add("vn", v.name); add("va", v.address); add("vt", v.time); add("vo", v.note);
+    if (/^https:\/\//.test(v.map || "")) { const a = add("", "Open in Maps →", "a"); a.href = v.map; a.target = "_blank"; a.rel = "noopener"; }
+  }
+  let venueAsked = "";
+  async function holderVenue() {
+    const t = stored().find(x => !x.test);
+    if (!t || venueAsked === t.code) return;
+    venueAsked = t.code;
+    try { const d = await (await fetch("/api/tickets?venue=1&code=" + encodeURIComponent(t.code), { cache: "no-store" })).json(); drawVenue($("venuemine"), d.venue, "The venue · for ticket holders"); } catch {}
+  }
   function showMine(fresh) {
     const list = stored(), box = $("mylist");
     box.textContent = "";
     list.forEach(t => box.appendChild(ticketEl(t)));
+    holderVenue();
     $("minesub").textContent = list.length ? "Show the QR code at the door. Each one lets one person in once. Screenshot it if you like." : "Tickets you buy on this phone show up here, each with a QR code for the door.";
   }
   showMine();

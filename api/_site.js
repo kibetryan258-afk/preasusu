@@ -28,6 +28,12 @@ export const TEXT_FIELDS = [
   ["eventButton", "Get tickets", 30],
   ["eventLink", "/act1/", 200, "link"],
   ["posterImage", "/act1-poster.jpg", 300, "link"],
+  // the venue (who sees it is venueShow below)
+  ["venueName", "", 80],
+  ["venueAddress", "", 160],
+  ["venueTime", "", 60],
+  ["venueMap", "", 300, "link"],
+  ["venueNote", "", 200],
   ["posterAlt", "Act 1 poster: one night in Nairobi, Saturday 17 April 2027. Early Bird tickets KSh 1,000.", 200],
   // the story
   ["storyKicker", "The reason", 40],
@@ -56,7 +62,13 @@ export const SWITCHES = [
   ["ticketsClosed", false],  // closes Act 1 ticket sales on the ticket page
 ];
 
+// Who can see the venue: "hidden" (nobody yet), "holders" (people with tickets: their ticket page and ticket emails),
+// "everyone" (also the home page and the ticket page).
+export const VENUE_SHOW = ["hidden", "holders", "everyone"];
+const VENUE_KEYS = ["venueName", "venueAddress", "venueTime", "venueMap", "venueNote"];
+
 export const SITE_DEFAULTS = {
+  venueShow: "hidden",
   countdownTo: "2027-04-17T00:00:00+03:00", // home page countdown end (Nairobi time)
   closedMessage: "Ticket sales are closed right now. Check back soon.",
   ...Object.fromEntries(TEXT_FIELDS.map(([k, v]) => [k, v])),
@@ -102,16 +114,28 @@ export async function saveSite(b, by) {
   if (!next.headline || next.headline.length < 2) return { error: "The headline needs at least 2 letters." };
   if (!next.eventName) return { error: "The event needs a name." };
   for (const [k] of SWITCHES) if (b[k] !== undefined) next[k] = !!b[k];
+  if (b.venueShow !== undefined) {
+    if (!VENUE_SHOW.includes(b.venueShow)) return { error: "Choose who can see the venue." };
+    next.venueShow = b.venueShow;
+  }
+  if (next.venueShow !== "hidden" && !next.venueName) return { error: "Type the venue name first, or choose “Nobody yet” for who can see it." };
   next.updatedAt = new Date().toISOString();
   next.updatedBy = by || "";
   await putDoc(PATH, next, true);
   return { site: next };
 }
 
-// What the public pages may see: everything except who saved it and when.
+// The venue for someone who may see it ("holders": people with tickets, "everyone": anyone), or null.
+export function venueOf(s, who) {
+  const show = s.venueShow || "hidden";
+  if (show === "hidden" || !s.venueName || (who === "everyone" && show !== "everyone")) return null;
+  return Object.fromEntries(VENUE_KEYS.map(k => [k.slice(5).toLowerCase(), s[k] || ""]));   // { name, address, time, map, note }
+}
+
+// What the public pages may see: everything except who saved it and when, and the venue only once it is for everyone.
 export const publicSite = s => {
-  const out = { countdownTo: s.countdownTo, closedMessage: s.closedMessage };
-  for (const [k] of TEXT_FIELDS) out[k] = s[k];
+  const out = { countdownTo: s.countdownTo, closedMessage: s.closedMessage, venue: venueOf(s, "everyone") };
+  for (const [k] of TEXT_FIELDS) if (!VENUE_KEYS.includes(k)) out[k] = s[k];
   for (const [k] of SWITCHES) out[k] = s[k];
   return out;
 };

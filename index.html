@@ -129,6 +129,12 @@
   .event-when span + span::before { content: " \00B7  "; color: var(--brass); }
   .event-body p { color: var(--steel); }
   .event-body p + p { margin-top: 16px; }
+  .event-venue { margin-top: 22px; border-left: 2px solid var(--brass); padding-left: 14px; }
+  .event-venue .vk { font-size: .72rem; letter-spacing: .28em; text-transform: uppercase; color: var(--brass); }
+  .event-venue .vn { font-size: 1.25rem; font-weight: 800; font-stretch: 115%; color: var(--bone); margin-top: 4px; }
+  .event-venue .va, .event-venue .vo { color: var(--steel); font-size: .95rem; margin-top: 2px; }
+  .event-venue .vt { color: var(--bone); font-weight: 600; margin-top: 4px; }
+  .event-venue a { display: inline-block; margin-top: 8px; color: var(--brass); font-weight: 700; font-size: .9rem; text-decoration: none; }
   .event-body .event-note { font-size: .9rem; border-left: 2px solid var(--brass); padding-left: 12px; margin-top: 22px; }
   .event-body .btn { margin-top: 28px; }
   body.hide-event #act1, body.hide-story #story, body.hide-join #join { display: none; }
@@ -598,6 +604,7 @@
           <p class="event-when"><span data-site="eventDate">Saturday 17 April 2027</span><span data-site="eventPlace">Nairobi</span></p>
           <div data-site="eventText" data-multi><p>One night in Nairobi. Early Bird tickets are KSh 1,000 while they last.</p></div>
           <p class="event-note" data-site="eventNote">Venue and time are announced to ticket holders first.</p>
+          <div class="event-venue" id="evvenue" hidden></div>
           <a class="btn" href="/act1/" data-site="eventButton" data-site-href="eventLink">Get tickets</a>
         </div>
       </div>
@@ -721,6 +728,15 @@
         if (!v) { box.hidden = true; box.parentElement.classList.add("no-poster"); }
         else if (/^(\/(?!\/)|https:\/\/)/.test(v)) { if (poster.getAttribute("src") !== v) { poster.removeAttribute("width"); poster.removeAttribute("height"); poster.src = v; } }
         if (has(poster.dataset.siteAlt) && st[poster.dataset.siteAlt]) poster.alt = st[poster.dataset.siteAlt];
+      }
+      // The venue, once staff choose to show it to everyone: it takes the place of the "announced first" note
+      const vb = document.getElementById("evvenue"), v = st.venue;
+      if (vb && v && v.name) {
+        vb.textContent = "";
+        const add = (cls, text, tag = "div") => { if (!text) return; const e = document.createElement(tag); e.className = cls; e.textContent = text; vb.appendChild(e); return e; };
+        add("vk", "The venue"); add("vn", v.name); add("va", v.address); add("vt", v.time); add("vo", v.note);
+        if (/^https:\/\//.test(v.map || "")) { const a = add("", "Open in Maps →", "a"); a.href = v.map; a.target = "_blank"; a.rel = "noopener"; }
+        vb.hidden = false; const nt = document.querySelector(".event-note"); if (nt) nt.hidden = true;
       }
       if (has("pageTitle") && st.pageTitle) document.title = st.pageTitle;
       const md = document.querySelector('meta[name="description"]'); if (md && has("pageDescription")) md.content = st.pageDescription;

@@ -1,6 +1,6 @@
 // NOCTRA Act 1 tickets (17 April 2027): the page's API. Logic lives in _act1.js.
 // Prices and caps live on the server; the browser never decides what a ticket costs.
-import { loadSite } from "./_site.js";
+import { loadSite, venueOf } from "./_site.js";
 import { MAX_QTY, json, readJson, save, tierOfCode, isCrewCode, readCrew, crewScan, stats, loadSettings, countUsed, paymentsMode, checkOrder, issue, findByRef, resendByEmail, staffOf, can, chargeMpesa, payStatus } from "./_act1.js";
 import { limited, hit, dbConfigured } from "./_db.js";
 import { mailConfigured } from "./_mail.js";
@@ -24,7 +24,16 @@ export async function GET(req) {
     if (u.searchParams.has("ref")) {
       const found = await findByRef(u.searchParams.get("ref"), u.searchParams.get("email"));
       if (!found) return json({ error: "No order matches that reference and email. Check the reference on your Paystack receipt, or leave the reference empty and we'll email your tickets to you." }, 404);
-      return json(found);
+      // People with tickets may see the venue once staff share it with ticket holders
+      let venue = null; try { venue = venueOf(await loadSite(), "holders"); } catch {}
+      return json({ ...found, venue });
+    }
+    // ?venue&code=…: the venue for someone holding a real ticket (when staff share it with ticket holders)
+    if (u.searchParams.has("venue")) {
+      const cfg = await loadSettings(), c = String(code || "").toUpperCase().trim(), tier = tierOfCode(c, cfg);
+      const t = tier ? await readJson(`act1/tickets/${tier}/${c}.json`) : null;
+      if (!t || t.test || (await readJson(`act1/void/${tier}/${c}.json`))) return json({ venue: null });
+      return json({ venue: venueOf(await loadSite(), "holders") });
     }
     if (code && isCrewCode(code)) {
       const me = await staffOf(req);
@@ -51,7 +60,7 @@ export async function GET(req) {
     const s = await stats();
     const tiers = s.tiers.filter(t => !t.custom || t.on).map(t => ({ id: t.id, name: t.name, prefix: t.prefix, custom: t.custom, perks: t.perks, people: t.people, price: t.price, open: t.open, waiting: t.waiting, soldOut: t.left === 0, until: t.until, max: Math.min(MAX_QTY, t.left) }));
     const site = await loadSite();
-    return json({ tiers, payments: paymentsMode(), closed: !!site.ticketsClosed, closedMessage: site.ticketsClosed ? site.closedMessage : "" });
+    return json({ tiers, payments: paymentsMode(), closed: !!site.ticketsClosed, closedMessage: site.ticketsClosed ? site.closedMessage : "", venue: venueOf(site, "everyone") });
   } catch (e) {
     console.error("tickets GET failed:", e && e.code, String((e && e.message) || e).slice(0, 200));
     return json({ error: "Tickets are unavailable right now. Try again in a minute." }, 503);

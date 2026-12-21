@@ -11,7 +11,7 @@ import { MAX_QTY, json, readJson, save, remove, listAll, stats, paymentsMode, ti
 import { loadLineup, saveLineup, saveImage, readImage, listGuesses, guessCounts, pickWinner, setWinner } from "./_lineup.js";
 import { mailConfigured, mailProviders, sendCrew, sendTest, sendStaffLink, sendTickets, SITE } from "./_mail.js";
 import { dbConfigured, PERMS, ALL_PERMS, cleanPerms, listStaff, getStaff, addStaff, setPerms, setDisabled, setPassword, removeStaff, newToken, INVITED, listRequests, getRequest, deleteRequest } from "./_db.js";
-import { loadSite, saveSite, savePoster } from "./_site.js";
+import { loadSite, saveSite, savePoster, venueOf } from "./_site.js";
 
 const codeOf = pathname => pathname.split("/").pop().replace(/\.json$/, "");
 const iso = d => (d ? new Date(d).toISOString() : null);
@@ -360,7 +360,7 @@ async function ticketEdit(b) {
     if (!mailConfigured()) mailError = "Server email isn't set up.";
     else {
       let ev = {};
-      try { const st = await loadSite(); ev = { name: st.eventName, date: st.eventDate, place: st.eventPlace, instagram: st.instagramUrl }; } catch {}
+      try { const st = await loadSite(); ev = { name: st.eventName, date: st.eventDate, place: st.eventPlace, instagram: st.instagramUrl, venue: venueOf(st, "holders") }; } catch {}
       const r = await sendTickets({ to: next.email, name: next.name, ref: t.ref, tickets: [{ code: c, tier, tierName: tierLabel(cfg, tier) }], test: !!rec.test, total: "", ev });
       emailed = !!r.sent; if (!r.sent) mailError = (r.errors || []).join(" · ") || "The email didn't send.";
     }

@@ -113,6 +113,12 @@ export function sendTickets({ to, name, ref, tickets, test, total, ev = {}, luck
   const n = tickets.length, kinds = [...new Set(tickets.map(t => t.tierName))].map(k => `${k} x${tickets.filter(t => t.tierName === k).length}`).join(", ");
   const red = "#E5484D", line = "#3a3f4b", ink = "#E7E2D9", dim = "#8C95A6", card = "#1D2028", page = "#14161C";
   const sd = shortDate(E.date);
+  const V = ev.venue && ev.venue.name ? ev.venue : null, vMap = V && /^https:\/\//.test(V.map) ? V.map : "";
+  const venueBox = V ? `<tr><td style="padding:0 0 16px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td style="padding:18px 20px;border:1px solid ${red};border-radius:14px;font-size:13px;line-height:1.7;color:#c9c4bb">
+      <div style="font-size:10px;letter-spacing:3px;color:${red};margin-bottom:6px">THE VENUE</div>
+      <div style="font-family:'Arial Black',Arial,Helvetica,sans-serif;font-weight:900;font-size:18px;color:${ink};text-transform:uppercase">${esc(V.name)}</div>
+      ${V.address ? `<div>${esc(V.address)}</div>` : ""}${V.time ? `<div style="color:${ink};font-weight:700">${esc(V.time)}</div>` : ""}${V.note ? `<div style="color:${dim}">${esc(V.note)}</div>` : ""}
+      ${vMap ? `<div style="margin-top:8px"><a href="${esc(vMap)}" style="color:${red};font-weight:700;text-decoration:none">Open in Maps &rarr;</a></div>` : ""}</td></tr></table></td></tr>` : "";
   const cell = (label, value, align = "left") => `<td align="${align}" valign="top" style="font-family:Arial,Helvetica,sans-serif;padding:0 4px"><div style="font-size:9px;letter-spacing:2px;color:${dim}">${label}</div><div style="font-size:13px;font-weight:700;color:${ink};margin-top:4px">${value}</div></td>`;
   const cards = tickets.map((t, i) => `
   <table role="presentation" cellpadding="0" cellspacing="0" width="340" align="center" bgcolor="${card}" style="width:340px;max-width:100%;margin:0 auto 22px;background:${card};border:1px solid #3a3f4b;border-radius:18px">
@@ -150,17 +156,18 @@ export function sendTickets({ to, name, ref, tickets, test, total, ev = {}, luck
       <table role="presentation" cellpadding="0" cellspacing="0"><tr><td bgcolor="${red}" style="border-radius:12px;background:${red}">
         <a href="${esc(link)}" style="display:inline-block;padding:13px 26px;font-size:14px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:#ffffff;text-decoration:none;border-radius:12px">Open my tickets</a></td></tr></table>
       <div style="font-size:11px;color:${dim};margin-top:8px">If the QR codes don&rsquo;t show above, this link always has them.</div></td></tr>
+    ${venueBox}
     <tr><td style="padding:18px 20px;border:1px solid #3a3f4b;border-radius:14px;font-size:13px;line-height:1.7;color:#c9c4bb">
       <div style="font-size:10px;letter-spacing:3px;color:${red};margin-bottom:6px">AT THE DOOR</div>
       &bull; Each QR code lets one person in, once. Bring one per guest.<br>
       &bull; Show it on your phone with the screen bright, or take a screenshot now in case there&rsquo;s no signal.<br>
-      &bull; Don&rsquo;t post your QR codes. Whoever scans first gets in.<br>
-      &bull; We&rsquo;ll email the venue and time to ticket holders first.</td></tr>
+      &bull; Don&rsquo;t post your QR codes. Whoever scans first gets in.${V ? "" : `<br>
+      &bull; We&rsquo;ll email the venue and time to ticket holders first.`}</td></tr>
     <tr><td align="center" style="padding:24px 10px 0;font-size:11px;line-height:1.7;color:${dim}">
       Order ${esc(ref)} &middot; Questions? Just reply to this email.<br>
       <a href="${esc(E.instagram)}" style="color:${red};text-decoration:none">Instagram</a> &middot; <a href="${esc(SITE())}" style="color:${red};text-decoration:none">${esc(SITE().replace(/^https?:\/\//, ""))}</a></td></tr>
   </table></td></tr></table></body></html>`;
-  const text = `${lucky ? `You're our customer no. ${lucky}, so this ticket is free. Bring a friend.\n\n` : ""}You're in, ${first}.\n\nYour NOCTRA ${E.name} tickets (${kinds}${total ? ", " + total : ""}):\n\n${tickets.map((t, i) => `${i + 1}. ${t.code} (${t.tierName})${test ? " TEST" : ""}`).join("\n")}\n\nOpen them with their QR codes: ${link}\n\n${E.date}, ${E.place}.\nEach QR code lets one person in, once. Don't post your codes. We'll email the venue and time to ticket holders first.\n\nOrder reference: ${ref}. Questions? Reply to this email.`;
+  const text = `${lucky ? `You're our customer no. ${lucky}, so this ticket is free. Bring a friend.\n\n` : ""}You're in, ${first}.\n\nYour NOCTRA ${E.name} tickets (${kinds}${total ? ", " + total : ""}):\n\n${tickets.map((t, i) => `${i + 1}. ${t.code} (${t.tierName})${test ? " TEST" : ""}`).join("\n")}\n\nOpen them with their QR codes: ${link}\n\n${E.date}, ${E.place}.\n${V ? `Venue: ${[V.name, V.address, V.time, V.note].filter(Boolean).join(", ")}.${vMap ? " Map: " + vMap : ""}\n` : ""}Each QR code lets one person in, once. Don't post your codes.${V ? "" : " We'll email the venue and time to ticket holders first."}\n\nOrder reference: ${ref}. Questions? Reply to this email.`;
   return send({ to, subject: lucky ? `✦ You're customer no. ${lucky}: a free NOCTRA ${E.name} ticket` : `Your NOCTRA ${E.name} ${n > 1 ? "tickets" : "ticket"}`, text, html, attachments: tickets.map(t => qrAttachment(t.code)) });
 }
 

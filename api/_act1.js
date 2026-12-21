@@ -17,7 +17,7 @@
 import crypto from "node:crypto";
 import { currentUser, getDoc, putDoc, delDoc, listDocs, countDocs } from "./_db.js";
 import { mailConfigured, sendTickets } from "./_mail.js";
-import { loadSite } from "./_site.js";
+import { loadSite, venueOf } from "./_site.js";
 
 // Starting values. Staff change prices, numbers on sale and dates on the admin page (act1/settings.json).
 export const TIERS = {
@@ -489,7 +489,7 @@ export async function mailOrder(ref, rec, cfg, force = false) {
     const sum = tickets.reduce((a, t) => a + priceIn(rec, t.tier, cfg), 0);
     const total = rec.comp ? "Guest list" : rec.test ? "" : "KSh " + sum.toLocaleString("en-KE");
     let ev = {};
-    try { const st = await loadSite(); ev = { name: st.eventName, date: st.eventDate, place: st.eventPlace, instagram: st.instagramUrl }; } catch {}
+    try { const st = await loadSite(); ev = { name: st.eventName, date: st.eventDate, place: st.eventPlace, instagram: st.instagramUrl, venue: venueOf(st, "holders") }; } catch {}
     const r = await sendTickets({ to: rec.email, name: rec.name, ref, tickets, test: !!rec.test, total: rec.giftFor ? "Free" : total, ev, lucky: rec.giftFor ? rec.lucky : 0 });
     if (!r.sent) return { ...rec, mailError: (r.errors || []).join(" · ") };
     const next = { ...(await readJson(`act1/refs/${ref}.json`) || rec), emailedAt: new Date().toISOString() };

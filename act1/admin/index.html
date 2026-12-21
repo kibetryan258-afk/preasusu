@@ -98,6 +98,37 @@
   .sintro b { color:var(--bone); }
   .sintro ol { margin:8px 0 6px; padding-left:20px; display:flex; flex-wrap:wrap; gap:4px 28px; color:var(--bone); }
   .sintro p { font-size:13px; }
+  .sjobs { display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin:10px 0 12px; }
+  .sjobs button { text-transform:none; letter-spacing:0; font-size:14px; font-weight:600; text-align:left; padding:12px 14px; white-space:normal; }
+  .sjobs button:hover { border-color:var(--red); }
+  @media (max-width:700px) { .sjobs { grid-template-columns:1fr 1fr; } }
+  @media (max-width:340px) { .sjobs { grid-template-columns:1fr; } }
+  .evprev, .vprev { margin:12px 0 4px; border:1px dashed var(--line); border-radius:12px; padding:12px; background:var(--night); }
+  .ep-tag { font-size:10px; letter-spacing:.16em; text-transform:uppercase; color:var(--steel); margin-bottom:10px; }
+  .ep-in { display:flex; gap:16px; align-items:center; }
+  .ep-poster { width:110px; flex:none; aspect-ratio:4/5; border:1px solid var(--line); overflow:hidden; background:#0e1015; }
+  .ep-poster img { width:100%; height:100%; object-fit:cover; display:block; }
+  .ep-in.np .ep-poster { display:none; }
+  .ep-body { min-width:0; }
+  .ep-k { font-size:10px; letter-spacing:.2em; text-transform:uppercase; color:var(--red); }
+  .ep-n { font-size:26px; font-weight:800; line-height:1.1; margin-top:2px; }
+  .ep-w { font-size:13px; margin-top:4px; } .ep-w i { color:var(--red); font-style:normal; margin:0 6px; }
+  .ep-t { font-size:12px; color:var(--steel); margin-top:6px; line-height:1.45; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+  .ep-note, .ep-v { font-size:11px; color:var(--steel); margin-top:6px; border-left:2px solid var(--red); padding-left:8px; }
+  .ep-v b { color:var(--bone); }
+  .ep-b { display:inline-block; margin-top:8px; background:var(--bone); color:var(--night); font-size:11px; font-weight:700; padding:6px 10px; border-bottom:2px solid var(--red); }
+  .evprev.off { opacity:.4; }
+  .smore { margin-top:14px; border-top:1px solid var(--line); padding-top:12px; }
+  .smore summary { cursor:pointer; font-size:13px; color:var(--steel); margin-bottom:10px; }
+  .vshow { display:grid; gap:8px; margin:8px 0; }
+  .vshow label { display:flex; gap:12px; align-items:flex-start; padding:12px 14px; border:1px solid var(--line); border-radius:12px; cursor:pointer; text-transform:none; letter-spacing:0; font-size:14px; color:var(--bone); margin:0; }
+  .vshow label:has(input:checked) { border-color:var(--red); background:rgba(229,72,77,.07); }
+  .vshow input { width:auto; margin-top:3px; accent-color:var(--red); }
+  .vshow small { display:block; color:var(--steel); font-size:12px; margin-top:2px; line-height:1.45; }
+  .vbox { border:1px solid var(--red); border-radius:12px; padding:12px 14px; font-size:13px; color:var(--steel); }
+  .vbox .vn { color:var(--bone); font-weight:800; font-size:17px; text-transform:uppercase; }
+  .vbox .vt { color:var(--bone); font-weight:700; } .vbox .vm { color:var(--red); font-weight:700; margin-top:4px; }
+  .vbox .vk { font-size:10px; letter-spacing:.2em; color:var(--red); text-transform:uppercase; }
   .sgroup { background:var(--coal); border:1px solid var(--line); border-radius:14px; margin-bottom:10px; }
   .sgroup[open] { border-color:var(--steel); }
   .sgroup.changed { border-color:var(--amber); }
@@ -352,24 +383,43 @@
    <section class="pane" data-pane="site" role="tabpanel" hidden>
         <form id="siteform" novalidate>
       <div class="sintro">
-        <b>How it works</b>
-        <ol><li>Open a part of the home page below.</li><li>Change the words.</li><li>Press <b>Save</b>. The site updates within a minute.</li></ol>
-        <p>Nothing changes on the site until you save. A box left empty shows nothing on the page.</p>
+        <b>What do you want to change?</b>
+        <div class="sjobs">
+          <button type="button" class="ghost" data-job="event" data-focus="pst-up">🖼 Change the poster</button>
+          <button type="button" class="ghost" data-job="venue" data-focus="sf-venueName">📍 Add or change the venue</button>
+          <button type="button" class="ghost" data-job="event" data-focus="sf-eventDate">📅 Event name, date or text</button>
+          <button type="button" class="ghost" data-job="sales" data-focus="st-closed">🎟 Open or close ticket sales</button>
+          <button type="button" class="ghost" data-job="top" data-focus="st-to">⏳ The countdown</button>
+          <button type="button" class="ghost" data-job="story" data-focus="sf-storyTitle">✍️ Other words on the site</button>
+        </div>
+        <p>Change the boxes, then press <b>Save</b> at the bottom. The site updates within a minute. Nothing changes until you save (poster uploads save on their own).</p>
       </div>
       <details class="sgroup" data-g="event" open>
-        <summary><span class="sg-n">1</span><span class="sg-t"><b>The next event (Act 1)</b><small>The section with the poster, just under the countdown</small></span><span class="sg-state"></span><span class="sg-chev" aria-hidden="true"></span></summary>
+        <summary><span class="sg-n">1</span><span class="sg-t"><b>The next event</b><small>Name, date, words, button and poster, just under the countdown</small></span><span class="sg-state"></span><span class="sg-chev" aria-hidden="true"></span></summary>
         <div class="sg-body">
         <label class="sw-row"><input type="checkbox" data-sw="showEvent"> <span>Show this section on the home page</span></label>
+        <div class="evprev" aria-hidden="true">
+          <div class="ep-tag">Preview: how it looks on the home page</div>
+          <div class="ep-in">
+            <div class="ep-poster"><img id="ep-img" alt=""></div>
+            <div class="ep-body">
+              <div class="ep-k" id="ep-k"></div><div class="ep-n" id="ep-n"></div>
+              <div class="ep-w"><span id="ep-d"></span><i>·</i><span id="ep-p"></span></div>
+              <div class="ep-t" id="ep-t"></div>
+              <div class="ep-v" id="ep-v"></div><div class="ep-note" id="ep-note"></div>
+              <span class="ep-b" id="ep-b"></span>
+            </div>
+          </div>
+        </div>
+        <p class="sg-sub">Name and date</p>
         <div class="grid2">
-          <div><label for="sf-eventName">Event name</label><input id="sf-eventName" data-k="eventName" maxlength="40"><p class="hint">Also used in the menu and in “Night 20 of 137 until Act 1”.</p></div>
-          <div><label for="sf-eventKicker">Small red line above the name</label><input id="sf-eventKicker" data-k="eventKicker" maxlength="40"></div>
-          <div><label for="sf-eventDate">Date, as people should read it</label><input id="sf-eventDate" data-k="eventDate" maxlength="60"><p class="hint">For example: Saturday 17 April 2027</p></div>
-          <div><label for="sf-eventPlace">Place</label><input id="sf-eventPlace" data-k="eventPlace" maxlength="60"></div>
-          <div class="full"><label for="sf-eventText">About the event</label><textarea id="sf-eventText" data-k="eventText" maxlength="700" rows="4"></textarea><p class="hint">Each new line becomes its own paragraph.</p></div>
-          <div class="full"><label for="sf-eventNote">Small note under the text</label><input id="sf-eventNote" data-k="eventNote" maxlength="200"></div>
-          <div><label for="sf-eventButton">Button text</label><input id="sf-eventButton" data-k="eventButton" maxlength="30"></div>
-          <div class="full"><label for="sf-eventLink">Where the button goes</label><input id="sf-eventLink" data-k="eventLink" maxlength="200" inputmode="url" placeholder="https://… or /page/"><p class="hint">/act1/ is the ticket page. Leave it unless tickets are sold somewhere else.</p></div>
-          <div class="full"><span class="lbl">Poster picture</span>
+          <div><label for="sf-eventName">Event name</label><input id="sf-eventName" data-k="eventName" maxlength="40" placeholder="Act 1"><p class="hint">Also used in the menu and in “Night 20 of 137 until Act 1”.</p></div>
+          <div><label for="sf-eventDate">Date, as people should read it</label><input id="sf-eventDate" data-k="eventDate" maxlength="60" placeholder="Saturday 17 April 2027"></div>
+          <div><label for="sf-eventPlace">City or area</label><input id="sf-eventPlace" data-k="eventPlace" maxlength="60" placeholder="Nairobi"><p class="hint">Just the city. The exact venue goes in part 2, Venue.</p></div>
+        </div>
+        <p class="sg-sub">Poster</p>
+        <div class="grid2">
+          <div class="full">
             <div class="pst">
               <div class="pst-img"><img id="pst-img" alt=""><span id="pst-none">No poster: the home page shows the event without one</span></div>
               <div class="pst-side">
@@ -380,15 +430,57 @@
                 <p class="hint" id="pst-msg">Upload a JPEG, PNG or WebP. It goes on the home page straight away (within a minute). Tall pictures (4:5, like 1080×1350) look best.</p>
               </div>
             </div>
-            <details class="pst-link"><summary>Or use a picture link</summary><label for="sf-posterImage" class="sr">Poster picture link</label><input id="sf-posterImage" data-k="posterImage" maxlength="300" inputmode="url" placeholder="https://… or /page/"><p class="hint">Paste a picture link and press Save. Empty this box and save to hide the poster.</p></details>
           </div>
+        </div>
+        <p class="sg-sub">Words</p>
+        <div class="grid2">
+          <div class="full"><label for="sf-eventText">About the event</label><textarea id="sf-eventText" data-k="eventText" maxlength="700" rows="3"></textarea><p class="hint">Each new line becomes its own paragraph.</p></div>
+          <div class="full"><label for="sf-eventNote">Small note under the text</label><input id="sf-eventNote" data-k="eventNote" maxlength="200"><p class="hint">Hidden by itself once the venue is shown to everyone (the venue takes its place).</p></div>
+          <div><label for="sf-eventButton">Button text</label><input id="sf-eventButton" data-k="eventButton" maxlength="30" placeholder="Get tickets"></div>
+        </div>
+        <details class="smore"><summary>More options (you rarely need these)</summary>
+        <div class="grid2">
+          <div><label for="sf-eventKicker">Small red line above the name</label><input id="sf-eventKicker" data-k="eventKicker" maxlength="40"></div>
+          <div class="full"><label for="sf-eventLink">Where the button and poster go</label><input id="sf-eventLink" data-k="eventLink" maxlength="200" inputmode="url" placeholder="https://… or /page/"><p class="hint">/act1/ is the ticket page. Leave it unless tickets are sold somewhere else.</p></div>
+          <div class="full"><label for="sf-posterImage">Poster picture link</label><input id="sf-posterImage" data-k="posterImage" maxlength="300" inputmode="url" placeholder="https://… or /page/"><p class="hint">Filled in for you when you upload. Or paste a picture link here and press Save.</p></div>
           <div class="full"><label for="sf-posterAlt">Describe the poster in words</label><input id="sf-posterAlt" data-k="posterAlt" maxlength="200"><p class="hint">For people who can&#x27;t see pictures (screen readers).</p></div>
         </div>
+        </details>
         <a class="sg-view" href="/#act1" target="_blank" rel="noopener">See this part on the home page ↗</a>
         </div>
       </details>
+      <details class="sgroup" data-g="venue">
+        <summary><span class="sg-n">2</span><span class="sg-t"><b>Venue</b><small>Where the event is, and who can see it</small></span><span class="sg-state"></span><span class="sg-chev" aria-hidden="true"></span></summary>
+        <div class="sg-body">
+        <div class="grid2">
+          <div><label for="sf-venueName">Venue name</label><input id="sf-venueName" data-k="venueName" maxlength="80" placeholder="e.g. The Alchemist"></div>
+          <div><label for="sf-venueTime">Time</label><input id="sf-venueTime" data-k="venueTime" maxlength="60" placeholder="e.g. Doors open 8 PM till late"></div>
+          <div class="full"><label for="sf-venueAddress">Address or area</label><input id="sf-venueAddress" data-k="venueAddress" maxlength="160" placeholder="e.g. Parklands Road, Westlands, Nairobi"></div>
+          <div class="full"><label for="sf-venueMap">Google Maps link (optional)</label><input id="sf-venueMap" data-k="venueMap" maxlength="300" inputmode="url" placeholder="https://maps.app.goo.gl/…"><p class="hint">In Google Maps, find the place, press Share, copy the link and paste it here. People get an “Open in Maps” button.</p></div>
+          <div class="full"><label for="sf-venueNote">Anything else (optional)</label><input id="sf-venueNote" data-k="venueNote" maxlength="200" placeholder="e.g. Parking at the back. Bring your ID."></div>
+        </div>
+        <p class="sg-sub">Who can see the venue?</p>
+        <input type="hidden" id="sf-venueShow" data-k="venueShow">
+        <div class="vshow" role="radiogroup" aria-label="Who can see the venue">
+          <label><input type="radio" name="vshow" value="hidden"><span><b>Nobody yet</b><small>Keep it secret. The site says the venue is announced to ticket holders first.</small></span></label>
+          <label><input type="radio" name="vshow" value="holders"><span><b>Only people with tickets</b><small>Shows in “My tickets” on the ticket page and in new ticket emails. Not on the home page.</small></span></label>
+          <label><input type="radio" name="vshow" value="everyone"><span><b>Everyone</b><small>Also on the home page and at the top of the ticket page.</small></span></label>
+        </div>
+        <div class="vprev" id="vprev" hidden><div class="ep-tag">Preview</div><div id="vprev-in"></div></div>
+        <a class="sg-view" href="/act1/#mine" target="_blank" rel="noopener">See the ticket page ↗</a>
+        </div>
+      </details>
+      <details class="sgroup" data-g="sales">
+        <summary><span class="sg-n">3</span><span class="sg-t"><b>Ticket sales: open or closed</b><small>Stops or starts payments on the ticket page</small></span><span class="sg-state"></span><span class="sg-chev" aria-hidden="true"></span></summary>
+        <div class="sg-body">
+        <label class="sw-row danger"><input type="checkbox" id="st-closed"> <span>Close ticket sales</span></label>
+        <p class="hint">Closing stops new payments straight away. People already paying still get their tickets, and the door scanner and “find my tickets” keep working.</p>
+        <div class="grid2"><div class="full"><label for="st-closedmsg">Message on the ticket page while sales are closed</label><input id="st-closedmsg" maxlength="200"></div></div>
+        <a class="sg-view" href="/act1/" target="_blank" rel="noopener">See the ticket page ↗</a>
+        </div>
+      </details>
       <details class="sgroup" data-g="top">
-        <summary><span class="sg-n">2</span><span class="sg-t"><b>Countdown and top of the page</b><small>The first thing people see: headline, countdown and button</small></span><span class="sg-state"></span><span class="sg-chev" aria-hidden="true"></span></summary>
+        <summary><span class="sg-n">4</span><span class="sg-t"><b>Countdown and top of the page</b><small>The first thing people see: headline, countdown and button</small></span><span class="sg-state"></span><span class="sg-chev" aria-hidden="true"></span></summary>
         <div class="sg-body">
         <div class="grid2">
           <div class="full"><label for="st-to">The countdown ends at (Nairobi time)</label><input id="st-to" type="datetime-local" required><p class="hint">Usually the moment the event starts.</p></div>
@@ -403,17 +495,8 @@
         <a class="sg-view" href="/" target="_blank" rel="noopener">See this part on the home page ↗</a>
         </div>
       </details>
-      <details class="sgroup" data-g="sales">
-        <summary><span class="sg-n">3</span><span class="sg-t"><b>Ticket sales on/off</b><small>Stops or starts payments on the ticket page</small></span><span class="sg-state"></span><span class="sg-chev" aria-hidden="true"></span></summary>
-        <div class="sg-body">
-        <label class="sw-row danger"><input type="checkbox" id="st-closed"> <span>Close ticket sales</span></label>
-        <p class="hint">Closing stops new payments straight away. People already paying still get their tickets, and the door scanner and “find my tickets” keep working.</p>
-        <div class="grid2"><div class="full"><label for="st-closedmsg">Message on the ticket page while sales are closed</label><input id="st-closedmsg" maxlength="200"></div></div>
-        <a class="sg-view" href="/act1/" target="_blank" rel="noopener">See this part on the home page ↗</a>
-        </div>
-      </details>
       <details class="sgroup" data-g="story">
-        <summary><span class="sg-n">4</span><span class="sg-t"><b>Our story</b><small>The “Every night carries a reason” section</small></span><span class="sg-state"></span><span class="sg-chev" aria-hidden="true"></span></summary>
+        <summary><span class="sg-n">5</span><span class="sg-t"><b>Our story</b><small>The “Every night carries a reason” section</small></span><span class="sg-state"></span><span class="sg-chev" aria-hidden="true"></span></summary>
         <div class="sg-body">
         <label class="sw-row"><input type="checkbox" data-sw="showStory"> <span>Show the story and the three facts</span></label>
         <div class="grid2">
@@ -435,7 +518,7 @@
         </div>
       </details>
       <details class="sgroup" data-g="join">
-        <summary><span class="sg-n">5</span><span class="sg-t"><b>Newsletter sign-up</b><small>The “Claim your star” email box</small></span><span class="sg-state"></span><span class="sg-chev" aria-hidden="true"></span></summary>
+        <summary><span class="sg-n">6</span><span class="sg-t"><b>Newsletter sign-up</b><small>The “Claim your star” email box</small></span><span class="sg-state"></span><span class="sg-chev" aria-hidden="true"></span></summary>
         <div class="sg-body">
         <label class="sw-row"><input type="checkbox" data-sw="showJoin"> <span>Show the newsletter sign-up</span></label>
         <div class="grid2">
@@ -448,7 +531,7 @@
         </div>
       </details>
       <details class="sgroup" data-g="footer">
-        <summary><span class="sg-n">6</span><span class="sg-t"><b>Bottom of the page</b><small>The footer and the Instagram link</small></span><span class="sg-state"></span><span class="sg-chev" aria-hidden="true"></span></summary>
+        <summary><span class="sg-n">7</span><span class="sg-t"><b>Bottom of the page</b><small>The footer and the Instagram link</small></span><span class="sg-state"></span><span class="sg-chev" aria-hidden="true"></span></summary>
         <div class="sg-body">
         <div class="grid2">
           <div><label for="sf-footerTagline">Line under the NOCTRA logo</label><input id="sf-footerTagline" data-k="footerTagline" maxlength="120"></div>
@@ -459,7 +542,7 @@
         </div>
       </details>
       <details class="sgroup" data-g="seo">
-        <summary><span class="sg-n">7</span><span class="sg-t"><b>Google and the browser tab</b><small>How the site looks in Google, in the tab and when the link is shared</small></span><span class="sg-state"></span><span class="sg-chev" aria-hidden="true"></span></summary>
+        <summary><span class="sg-n">8</span><span class="sg-t"><b>Google and the browser tab</b><small>How the site looks in Google, in the tab and when the link is shared</small></span><span class="sg-state"></span><span class="sg-chev" aria-hidden="true"></span></summary>
         <div class="sg-body">
         <div class="grid2">
           <div class="full"><label for="sf-pageTitle">Title in the browser tab and Google</label><input id="sf-pageTitle" data-k="pageTitle" maxlength="80"></div>
@@ -1569,7 +1652,7 @@
     document.querySelectorAll("#siteform [data-k]").forEach(el => el.value = st[el.dataset.k] == null ? "" : st[el.dataset.k]);
     document.querySelectorAll("#siteform [data-sw]").forEach(el => el.checked = st[el.dataset.sw] !== false);
     $("st-info").textContent = st.updatedAt ? "Last saved " + when(st.updatedAt) + (st.updatedBy ? " by " + st.updatedBy : "") : "Not changed yet: the site uses its starting settings.";
-    $("stmsg").textContent = ""; siteDirty = false; siteState(); posterShow();
+    $("stmsg").textContent = ""; siteDirty = false; siteState(); posterShow(); sitePreview();
     const b = $("b-site"); b.className = st.ticketsClosed ? "alert" : ""; b.textContent = st.ticketsClosed ? "!" : ""; b.title = st.ticketsClosed ? "Ticket sales are closed" : "";
   }
   // What is different from the saved settings: counted in the save bar, and each part of the page says if it has edits
@@ -1594,6 +1677,7 @@
       g.classList.toggle("changed", edited);
       let text = "", cls = "";
       if (edited) { text = "Edited, not saved"; cls = "edit"; }
+      else if (id === "venue") { const vs = $("sf-venueShow").value || "hidden"; text = { hidden: "Secret", holders: "Ticket holders", everyone: "Everyone" }[vs]; cls = vs === "hidden" ? "off" : "on"; }
       else if (id === "sales") { const closed = $("st-closed").checked; text = closed ? "Sales closed" : "Selling"; cls = closed ? "closed" : "on"; }
       else if (SWITCH_OF[id]) { const on = g.querySelector('[data-sw="' + SWITCH_OF[id] + '"]').checked; text = id === "top" ? "" : on ? "Showing" : "Hidden"; cls = on ? "on" : "off"; }
       b.textContent = text; b.className = "sg-state " + cls;
@@ -1619,6 +1703,47 @@
     $("st-dirty").textContent = "Saved. The home page shows it within a minute.";
   });
 
+  // ---------- Site tab: quick jobs, the live preview and the venue ----------
+  document.querySelectorAll(".sjobs [data-job]").forEach(b => b.onclick = () => {
+    const g = document.querySelector('#siteform .sgroup[data-g="' + b.dataset.job + '"]');
+    g.open = true; g.scrollIntoView({ behavior: "smooth", block: "start" });
+    const f = $(b.dataset.focus); if (f) setTimeout(() => f.focus({ preventScroll: true }), 400);
+  });
+  const sv = k => { const e = document.querySelector('#siteform [data-k="' + k + '"]'); return e ? e.value.trim() : ""; };
+  const venueNow = () => ({ name: sv("venueName"), address: sv("venueAddress"), time: sv("venueTime"), map: sv("venueMap"), note: sv("venueNote") });
+  function venueBox(v, kicker) {
+    const box = el("div", "vbox"), add = (c, t) => { if (t) box.appendChild(el("div", c, t)); };
+    add("vk", kicker); add("vn", v.name || "Venue name"); add("va", v.address); add("vt", v.time); add("vo", v.note);
+    if (/^https:\/\//.test(v.map)) add("vm", "Open in Maps →");
+    return box;
+  }
+  function sitePreview() {
+    if (!data.site) return;
+    const show = sv("venueShow") || "hidden", v = venueNow();
+    document.querySelectorAll('.vshow input[name="vshow"]').forEach(r => r.checked = r.value === show);
+    // the event preview
+    $("ep-k").textContent = sv("eventKicker"); $("ep-n").textContent = sv("eventName") || "Event name";
+    $("ep-d").textContent = sv("eventDate"); $("ep-p").textContent = sv("eventPlace");
+    $("ep-t").textContent = sv("eventText").split("\n")[0];
+    const pub = show === "everyone" && v.name;
+    $("ep-v").replaceChildren(...(pub ? [el("b", null, "The venue: " + v.name), document.createTextNode(v.time ? " · " + v.time : "")] : []));
+    $("ep-v").hidden = !pub; $("ep-note").textContent = sv("eventNote"); $("ep-note").hidden = !!pub || !sv("eventNote");
+    $("ep-b").textContent = sv("eventButton") || "Get tickets";
+    const img = sv("posterImage"); document.querySelector(".ep-in").classList.toggle("np", !img);
+    if (img && $("ep-img").getAttribute("src") !== img) $("ep-img").src = img;
+    document.querySelector(".evprev").classList.toggle("off", !document.querySelector('[data-sw="showEvent"]').checked);
+    // the venue preview
+    $("vprev").hidden = !v.name && show === "hidden";
+    $("vprev-in").replaceChildren(show === "hidden"
+      ? el("div", "hint", "Nobody sees the venue yet. When you're ready, choose who can see it above and press Save.")
+      : venueBox(v, show === "everyone" ? "The venue · on the home page and ticket page" : "The venue · only for ticket holders"));
+  }
+  document.querySelectorAll('.vshow input[name="vshow"]').forEach(r => r.onchange = () => {
+    $("sf-venueShow").value = r.value; siteDirty = true; $("stmsg").textContent = ""; siteState(); sitePreview();
+  });
+  $("siteform").addEventListener("input", sitePreview);
+  $("siteform").addEventListener("change", sitePreview);
+
   // ---------- the poster picture (Site tab) ----------
   // Uploading saves at once, on its own: other unsaved edits on the Site tab stay as they are.
   function posterShow() {
@@ -1634,7 +1759,7 @@
     ["pst-up", "pst-orig", "pst-off"].forEach(id => $(id).disabled = false);
     if (!r.ok) { $("pst-msg").textContent = d.error || "Didn't save. Try again."; return toast(d.error || "Didn't save."); }
     data.site.posterImage = d.site.posterImage; data.site.updatedAt = d.site.updatedAt; data.site.updatedBy = d.site.updatedBy;
-    $("sf-posterImage").value = d.site.posterImage; posterShow(); siteState();
+    $("sf-posterImage").value = d.site.posterImage; posterShow(); siteState(); sitePreview();
     $("pst-msg").textContent = done; toast(done);
   }
   $("pst-up").onclick = () => $("pst-file").click();
@@ -1660,7 +1785,7 @@
   async function posterOff() {
     const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify({ action: "site", posterImage: "" }) });
     if (!r.ok) return toast(d.error || "Didn't save.");
-    data.site.posterImage = ""; $("sf-posterImage").value = ""; posterShow(); siteState();
+    data.site.posterImage = ""; $("sf-posterImage").value = ""; posterShow(); siteState(); sitePreview();
     $("pst-msg").textContent = "The poster is hidden on the home page."; toast("The poster is hidden on the home page.");
   }
 
