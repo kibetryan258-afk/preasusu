@@ -6,7 +6,7 @@ import { MAX_QTY, json, readJson, save, tierOfCode, isCrewCode, readCrew, crewSc
 import { limited, hit, dbConfigured } from "./_db.js";
 import { mailConfigured } from "./_mail.js";
 import { addNotify, addNews } from "./_notify.js";
-import { transferStart, transferConfirm } from "./_transfer.js";
+import { transferStart, transferConfirm, ticketStates } from "./_transfer.js";
 import { eventIcs } from "./_ics.js";
 import { SITE } from "./_mail.js";
 
@@ -101,6 +101,8 @@ export async function POST(req) {
       await resendByEmail(email);
       return json({ ok: true });
     }
+    // "My tickets" on someone's phone: which of its saved tickets were upgraded, transferred, used or cancelled.
+    if (body.action === "mine") return json({ tickets: await ticketStates(body.codes) });
     // Passing a ticket to someone else (see _transfer.js)
     if (body.action === "transfer" || body.action === "transfer_confirm") {
       const ip = String(req.headers.get("x-forwarded-for") || "local").split(",")[0].trim().slice(0, 64);

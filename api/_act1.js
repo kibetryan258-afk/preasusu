@@ -608,7 +608,7 @@ export async function resendByEmail(email) {
 }
 
 export async function findByRef(ref, email) {
-  if (!/^ACT1-[A-Za-z0-9-]{6,40}$/.test(String(ref || ""))) return null;
+  if (!/^(ACT1|COMP)-[A-Za-z0-9-]{6,40}$/.test(String(ref || ""))) return null;
   const rec = await readJson(`act1/refs/${ref}.json`);
   if (!rec || rec.status !== "done") return null;
   // The buyer sees the whole order; someone a ticket was given to (admin "Edit ticket") sees only theirs.

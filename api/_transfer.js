@@ -30,6 +30,35 @@ async function ticketFor(code) {
   return { c, tier, t, rec, cfg };
 }
 
+// What became of the tickets saved on someone's phone: { code: { state, ... } }.
+//   ok        still good (with usedAt once it's been scanned)
+//   changed   staff moved it to another type: the new code and type, and up: true when it's a dearer one
+//   passed    transferred to someone else (their new code is never given out here)
+//   cancelled
+// A change can be followed by another one, so it walks along until it reaches the ticket that counts now.
+export async function ticketStates(codes) {
+  const cfg = await loadSettings(), out = {};
+  const list = [...new Set((Array.isArray(codes) ? codes : []).map(c => String(c || "").toUpperCase().trim()))].slice(0, 50);
+  await Promise.all(list.map(async first => {
+    const from = tierOfCode(first, cfg);
+    if (!from) return;
+    let c = first, tier = from;
+    for (let i = 0; i < 8; i++) {
+      const v = await readJson(`act1/void/${tier}/${c}.json`);
+      if (!v) break;
+      if (v.passed) { out[first] = { state: "passed" }; return; }
+      const nextTier = v.movedTo && tierOfCode(v.movedTo, cfg);
+      if (!nextTier) { out[first] = { state: "cancelled" }; return; }
+      c = v.movedTo; tier = nextTier;
+    }
+    const [t, used] = await Promise.all([readJson(`act1/tickets/${tier}/${c}.json`), readJson(`act1/used/${c}.json`)]);
+    if (!t) return; // not known here: the phone keeps what it has
+    out[first] = { state: c === first ? "ok" : "changed", tier, tierName: cfg.tiers[tier].name, usedAt: used ? used.at : null,
+      ...(c === first ? {} : { code: c, from: cfg.tiers[from].name, up: cfg.tiers[tier].price > cfg.tiers[from].price }) };
+  }));
+  return out;
+}
+
 export async function transferStart(b, ip) {
   const name = clean(b.name, 80), email = clean(b.email, 120).toLowerCase();
   if (name.length < 2) return [{ error: "Enter the name of the person getting the ticket." }, 400];

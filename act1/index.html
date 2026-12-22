@@ -236,6 +236,7 @@
   .ticket .r { padding:20px 22px; border-left:2px dashed var(--line); display:flex; flex-direction:column; justify-content:center; align-items:center; gap:6px; min-width:150px; }
   .ticket .k { font-size:11px; letter-spacing:.22em; text-transform:uppercase; color:var(--steel); }
   .ticket .t { font-weight:900; font-stretch:125%; font-size:22px; letter-spacing:.06em; }
+  .ticket .upg { display:inline-block; margin-top:8px; padding:4px 10px; border:1px solid rgba(229,72,77,.6); border-radius:999px; color:var(--red); font-size:11px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; }
   .ticket .code { font-family:ui-monospace, Menlo, Consolas, monospace; font-size:20px; font-weight:700; letter-spacing:.08em; color:#fff; }
   .ticket .tst { color:#f1cf86; font-weight:700; font-size:12px; letter-spacing:.2em; }
   .ticket .used { color:#ff8f92; font-weight:700; }
@@ -952,7 +953,9 @@
     const img = el.querySelector(".qr"), src = qrSrc(t.code);
     if (src) { img.src = src; img.alt = "QR code for ticket " + t.code; } else img.remove();
     const f = el.querySelector(".flag");
-    if (usedAt) { el.classList.add("is-used"); f.className = "used"; f.textContent = "Used " + new Date(usedAt).toLocaleString("en-KE", { timeZone: "Africa/Nairobi", dateStyle: "medium", timeStyle: "short" }); }
+    if (t.was) { const w = document.createElement("div"); w.className = "upg"; w.textContent = (t.up ? "✦ Upgraded from " : "✦ Changed from ") + t.was; el.querySelector(".t").after(w); }
+    if (t.off) { el.classList.add("is-used"); f.className = "used"; f.textContent = "Cancelled"; }
+    else if (usedAt) { el.classList.add("is-used"); f.className = "used"; f.textContent = "Used " + new Date(usedAt).toLocaleString("en-KE", { timeZone: "Africa/Nairobi", dateStyle: "medium", timeStyle: "short" }); }
     else {
       if (t.test) { f.className = "tst"; f.textContent = "TEST TICKET"; }
       const b = document.createElement("button"); b.type = "button"; b.className = "pass"; b.textContent = "Transfer to someone else"; b.onclick = () => openTransfer(t.code); el.querySelector(".l").appendChild(b);
@@ -1010,11 +1013,36 @@
   function showMine(fresh) {
     const list = stored(), box = $("mylist");
     box.textContent = "";
-    list.forEach(t => box.appendChild(ticketEl(t)));
+    list.forEach(t => box.appendChild(ticketEl(t, t.used)));
     holderVenue(); nextUp();
     $("minesub").textContent = list.length ? "Show the QR code at the door. Each one lets one person in once. Screenshot it if you like." : "Tickets you buy on this phone show up here, each with a QR code for the door.";
   }
   showMine();
+
+  // Keeps "My tickets" true: a ticket staff upgraded swaps to its new QR code by itself, a transferred one goes,
+  // and used or cancelled ones say so. Runs when the page opens and when someone comes back to it.
+  let mineAt = 0;
+  async function refreshMine() {
+    const had = stored(); if (!had.length || Date.now() - mineAt < 15e3) return;
+    mineAt = Date.now();
+    let s;
+    try { const r = await fetch("/api/tickets", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "mine", codes: had.map(t => t.code) }) }); if (!r.ok) return; s = (await r.json()).tickets || {}; } catch { return; } // offline: keep what's here
+    const now = stored(), seen = new Set(), next = []; let swapped = 0;
+    now.forEach(t => {
+      const x = s[t.code]; let n = t;
+      if (x && x.state === "passed") return;
+      if (x) { n = { ...t, used: x.usedAt || undefined, off: x.state === "cancelled" || undefined };
+        if (x.state === "changed") { swapped++; Object.assign(n, { code: x.code, tier: x.tier, tierName: x.tierName, was: t.was || x.from, up: x.up }); } }
+      const twin = next.find(o => o.code === n.code); // the new one may already be here from the email link
+      if (twin) { if (n.was) Object.assign(twin, { was: n.was, up: n.up }); return; }
+      next.push(n);
+    });
+    if (JSON.stringify(next) === JSON.stringify(now)) return;
+    store(next); showMine();
+    if (swapped) document.querySelectorAll(".qrfull").forEach(b => b.querySelector("button").click()); // never leave an old QR open
+  }
+  refreshMine();
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshMine(); });
 
   $("lookup").addEventListener("submit", async e => {
     e.preventDefault();
@@ -1095,7 +1123,7 @@
       if (!d.tickets.length) throw new Error("The tickets on this order were cancelled. Email noctranbo@gmail.com if that's wrong.");
       const ty = c => (d.types && d.types[c]) || { tier: d.tier, tierName: d.tierName };
       const add = d.tickets.filter(c => !have.has(c)).map(code => ({ code, tier: ty(code).tier, tierName: ty(code).tierName, name: d.name, test: d.test, at: Date.now() }));
-      store(add.concat(stored())); showMine();
+      store(add.concat(stored())); showMine(); mineAt = 0; refreshMine();
       m.textContent = "Found " + d.tickets.length + " ticket" + (d.tickets.length > 1 ? "s" : "") + ". They're above now.";
       return true;
     } catch (err) { m.className = "msg err"; m.textContent = err.message; return false; }
