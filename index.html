@@ -225,13 +225,24 @@
   /* Newsletter */
   .news { max-width: 600px; margin: 0 auto; text-align: center; }
   .news p { color: var(--steel); margin: 14px 0 26px; }
-  .news form { display: flex; }
-  .news input { flex: 1; min-width: 0; background: var(--coal); border: 1px solid var(--line2); border-right: none; color: var(--bone); padding: 15px 18px; font: inherit; }
-  .news button { background: var(--bone); color: var(--night); border: none; font: inherit; font-weight: 600; padding: 0 28px; cursor: pointer; }
-  .news button:hover { background: var(--brass); }
-  /* narrow phones: the email box above a full-width "Claim your star" button, so neither is squeezed */
-  @media (max-width: 480px) { .news form { flex-direction: column; } .news input { border-right: 1px solid var(--line2); border-bottom: none; } .news button { padding: 15px 18px; } }
-  #msg { margin-top: 14px; min-height: 1.5em; color: var(--brass); }
+  /* one rounded bar: the email box with the button inside it, like the rest of the site's controls */
+  .news form { display: flex; gap: 6px; max-width: 520px; margin: 0 auto; padding: 6px; background: rgba(29,32,40,.85); border: 1px solid var(--line2); border-radius: 14px; transition: border-color .2s, box-shadow .2s; }
+  .news form:focus-within { border-color: var(--steel); box-shadow: 0 0 0 4px rgba(140,149,166,.12); }
+  .news input { flex: 1; min-width: 0; background: none; border: none; outline: none; color: var(--bone); padding: 12px 14px; font: inherit; }
+  .news input::placeholder { color: var(--steel); opacity: .8; }
+  .news button { flex: none; background: var(--bone); color: var(--night); border: none; border-radius: 10px; font: inherit; font-weight: 700; padding: 0 24px; cursor: pointer; box-shadow: 0 3px 0 var(--brass); transition: transform .1s, box-shadow .1s; }
+  .news button:hover { transform: translateY(-1px); box-shadow: 0 4px 0 var(--brass); }
+  .news button:active { transform: translateY(3px); box-shadow: 0 0 0 var(--brass); }
+  .news button:disabled { opacity: .6; cursor: default; }
+  /* narrow phones: the email box above a full-width button, so neither is squeezed */
+  @media (max-width: 480px) { .news form { flex-direction: column; } .news input { text-align: center; } .news button { padding: 14px 18px; } }
+  /* the logo drawing beside this centred section: smaller and further out so it never sits under the words; off where there's no room */
+  #join .sec-logo { width: min(250px, 19vw); opacity: .34; }
+  #join .sec-logo.left { left: 2.5%; } #join .sec-logo.right { right: 2.5%; }
+  @media (max-width: 1100px) { #join .sec-logo { display: none; } }
+  #msg { margin-top: 14px; min-height: 1.5em; color: var(--steel); }
+  #msg.ok { color: var(--bone); } #msg.err { color: var(--brass); }
+  #msg a { color: var(--bone); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--brass); font-weight: 600; white-space: nowrap; }
 
   /* Footer */
   footer { padding: 72px 0 32px; color: var(--steel); }
@@ -926,9 +937,9 @@
     e.preventDefault();
     const msg = document.getElementById("msg"), sub = e.target.querySelector("button");
     const email = document.getElementById("email").value.trim();
-    if (!/^\S+@\S+\.\S+$/.test(email)) { msg.textContent = "Please enter a valid email address."; return; }
+    if (!/^\S+@\S+\.\S+$/.test(email)) { msg.className = "err"; msg.textContent = "Please enter a valid email address."; return; }
     sub.disabled = true;
-    msg.textContent = "Joining…";
+    msg.className = ""; msg.textContent = "Joining…";
     try {
       const res = await fetch("https://formsubmit.co/ajax/" + RECEIVING_EMAIL, {
         method: "POST",
@@ -940,12 +951,12 @@
       const had = !!myStar;
       if (!myStar) { myStar = { u: Math.random(), v: Math.random(), at: Date.now() }; try { localStorage.setItem(STAR_KEY, JSON.stringify(myStar)); } catch (x) {} }
       showMyStar(myStar);
-      msg.textContent = "You\u2019re on the list. " + (had ? "Your star is still in the sky above the countdown." : "Your star is now in the sky above the countdown.") + " ";
+      msg.className = "ok"; msg.textContent = "You\u2019re on the list. " + (had ? "Your star is still in the sky above the countdown." : "Your star is now in the sky above the countdown.") + " ";
       const see = document.createElement("a"); see.href = "#top"; see.textContent = "See your star"; msg.appendChild(see);
       see.addEventListener("click", ev => { ev.preventDefault(); window.scrollTo({ top: 0, behavior: REDUCE ? "auto" : "smooth" }); });   // the very top, so the header does not cover the star
       e.target.reset();
     } catch (err) {
-      msg.textContent = "Something went wrong. Please try again in a moment.";
+      msg.className = "err"; msg.textContent = "Something went wrong. Please try again in a moment.";
     }
     sub.disabled = false;
   });
