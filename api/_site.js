@@ -10,7 +10,7 @@ const PATH = "site/settings.json";
 export const TEXT_FIELDS = [
   // browser tab and search results
   ["pageTitle", "NOCTRA — Discipline in the Dark", 80],
-  ["pageDescription", "NOCTRA from Nairobi. Act 1 is on Saturday 17 April 2027: Early Bird tickets from KSh 1,000.", 220],
+  ["pageDescription", "NOCTRA from Nairobi. Act 1 is on Saturday 17 April 2027. Tickets from KSh {price}.", 220],
   // top of the page
   ["countdownLabel", "Counting down to Act 1", 60],
   ["headline", "Discipline in the dark.", 60],
@@ -26,7 +26,7 @@ export const TEXT_FIELDS = [
   ["eventName", "Act 1", 40],
   ["eventDate", "Saturday 17 April 2027", 60],
   ["eventPlace", "Nairobi", 60],
-  ["eventText", "One night in Nairobi. Early Bird tickets are KSh 1,000 while they last.", 700, "multi"],
+  ["eventText", "One night in Nairobi. Tickets from KSh {price}.", 700, "multi"],
   ["eventNote", "Venue and time are announced to ticket holders first.", 200],
   ["eventButton", "Get tickets", 30],
   ["eventLink", "/act1/", 200, "link"],
@@ -37,7 +37,7 @@ export const TEXT_FIELDS = [
   ["venueTime", "", 60],
   ["venueMap", "", 300, "link"],
   ["venueNote", "", 200],
-  ["posterAlt", "Act 1 poster: one night in Nairobi, Saturday 17 April 2027. Early Bird tickets KSh 1,000.", 200],
+  ["posterAlt", "Act 1 poster: one night in Nairobi, Saturday 17 April 2027.", 200],
   // the story
   ["storyKicker", "The reason", 40],
   ["storyTitle", "Every night carries a reason.", 80],
@@ -89,6 +89,26 @@ const plain = (s, n, multi) => {
 };
 const okLink = v => v === "" || /^\/(?!\/)[\w\-\/.#?=&%]*$/.test(v) || /^https:\/\/[^\s"'<>]+$/.test(v);
 
+const OLD_PRICE_LINES = [
+  ["pageDescription", "NOCTRA from Nairobi. Act 1 is on Saturday 17 April 2027: Early Bird tickets from KSh 1,000."],
+  ["eventText", "One night in Nairobi. Early Bird tickets are KSh 1,000 while they last."],
+  ["posterAlt", "Act 1 poster: one night in Nairobi, Saturday 17 April 2027. Early Bird tickets KSh 1,000."],
+];
+
+// {price} in any text becomes the cheapest ticket on sale. With no price to show (sold out, or it couldn't be
+// read) the sentence it sits in is left out, so the page never shows a wrong price or a bare {price}.
+export function fillPrice(text, price) {
+  if (typeof text !== "string" || !text.includes("{price}")) return text;
+  if (price > 0) return text.replaceAll("{price}", Number(price).toLocaleString("en-US"));
+  return text.split("\n").map(l => l.split(/(?<=[.!?])\s+/).filter(x => !x.includes("{price}")).join(" ")).filter(Boolean).join("\n");
+}
+// The cheapest single ticket on sale now, else the cheapest still to come; null when everything is sold out.
+export function fromPrice(tiers) {
+  const left = tiers.filter(t => (!t.custom || t.on) && t.left !== 0 && !(t.people > 1));
+  const pick = left.filter(t => t.open).length ? left.filter(t => t.open) : left.filter(t => t.waiting);
+  return pick.length ? Math.min(...pick.map(t => t.price)) : null;
+}
+
 export async function loadSite() {
   let s = null;
   try { s = await getDoc(PATH); } catch (e) { console.error("site settings read failed:", e && e.code, String((e && e.message) || e).slice(0, 200)); }
@@ -101,6 +121,8 @@ export async function loadSite() {
   if (out.countdownTo === "2027-04-16T21:00:00.000Z" || out.countdownTo === "2027-04-17T00:00:00+03:00") out.countdownTo = SITE_DEFAULTS.countdownTo;
   // The old built-in closed message said "check back soon"; the ticket page now asks for an email instead.
   if (out.closedMessage === "Ticket sales are closed right now. Check back soon.") out.closedMessage = SITE_DEFAULTS.closedMessage;
+  // The built-in lines used to have the Early Bird price typed in, which went wrong when the price changed: they use {price} now.
+  for (const [k, old] of OLD_PRICE_LINES) if (out[k] === old) out[k] = SITE_DEFAULTS[k];
   return out;
 }
 
@@ -150,9 +172,9 @@ export function venueOf(s, who) {
 }
 
 // What the public pages may see: everything except who saved it and when, and the venue only once it is for everyone.
-export const publicSite = s => {
+export const publicSite = (s, price = null) => {
   const out = { countdownTo: s.countdownTo, eventEndsAt: s.eventEndsAt || "", closedMessage: s.closedMessage, venue: venueOf(s, "everyone") };
-  for (const [k] of TEXT_FIELDS) if (!VENUE_KEYS.includes(k)) out[k] = s[k];
+  for (const [k] of TEXT_FIELDS) if (!VENUE_KEYS.includes(k)) out[k] = fillPrice(s[k], price);
   for (const [k] of SWITCHES) out[k] = s[k];
   return out;
 };

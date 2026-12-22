@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>NOCTRA — Discipline in the Dark</title>
-<meta name="description" content="NOCTRA from Nairobi. Act 1 is on Saturday 17 April 2027: Early Bird tickets from KSh 1,000.">
+<meta name="description" content="NOCTRA from Nairobi. Act 1 is on Saturday 17 April 2027. Tickets on the site.">
 <meta name="theme-color" content="#14161C">
 <script>
   // Always open at the top: no scroll restore on refresh/back, and no jump to a #section from the address
@@ -16,15 +16,15 @@
 </script>
 <meta property="og:type" content="website">
 <meta property="og:title" content="NOCTRA — Discipline in the Dark">
-<meta property="og:description" content="Counting down to Act 1: one night in Nairobi, Saturday 17 April 2027. Early Bird tickets KSh 1,000. Every event supports sickle cell awareness.">
+<meta property="og:description" content="Counting down to Act 1: one night in Nairobi, Saturday 17 April 2027. Every event supports sickle cell awareness.">
 <meta property="og:url" content="https://noctra-nbo.vercel.app/">
 <meta property="og:site_name" content="NOCTRA">
-<meta property="og:image" content="https://noctra-nbo.vercel.app/og-act1.jpg">
+<meta property="og:image" content="https://noctra-nbo.vercel.app/og-act1.jpg?v=2">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="NOCTRA Act 1 — one night in Nairobi, Saturday 17 April 2027. Early Bird tickets KSh 1,000.">
+<meta property="og:image:alt" content="NOCTRA Act 1 — one night in Nairobi, Saturday 17 April 2027.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="https://noctra-nbo.vercel.app/og-act1.jpg">
+<meta name="twitter:image" content="https://noctra-nbo.vercel.app/og-act1.jpg?v=2">
 <link rel="icon" type="image/png" href="icon-256.png">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -657,12 +657,12 @@
   <section class="section" id="act1" aria-label="The next event">
     <div class="wrap">
       <div class="event-grid">
-        <a class="event-poster" href="/act1/" data-site-href="eventLink"><img src="act1-poster.jpg" data-site-src="posterImage" data-site-alt="posterAlt" alt="Act 1 poster: one night in Nairobi, Saturday 17 April 2027. Early Bird tickets KSh 1,000." width="1080" height="1350" loading="lazy" decoding="async"></a>
+        <a class="event-poster" href="/act1/" data-site-href="eventLink"><img src="act1-poster.jpg" data-site-src="posterImage" data-site-alt="posterAlt" alt="Act 1 poster: one night in Nairobi, Saturday 17 April 2027." width="1080" height="1350" loading="lazy" decoding="async"></a>
         <div class="event-body">
           <p class="kicker" data-site="eventKicker">The next event</p>
           <h2 class="event-name" data-site="eventName">Act 1</h2>
           <p class="event-when"><span data-site="eventDate">Saturday 17 April 2027</span><span data-site="eventPlace">Nairobi</span></p>
-          <div data-site="eventText" data-multi><p>One night in Nairobi. Early Bird tickets are KSh 1,000 while they last.</p></div>
+          <div data-site="eventText" data-multi><p>One night in Nairobi.</p></div>
           <p class="event-note" data-site="eventNote">Venue and time are announced to ticket holders first.</p>
           <div class="event-venue" id="evvenue" hidden></div>
           <a class="btn" href="/act1/" data-site="eventButton" data-site-href="eventLink">Get tickets</a>
@@ -851,6 +851,8 @@
       if (has("instagramUrl") && /^https:\/\//.test(st.instagramUrl)) insta = st.instagramUrl;
       if (has("eventLink") && /^(\/(?!\/)|https:\/\/)/.test(st.eventLink)) eventLink = st.eventLink;
       salesClosed = !!st.ticketsClosed; venue = st.venue || null;
+      // while sales are closed nobody can buy, so the ticket buttons lead to "tell me when tickets open" instead
+      if (salesClosed) document.querySelectorAll('[data-site="heroButtonBold"], [data-site="eventButton"]').forEach(e => { e.textContent = "Get notified"; });
       endAt = Date.parse(st.eventEndsAt) || 0; state = state === "count" ? "count" : state + "*";   // redraw the doors-open words
       const to = forced === "soon" ? target : Date.parse(st.countdownTo);
       if (Number.isFinite(to) && to !== target) { target = to; NIGHTS = Math.max(1, Math.round((target - START) / DAY)); clearInterval(t); t = setInterval(tick, 1000); }

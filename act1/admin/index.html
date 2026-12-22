@@ -450,7 +450,7 @@
         </div>
         <p class="sg-sub">Words</p>
         <div class="grid2">
-          <div class="full"><label for="sf-eventText">About the event</label><textarea id="sf-eventText" data-k="eventText" maxlength="700" rows="3"></textarea><p class="hint">Each new line becomes its own paragraph.</p></div>
+          <div class="full"><label for="sf-eventText">About the event</label><textarea id="sf-eventText" data-k="eventText" maxlength="700" rows="3"></textarea><p class="hint">Each new line becomes its own paragraph. Write <b>{price}</b> and the page fills in your cheapest ticket on sale, so it is always right.</p></div>
           <div class="full"><label for="sf-eventNote">Small note under the text</label><input id="sf-eventNote" data-k="eventNote" maxlength="200"><p class="hint">Hidden by itself once the venue is shown to everyone (the venue takes its place).</p></div>
           <div><label for="sf-eventButton">Button text</label><input id="sf-eventButton" data-k="eventButton" maxlength="30" placeholder="Get tickets"></div>
         </div>
@@ -1783,7 +1783,8 @@
     // the event preview
     $("ep-k").textContent = sv("eventKicker"); $("ep-n").textContent = sv("eventName") || "Event name";
     $("ep-d").textContent = sv("eventDate"); $("ep-p").textContent = sv("eventPlace");
-    $("ep-t").textContent = sv("eventText").split("\n")[0];
+    const tl = ((data.summary || {}).tiers || []).filter(t => t.left !== 0 && !(t.people > 1) && (!t.custom || t.on)), on = tl.filter(t => t.open), pr = (on.length ? on : tl.filter(t => t.waiting)).map(t => t.price);
+    $("ep-t").textContent = sv("eventText").split("\n")[0].replaceAll("{price}", pr.length ? Math.min(...pr).toLocaleString("en-US") : "…");
     const pub = show === "everyone" && v.name;
     $("ep-v").replaceChildren(...(pub ? [el("b", null, "The venue: " + v.name), document.createTextNode(v.time ? " · " + v.time : "")] : []));
     $("ep-v").hidden = !pub; $("ep-note").textContent = sv("eventNote"); $("ep-note").hidden = !!pub || !sv("eventNote");
