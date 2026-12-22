@@ -13,6 +13,7 @@ import { mailConfigured, mailProviders, sendCrew, sendTest, sendStaffLink, sendT
 import { dbConfigured, PERMS, ALL_PERMS, cleanPerms, listStaff, getStaff, addStaff, setPerms, setDisabled, setPassword, removeStaff, newToken, INVITED, listRequests, getRequest, deleteRequest } from "./_db.js";
 import { loadSite, saveSite, savePoster, venueOf } from "./_site.js";
 import { loadMarketers, marketerAction, marketerStats } from "./_market.js";
+import { checkDatabase } from "./_check.js";
 import { listNotify, sendNotify, listNews, waitingCounts } from "./_notify.js";
 
 const codeOf = pathname => pathname.split("/").pop().replace(/\.json$/, "");
@@ -33,6 +34,7 @@ const NEEDS = {
   comp: "guests",
   settings: "settings", type_add: "settings", type_delete: "settings",
   crew_add: "crew", crew_revoke: "crew", crew_restore: "crew", crew_email: "crew", crew_email_many: "crew", crew_staff: "crew",
+  db_check: "staff",
   mail_test: "settings",
   site: "site", site_poster: "site", notify_send: "site",
   mk_add: "settings", mk_edit: "settings", mk_remove: "settings", mk_reward: "settings", mk_newkey: "settings",
@@ -183,6 +185,7 @@ export async function POST(req) {
     if (b.action === "crew_email_many") return json(...await crewEmailMany(b));
     // Uses the staff list, so it needs that access as well as Crew passes.
     if (b.action === "crew_staff") return can(me, "staff") ? json(...await crewStaff(b)) : json({ error: "Your login doesn't have " + PERMS.staff + " access." }, 403);
+    if (b.action === "db_check") return dbConfigured() ? json(await checkDatabase()) : json({ error: "The database isn't set up." }, 503);
     if (b.action === "mail_test") return json(...await mailTest(b));
     if (b.action === "crew_revoke" || b.action === "crew_restore") {
       if (!isCrewCode(b.code)) return json({ error: "Not a crew pass code." }, 400);

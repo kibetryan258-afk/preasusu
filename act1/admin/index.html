@@ -195,6 +195,13 @@
   .lu-table th, .lu-table td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); }
   .lu-table td.ok { color:#7ee2a0; font-weight:700; }
   @media (max-width:640px) { .lu-card { grid-template-columns:90px 1fr; gap:10px; } }
+  .stafftools { display:flex; gap:10px; flex-wrap:wrap; margin-top:14px; }
+  .ta-row { display:grid; grid-template-columns:auto 1fr 150px; gap:4px 12px; align-items:center; padding:10px 2px; border-bottom:1px solid var(--line); }
+  .ta-row > input[type=checkbox] { width:20px; height:20px; margin:0; accent-color:var(--red); }
+  .ta-row label { margin:0; font-size:14px; letter-spacing:0; text-transform:none; color:var(--bone); overflow-wrap:anywhere; } .ta-row label small { display:block; font-size:12px; color:var(--steel); }
+  .ta-row .ta-st { grid-column:2 / -1; font-size:12px; color:var(--steel); } .ta-row .ta-st:empty { display:none; } .ta-st.ok { color:#7ee2a0 !important; } .ta-st.err { color:#ff8f92 !important; }
+  .ck { padding:10px 2px; border-bottom:1px solid var(--line); font-size:14px; } .ck b { display:block; } .ck span { font-size:13px; color:var(--steel); } .ck ul { margin:6px 0 0; padding-left:18px; font-size:13px; overflow-wrap:anywhere; }
+  .ck b::before { content:"✓ "; color:#7ee2a0; } .ck.warn b::before { content:"! "; color:#f1cf86; } .ck.bad b::before { content:"✕ "; color:#ff8f92; }
   .drow { display:flex; gap:10px; margin-top:16px; justify-content:flex-end; flex-wrap:wrap; }
   .codes { font:700 16px ui-monospace, Menlo, Consolas, monospace; letter-spacing:.08em; background:var(--night); border-radius:10px; padding:12px; margin-top:10px; white-space:pre-wrap; }
   #toast { position:fixed; left:50%; bottom:22px; transform:translateX(-50%); background:var(--bone); color:var(--night); font-weight:600; font-size:14px; padding:11px 16px; border-radius:10px; box-shadow:0 8px 30px rgba(0,0,0,.4); z-index:9; max-width:calc(100% - 30px); }
@@ -662,6 +669,7 @@
       <p class="count">People who filled in "Ask to join" on the staff login page. They can't log in until you approve them. Only approve people you know.</p>
       <div class="orders" id="joinlist"></div>
     </div>
+    <div class="stafftools"><button type="button" id="tagall" hidden>Send crew tags to everyone</button><button type="button" class="ghost" id="dbcheck">Check database</button></div>
     <p class="count" id="staffcount"></p>
     <div class="orders" id="stafflist"></div>
    </section>
@@ -787,6 +795,23 @@
     <p class="msg" id="fmsg"></p>
     <div class="drow"><button type="button" class="ghost" id="fclose">Cancel</button><button type="submit" id="fgo">Add login</button></div>
   </form>
+</dialog>
+
+<dialog id="tadlg">
+  <form id="taform" method="dialog" novalidate>
+    <h3>Send crew tags to everyone</h3>
+    <p class="count" id="ta-info"></p>
+    <div id="ta-rows"></div>
+    <p class="msg" id="ta-msg" role="status"></p>
+    <div class="drow"><button type="button" class="ghost" id="ta-close">Close</button><button type="submit" id="ta-go">Send</button></div>
+  </form>
+</dialog>
+
+<dialog id="ckdlg">
+  <h3>Database check</h3>
+  <p class="count" id="ck-sum" role="status"></p>
+  <div id="ck-rows"></div>
+  <div class="drow"><button type="button" class="ghost" id="ck-again">Check again</button><button type="button" id="ck-close">Close</button></div>
 </dialog>
 
 <dialog id="stagdlg">
@@ -1470,6 +1495,7 @@
     renderJoin();
     const box = $("stafflist"); box.textContent = "";
     $("addstaff").disabled = !data.logins;
+    $("tagall").hidden = !can("crew") || !(data.staff || []).some(u => !u.disabledAt); $("dbcheck").hidden = !data.logins;
     if (!data.logins) { $("staffcount").textContent = ""; box.appendChild(el("div", "card empty", "Staff logins aren't switched on. Add TURSO_DATABASE_URL and TURSO_AUTH_TOKEN in Vercel, then redeploy.")); return; }
     if (!data.staff) { $("staffcount").textContent = ""; box.appendChild(el("div", "card empty", "Couldn't load the staff list. Press Refresh in a minute.")); return; }
     const all = data.staff, on = all.filter(u => !u.disabledAt);
@@ -1523,9 +1549,67 @@
     $("st-title").textContent = "Crew tag for " + u.name; $("st-msg").textContent = "";
     $("st-info").textContent = t ? "Sends their tag (" + (t.role || "Crew") + ", " + t.code + ") to " + u.email + "." : "Makes their tag and emails it to " + u.email + ".";
     $("st-rolebox").hidden = !!t; $("st-role").required = !t;
-    $("st-role").value = accessName(u) === "Admin" ? "Admin" : accessName(u) === "Door" ? "Door" : "";
+    $("st-role").value = guessRole(u);
     stagHint(); $("stagdlg").showModal(); (t ? $("st-go") : $("st-role")).focus();
   }
+  // Everyone at once: a tick and a role per person, sent one after another so each shows its own result.
+  let taRows = [], taBusy = false;
+  const guessRole = u => accessName(u) === "Admin" ? "Admin" : accessName(u) === "Door" ? "Door" : "";
+  function taCount() {
+    const n = taRows.filter(x => x.cb.checked).length, need = taRows.filter(x => x.cb.checked && x.role && !x.role.value.trim()).length;
+    $("ta-go").textContent = n ? "Send " + n + " tag" + (n === 1 ? "" : "s") : "Send"; $("ta-go").disabled = taBusy || !n;
+    if (!taBusy) $("ta-info").textContent = "Tick who gets their tag by email." + (need ? " " + need + " " + (need === 1 ? "person needs" : "people need") + " a role first." : "");
+  }
+  $("tagall").onclick = () => {
+    const box = $("ta-rows"); box.textContent = ""; $("ta-msg").textContent = "";
+    taRows = (data.staff || []).filter(u => !u.disabledAt).map((u, i) => {
+      const t = tagOf(u), row = el("div", "ta-row"), cb = el("input"), lab = el("label", null, u.name), st = el("div", "ta-st");
+      cb.type = "checkbox"; cb.id = "ta-" + i; cb.checked = !(t && t.emailedAt); cb.onchange = taCount; lab.htmlFor = cb.id; lab.appendChild(el("small", null, u.email));
+      let role = null, last;
+      if (t) last = el("span", "count", t.role || "Crew");
+      else { role = last = el("input"); role.setAttribute("list", "roles"); role.maxLength = 40; role.placeholder = "Role"; role.value = guessRole(u); role.setAttribute("aria-label", "Role for " + u.name); role.oninput = () => { st.textContent = ""; taCount(); }; }
+      if (t && t.emailedAt) st.textContent = "Already sent " + when(t.emailedAt) + ". Tick to send again.";
+      row.append(cb, lab, last, st); box.appendChild(row);
+      return { u, cb, role, st };
+    });
+    taCount(); $("tadlg").showModal();
+  };
+  $("ta-close").onclick = () => $("tadlg").close();
+  $("tadlg").addEventListener("cancel", e => { if (taBusy) e.preventDefault(); });
+  $("taform").addEventListener("submit", async e => {
+    e.preventDefault(); if (taBusy) return;
+    const go = taRows.filter(x => x.cb.checked), blank = go.filter(x => x.role && !x.role.value.trim()), say = (x, cls, t) => { x.st.className = "ta-st " + cls; x.st.textContent = t; };
+    if (!go.length) return;
+    if (blank.length) { blank.forEach(x => say(x, "err", "Enter a role, or untick them.")); blank[0].role.focus(); return; }
+    taBusy = true; $("ta-close").disabled = true; taRows.forEach(x => { x.cb.disabled = true; if (x.role) x.role.disabled = true; }); taCount();
+    let sent = 0, failed = 0;
+    for (const [i, x] of go.entries()) {
+      $("ta-msg").className = "msg"; $("ta-msg").textContent = "Sending " + (i + 1) + " of " + go.length + "…"; say(x, "", "Sending…");
+      const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify({ action: "crew_staff", id: x.u.id, role: x.role ? x.role.value.trim() : "" }) });
+      if (r.ok) { sent++; x.cb.checked = false; say(x, "ok", "✓ Sent to " + d.to); }
+      else { failed++; say(x, "err", d.error || "Didn't send."); if (r.status === 401 || r.status === 403) { $("tadlg").close(); break; } }
+    }
+    taBusy = false; $("ta-close").disabled = false; taRows.forEach(x => { x.cb.disabled = false; if (x.role) x.role.disabled = false; });
+    $("ta-msg").className = failed ? "msg err" : "msg ok";
+    $("ta-msg").textContent = "Sent " + sent + " of " + go.length + "." + (failed ? " The ones that didn't send are still ticked: press Send to try again." : "");
+    taCount(); await load();
+  });
+  // Reads the whole database and says what doesn't add up.
+  async function runCheck() {
+    $("ck-rows").textContent = ""; $("ck-sum").textContent = "Checking every record…"; $("ck-again").disabled = true;
+    const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify({ action: "db_check" }) });
+    $("ck-again").disabled = false;
+    if (!r.ok) { $("ck-sum").textContent = d.error || "Couldn't check. Try again."; return; }
+    const n = d.items.filter(i => i.level !== "ok").length;
+    $("ck-sum").textContent = n ? n + " thing" + (n === 1 ? "" : "s") + " to look at." : "Everything is okay.";
+    d.items.slice().sort((a, b) => (a.level === "ok") - (b.level === "ok")).forEach(i => {
+      const row = el("div", "ck " + i.level); row.append(el("b", null, i.label), el("span", null, i.text || i.count + " found. " + i.fix));
+      if (i.list.length) { const ul = el("ul"); i.list.forEach(t => ul.appendChild(el("li", null, t))); if (i.count > i.list.length) ul.appendChild(el("li", null, "and " + (i.count - i.list.length) + " more")); row.appendChild(ul); }
+      $("ck-rows").appendChild(row);
+    });
+  }
+  $("dbcheck").onclick = () => { $("ckdlg").showModal(); runCheck(); };
+  $("ck-again").onclick = runCheck; $("ck-close").onclick = () => $("ckdlg").close();
   $("st-role").addEventListener("input", stagHint);
   $("st-close").onclick = () => $("stagdlg").close();
   $("stagform").addEventListener("submit", async e => {
