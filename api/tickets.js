@@ -6,6 +6,8 @@ import { MAX_QTY, json, readJson, save, tierOfCode, isCrewCode, readCrew, crewSc
 import { limited, hit, dbConfigured } from "./_db.js";
 import { mailConfigured } from "./_mail.js";
 import { addNotify, addNews } from "./_notify.js";
+import { eventIcs } from "./_ics.js";
+import { SITE } from "./_mail.js";
 
 const nameOf = (cfg, tier) => (cfg.tiers[tier] || {}).name || tier;
 // A group ticket says which of its people this code is for: "Squad · 2 of 5".
@@ -22,6 +24,12 @@ export async function GET(req) {
       const s = await stats();
       const revenue = s.tiers.reduce((a, t) => a + t.sold * t.price, 0);
       return json({ ...s, used: await countUsed(), revenue, payments: paymentsMode() });
+    }
+    // ?ics=1: the event for the buyer's calendar
+    if (u.searchParams.has("ics")) {
+      const ics = eventIcs(await loadSite(), SITE());
+      if (!ics) return json({ error: "The event has no date yet." }, 404);
+      return new Response(ics, { headers: { "content-type": "text/calendar; charset=utf-8", "content-disposition": 'inline; filename="noctra.ics"', "cache-control": "no-store" } });
     }
     if (u.searchParams.has("ref")) {
       const found = await findByRef(u.searchParams.get("ref"), u.searchParams.get("email"));

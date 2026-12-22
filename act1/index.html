@@ -228,6 +228,12 @@
 
   .fine { font-size:12px; color:var(--steel); line-height:1.5; }
 
+  .nextup { margin:18px 0 26px; padding:20px 22px; border:1px solid var(--line); border-radius:18px; background:var(--coal); }
+  .nextup > b { font-weight:800; font-stretch:115%; font-size:17px; } .nextup p { margin-top:12px; font-size:13px; color:var(--steel); }
+  .nx-row { display:flex; flex-wrap:wrap; gap:10px; margin-top:14px; }
+  .nx-row a { flex:1 1 220px; min-height:48px; padding:12px 16px; display:flex; align-items:center; justify-content:center; text-align:center; border-radius:12px; border:1px solid var(--red); background:var(--red); color:#fff; font-weight:700; font-size:15px; text-decoration:none; }
+  .nx-row a.ghost { background:none; border-color:var(--line); color:var(--bone); }
+  .nx-row a:focus-visible { outline:2px solid var(--bone); outline-offset:3px; }
   .ticket { position:relative; margin:18px 0; display:grid; grid-template-columns:1fr auto; background:linear-gradient(135deg, #22252f, #191b22); border:1px solid var(--line); border-radius:18px; overflow:hidden; }
   .ticket .l { padding:20px 22px; }
   .ticket .r { padding:20px 22px; border-left:2px dashed var(--line); display:flex; flex-direction:column; justify-content:center; align-items:center; gap:6px; min-width:150px; }
@@ -456,6 +462,11 @@
     <p class="sub" id="minesub">Tickets you buy on this phone show up here, each with a QR code for the door.</p>
     <div class="venue" id="venuemine" hidden></div>
     <div id="mylist"></div>
+    <div class="nextup" id="nextup" hidden>
+      <b>You're in. Who's coming with you?</b>
+      <div class="nx-row"><a id="nx-wa" target="_blank" rel="noopener" href="https://wa.me/">Invite friends on WhatsApp</a><a id="nx-cal" class="ghost" href="/api/tickets?ics=1">Add to calendar</a></div>
+      <p>The invite is a link to this page. Your ticket codes are never in it.</p>
+    </div>
     <form class="lookup" id="lookup">
       <input id="lcode" placeholder="Ticket code, e.g. EB-ABCD-2345" autocapitalize="characters" maxlength="14" aria-label="Ticket code">
       <button type="submit">Check</button>
@@ -615,7 +626,7 @@
       if (Number.isFinite(Date.parse(d.countdownTo))) EVENT = Date.parse(d.countdownTo);
       EVENT_END = Date.parse(d.eventEndsAt) || 0;
       cdText = { name: d.eventName || cdText.name, done: d.doneLabel || cdText.done, doneText: d.doneText || cdText.doneText, after: d.afterLabel || cdText.after, afterText: d.afterText || cdText.afterText };
-      cdState = ""; tick();
+      cdState = ""; tick(); nextUp();
       drawVenue($("venuetop"), d.venue, "The venue"); $("soon").hidden = !!d.venue;
       $("paused").hidden = salesOpen;
       render();
@@ -937,11 +948,18 @@
     venueAsked = t.code;
     try { const d = await (await fetch("/api/tickets?venue=1&code=" + encodeURIComponent(t.code), { cache: "no-store" })).json(); drawVenue($("venuemine"), d.venue, "The venue · for ticket holders"); } catch {}
   }
+  // Under a buyer's tickets, until the doors open: invite friends, and put the date in their calendar.
+  function nextUp() {
+    const box = $("nextup"); box.hidden = !stored().some(t => !t.test) || Date.now() > EVENT;
+    if (box.hidden) return;
+    const when = new Date(EVENT).toLocaleDateString("en-GB", { timeZone: "Africa/Nairobi", weekday: "long", day: "numeric", month: "long", year: "numeric" });
+    $("nx-wa").href = "https://wa.me/?text=" + encodeURIComponent("I'm going to NOCTRA " + cdText.name + ", " + when + " in Nairobi. Come with me. Get your ticket: " + location.origin + "/act1/");
+  }
   function showMine(fresh) {
     const list = stored(), box = $("mylist");
     box.textContent = "";
     list.forEach(t => box.appendChild(ticketEl(t)));
-    holderVenue();
+    holderVenue(); nextUp();
     $("minesub").textContent = list.length ? "Show the QR code at the door. Each one lets one person in once. Screenshot it if you like." : "Tickets you buy on this phone show up here, each with a QR code for the door.";
   }
   showMine();
