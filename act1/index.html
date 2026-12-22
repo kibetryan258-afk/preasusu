@@ -228,13 +228,9 @@
 
   .fine { font-size:12px; color:var(--steel); line-height:1.5; }
 
-  .nextup { margin:18px 0 26px; padding:20px 22px; border:1px solid var(--line); border-radius:18px; background:var(--coal); }
-  .nextup > b { font-weight:800; font-stretch:115%; font-size:17px; } .nextup p { margin-top:12px; font-size:13px; color:var(--steel); }
-  .nx-row { display:flex; flex-wrap:wrap; gap:10px; margin-top:14px; }
-  .nx-row a, .nx-row button { flex:1 1 220px; font-family:inherit; letter-spacing:0; text-transform:none; cursor:pointer; min-height:48px; padding:12px 16px; display:flex; align-items:center; justify-content:center; text-align:center; border-radius:12px; border:1px solid var(--red); background:var(--red); color:#fff; font-weight:700; font-size:15px; text-decoration:none; }
-  .nx-row button { background:none; border-color:var(--red); color:#fff; } .nx-row button:disabled { opacity:.6; }
-  .nx-row a.ghost { background:none; border-color:var(--line); color:var(--bone); }
-  .nx-row a:focus-visible, .nx-row button:focus-visible { outline:2px solid var(--bone); outline-offset:3px; }
+  .nextup { margin:18px 0 26px; min-height:48px; padding:12px 16px; display:flex; align-items:center; justify-content:center; border-radius:12px; border:1px solid var(--line); background:var(--coal); color:var(--bone); font-weight:700; font-size:15px; text-decoration:none; }
+  .nextup[hidden] { display:none; }
+  .nextup:hover { border-color:var(--steel); } .nextup:focus-visible { outline:2px solid var(--bone); outline-offset:3px; }
   .ticket { position:relative; margin:18px 0; display:grid; grid-template-columns:1fr auto; background:linear-gradient(135deg, #22252f, #191b22); border:1px solid var(--line); border-radius:18px; overflow:hidden; }
   .ticket .l { padding:20px 22px; }
   .ticket .r { padding:20px 22px; border-left:2px dashed var(--line); display:flex; flex-direction:column; justify-content:center; align-items:center; gap:6px; min-width:150px; }
@@ -463,11 +459,7 @@
     <p class="sub" id="minesub">Tickets you buy on this phone show up here, each with a QR code for the door.</p>
     <div class="venue" id="venuemine" hidden></div>
     <div id="mylist"></div>
-    <div class="nextup" id="nextup" hidden>
-      <b>You're in. Who's coming with you?</b>
-      <div class="nx-row"><a id="nx-wa" target="_blank" rel="noopener" href="https://wa.me/">Invite friends on WhatsApp</a><button type="button" id="nx-ig">Share to Instagram</button><a id="nx-cal" class="ghost" href="/api/tickets?ics=1">Add to calendar</a></div>
-      <p id="nx-msg" role="status">Instagram: we make a story picture and copy the ticket link. Your ticket codes are never shared.</p>
-    </div>
+    <a class="nextup" id="nextup" href="/api/tickets?ics=1" hidden>Add to calendar</a>
     <form class="lookup" id="lookup">
       <input id="lcode" placeholder="Ticket code, e.g. EB-ABCD-2345" autocapitalize="characters" maxlength="14" aria-label="Ticket code">
       <button type="submit">Check</button>
@@ -949,50 +941,8 @@
     venueAsked = t.code;
     try { const d = await (await fetch("/api/tickets?venue=1&code=" + encodeURIComponent(t.code), { cache: "no-store" })).json(); drawVenue($("venuemine"), d.venue, "The venue · for ticket holders"); } catch {}
   }
-  // Under a buyer's tickets, until the doors open: invite friends, and put the date in their calendar.
-  function nextUp() {
-    const box = $("nextup"); box.hidden = !stored().some(t => !t.test) || Date.now() > EVENT;
-    if (box.hidden) return;
-    const when = new Date(EVENT).toLocaleDateString("en-GB", { timeZone: "Africa/Nairobi", weekday: "long", day: "numeric", month: "long", year: "numeric" });
-    $("nx-wa").href = "https://wa.me/?text=" + encodeURIComponent("I'm going to NOCTRA " + cdText.name + ", " + when + " in Nairobi. Come with me. Get your ticket: " + location.origin + "/act1/");
-    makeStory();
-  }
-  // Instagram has no "share this link" address, so the button hands a story picture to the phone's share menu and
-  // copies the ticket link for the Link sticker. The picture is made ahead of time: phones only open the share
-  // menu straight after a tap, with no waiting in between.
-  let story = null, storyFor = "", storyJob = null;
-  function makeStory() {
-    const key = cdText.name + EVENT; if (key === storyFor) return storyJob;
-    storyFor = key; story = null;
-    return storyJob = (async () => {
-      const img = new Image(); img.src = "/act1/lib/story-bg.jpg"; await img.decode();
-      try { await Promise.all(["900 expanded 100px Archivo", "700 40px Archivo"].map(f => document.fonts.load(f))); } catch {}
-      const c = document.createElement("canvas"); c.width = 1080; c.height = 1920; const x = c.getContext("2d");
-      x.drawImage(img, 0, 0, 1080, 1920); x.textAlign = "center";
-      const line = (text, y, size, color, font) => { do { x.font = font.replace("#", size); } while (x.measureText(text).width > 900 && (size -= 4) > 20); x.fillStyle = color; x.fillText(text, 540, y); };
-      const big = "900 expanded #px Archivo, Arial, sans-serif", mid = "700 #px Archivo, Arial, sans-serif";
-      line("I'M GOING", 1240, 150, "#E7E2D9", big);
-      line(("NOCTRA " + cdText.name).toUpperCase(), 1345, 74, "#E5484D", big);
-      line(new Date(EVENT).toLocaleDateString("en-GB", { timeZone: "Africa/Nairobi", weekday: "long", day: "numeric", month: "long", year: "numeric" }).replace(",", ""), 1432, 44, "#E7E2D9", mid);
-      line("Nairobi", 1492, 40, "#8C95A6", mid);
-      line(location.host, 1590, 36, "#ffffff", mid);
-      const blob = await new Promise(res => c.toBlob(res, "image/jpeg", .9));
-      if (key === storyFor) story = new File([blob], "noctra-im-going.jpg", { type: "image/jpeg" });
-    })().catch(() => { storyFor = ""; });
-  }
-  $("nx-ig").addEventListener("click", async () => {
-    const say = t => { $("nx-msg").textContent = t; }, link = location.origin + "/act1/", b = $("nx-ig");
-    if (!story) { b.disabled = true; say("Making your picture…"); await makeStory(); b.disabled = false; if (!story) return say("Couldn't make the picture. Check your connection and try again."); }
-    const copied = navigator.clipboard ? navigator.clipboard.writeText(link).then(() => true, () => false) : Promise.resolve(false);
-    let shared = false;
-    if (navigator.canShare && navigator.canShare({ files: [story] })) {
-      say("Pick Instagram in the menu, then Story.");
-      try { await navigator.share({ files: [story] }); shared = true; }
-      catch (e) { if (e.name === "AbortError") return say("Not shared. Tap Share to Instagram to try again."); }
-    }
-    if (!shared) { const a = document.createElement("a"); a.href = URL.createObjectURL(story); a.download = story.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
-    say((shared ? "" : "Picture saved. Open Instagram and add it to your story. ") + (await copied ? "The ticket link is copied: in your story, add a Link sticker and paste it." : "In your story, add a Link sticker with " + link));
-  });
+  // Under a buyer's tickets, until the doors open: put the date in their calendar.
+  function nextUp() { $("nextup").hidden = !stored().some(t => !t.test) || Date.now() > EVENT; }
   function showMine(fresh) {
     const list = stored(), box = $("mylist");
     box.textContent = "";
