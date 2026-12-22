@@ -252,6 +252,14 @@
   .lookup { display:flex; gap:10px; margin-top:12px; max-width:460px; }
   .lookup button { font:inherit; font-weight:700; background:transparent; color:var(--bone); border:1px solid var(--line); border-radius:10px; padding:0 18px; cursor:pointer; }
 
+  .faq details, .faq .fq { border-bottom:1px solid var(--line); }
+  .faq summary { display:flex; align-items:center; justify-content:space-between; gap:16px; min-height:54px; padding:14px 2px; cursor:pointer; list-style:none; font-weight:700; font-size:16px; line-height:1.35; }
+  .faq summary::-webkit-details-marker { display:none; }
+  .faq summary::after { content:"+"; flex:none; font-size:22px; font-weight:400; line-height:1; color:var(--red); transition:transform .2s; }
+  .faq details[open] summary::after { transform:rotate(45deg); }
+  .faq summary:focus-visible { outline:2px solid var(--bone); outline-offset:2px; }
+  .faq details p, .faq .fq { padding:0 40px 18px 2px; color:var(--steel); font-size:15px; line-height:1.55; max-width:680px; } .faq .fq { padding-top:16px; }
+  @media (prefers-reduced-motion:reduce) { .faq summary::after { transition:none; } }
   .lost { margin-top:26px; }
   .lost summary { cursor:pointer; color:var(--steel); font-size:14px; }
   .lost .fine { margin-top:10px; }
@@ -426,6 +434,12 @@
       <p class="msg full" id="msg" role="status"></p>
       <p class="fine full">Pay by M-Pesa or card through Paystack. Each ticket has its own code and lets one person in once. Tickets can't be refunded, but you can give one to a friend: they just need the code.</p>
     </form>
+  </section>
+
+  <section id="faq" class="faq" hidden>
+    <p class="kick">Before you buy</p>
+    <h2>Common questions</h2><i class="hrule" aria-hidden="true"></i>
+    <div id="faqlist"></div>
   </section>
 
   <section id="lineup" class="lineup" hidden>
@@ -616,6 +630,7 @@
       liveKey = d.payments === "live";
       salesOpen = (PAYSTACK_TEST || liveKey) && !d.closed;
       showClosed(d.closed, d.closedMessage);
+      drawFaq(d.faq);
       if (Number.isFinite(Date.parse(d.countdownTo))) EVENT = Date.parse(d.countdownTo);
       EVENT_END = Date.parse(d.eventEndsAt) || 0;
       cdText = { name: d.eventName || cdText.name, done: d.doneLabel || cdText.done, doneText: d.doneText || cdText.doneText, after: d.afterLabel || cdText.after, afterText: d.afterText || cdText.afterText };
@@ -689,6 +704,20 @@
   document.querySelectorAll(".tier").forEach(b => b.addEventListener("click", () => toggle(b.dataset.tier)));
 
   // Staff can close ticket sales on the admin page: the buy form goes and their message shows.
+  // Common questions from the admin Site tab, one per line: "Question? Answer".
+  let faqShown = null;
+  function drawFaq(text) {
+    text = String(text || ""); if (text === faqShown) return; // leave opened answers open when the page refreshes itself
+    faqShown = text;
+    const box = $("faqlist"), lines = text.split("\n").map(l => l.trim()).filter(Boolean); box.textContent = "";
+    lines.forEach(l => {
+      const i = l.indexOf("?"), a = i < 0 ? "" : l.slice(i + 1).trim(), e = document.createElement(a ? "details" : "p");
+      if (a) { const q = document.createElement("summary"), p = document.createElement("p"); q.textContent = l.slice(0, i + 1); p.textContent = a; e.append(q, p); }
+      else { e.className = "fq"; e.textContent = l; }
+      box.appendChild(e);
+    });
+    $("faq").hidden = !lines.length;
+  }
   function showClosed(closed, text) {
     const box = $("closed");
     if (!box) return;

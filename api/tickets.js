@@ -1,6 +1,6 @@
 // NOCTRA Act 1 tickets (17 April 2027): the page's API. Logic lives in _act1.js.
 // Prices and caps live on the server; the browser never decides what a ticket costs.
-import { loadSite, venueOf } from "./_site.js";
+import { loadSite, venueOf, fillPrice, fromPrice } from "./_site.js";
 import { marketerPage, marketerName } from "./_market.js";
 import { MAX_QTY, json, readJson, save, tierOfCode, isCrewCode, readCrew, crewScan, stats, loadSettings, countUsed, paymentsMode, checkOrder, issue, findByRef, resendByEmail, staffOf, can, chargeMpesa, payStatus } from "./_act1.js";
 import { limited, hit, dbConfigured } from "./_db.js";
@@ -77,7 +77,8 @@ export async function GET(req) {
     const tiers = s.tiers.filter(t => !t.custom || t.on).map(t => ({ id: t.id, name: t.name, prefix: t.prefix, custom: t.custom, perks: t.perks, people: t.people, price: t.price, open: t.open, waiting: t.waiting, soldOut: t.left === 0, until: t.until, max: Math.min(MAX_QTY, t.left) }));
     const site = await loadSite();
     return json({ tiers, payments: paymentsMode(), closed: !!site.ticketsClosed, closedMessage: site.ticketsClosed ? site.closedMessage : "", venue: venueOf(site, "everyone"),
-      countdownTo: site.countdownTo, eventEndsAt: site.eventEndsAt || "", eventName: site.eventName, doneLabel: site.doneLabel, doneText: site.doneText, afterLabel: site.afterLabel, afterText: site.afterText });
+      countdownTo: site.countdownTo, eventEndsAt: site.eventEndsAt || "", eventName: site.eventName, doneLabel: site.doneLabel, doneText: site.doneText, afterLabel: site.afterLabel, afterText: site.afterText,
+      faq: fillPrice(site.faq, fromPrice(s.tiers)) });
   } catch (e) {
     console.error("tickets GET failed:", e && e.code, String((e && e.message) || e).slice(0, 200));
     return json({ error: "Tickets are unavailable right now. Try again in a minute." }, 503);

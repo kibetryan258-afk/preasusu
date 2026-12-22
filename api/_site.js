@@ -51,6 +51,15 @@ export const TEXT_FIELDS = [
   ["joinTitle", "Be first to the next event.", 80],
   ["joinText", "Quiet emails. Early access to tickets. No noise. Join, and a star in the sky above the countdown becomes yours.", 300],
   ["joinButton", "Claim your star", 30],
+  // common questions on the ticket page, one per line: "Question? Answer"
+  ["faq", [
+    "When do I get my ticket? Straight after you pay. It shows on this page and comes to your email, with a QR code for the door. Can't see the email? Check Spam.",
+    "Can I buy for my friends? Yes, up to 5 tickets in one order. Each ticket has its own QR code, so send each friend theirs.",
+    "How can I pay? With M-Pesa or by card, through Paystack.",
+    "What if I lose my ticket? Open “Paid but lost your tickets?” further down this page and type the email you paid with. We'll send them again.",
+    "Is there an age limit? No.",
+    "Can I get a refund? No, but you can give your ticket to a friend. They just need the QR code.",
+  ].join("\n"), 2500, "multi"],
   // footer
   ["footerTagline", "Discipline in the dark. Timeless · Elevated.", 120],
   ["footerNote", "Made for the night.", 60],
