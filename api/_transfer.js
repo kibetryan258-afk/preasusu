@@ -9,6 +9,9 @@ import { readJson, save, remove, tierOfCode, newCode, loadSettings, tierLabel } 
 import { mailConfigured, sendTickets, sendTransferCode } from "./_mail.js";
 import { loadSite, venueOf } from "./_site.js";
 
+// How many times one ticket can change hands. The count travels with the ticket, through upgrades too.
+export const MAX_TRANSFERS = 2;
+const leftOf = t => Math.max(0, MAX_TRANSFERS - (Number(t.transfers) || 0));
 const LIFE = 15 * 60e3, HOUR = 3600e3;
 const clean = (s, n) => String(s || "").replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, n);
 const okEmail = e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
@@ -26,6 +29,7 @@ async function ticketFor(code) {
   if (used) return { error: "This ticket was already used at the door.", status: 409 };
   const rec = t.ref && await readJson(`act1/refs/${t.ref}.json`);
   if (!rec || rec.status !== "done") return { error: "This ticket isn't ready yet. Try again in a minute.", status: 409 };
+  if (!leftOf(t)) return { error: `This ticket has already been transferred ${MAX_TRANSFERS} times, so it can't be transferred again.`, status: 409 };
   if (!t.email) return { error: "This ticket has no email on it, so we can't check it's yours. Email noctranbo@gmail.com.", status: 409 };
   return { c, tier, t, rec, cfg };
 }
@@ -53,7 +57,7 @@ export async function ticketStates(codes) {
     }
     const [t, used] = await Promise.all([readJson(`act1/tickets/${tier}/${c}.json`), readJson(`act1/used/${c}.json`)]);
     if (!t) return; // not known here: the phone keeps what it has
-    out[first] = { state: c === first ? "ok" : "changed", tier, tierName: cfg.tiers[tier].name, usedAt: used ? used.at : null,
+    out[first] = { state: c === first ? "ok" : "changed", tier, tierName: cfg.tiers[tier].name, usedAt: used ? used.at : null, left: leftOf(t),
       ...(c === first ? {} : { code: c, from: cfg.tiers[from].name, up: cfg.tiers[tier].price > cfg.tiers[from].price }) };
   }));
   return out;
@@ -88,7 +92,7 @@ export async function transferConfirm(b) {
 
   const at = new Date().toISOString(), code = newCode(c.slice(0, 2)), refPath = `act1/refs/${t.ref}.json`;
   const holder = { name: ask.name, email: ask.email, phone: "", note: "", at, passed: true };
-  const next = { ...t, code, name: ask.name, email: ask.email, phone: "", movedFrom: c, movedAt: at }; delete next.note; delete next.editedAt;
+  const next = { ...t, code, name: ask.name, email: ask.email, phone: "", movedFrom: c, movedAt: at, transfers: (Number(t.transfers) || 0) + 1 }; delete next.note; delete next.editedAt;
   const put = "INSERT INTO kv (path, data, created_at, updated_at) VALUES (?, ?, ?, ?)";
   // All or nothing. The order is changed in place, so two friends' tickets can move at the same moment.
   try {
@@ -110,7 +114,7 @@ export async function transferConfirm(b) {
   let emailed = false;
   try {
     const st = await loadSite(), ev = { name: st.eventName, date: st.eventDate, place: st.eventPlace, instagram: st.instagramUrl, venue: venueOf(st, "holders") };
-    emailed = !!(await sendTickets({ to: ask.email, name: ask.name, ref: t.ref, tickets: [{ code, tier, tierName: tierLabel(cfg, tier) }], test: !!rec.test, total: "", ev, from: String(t.name || "").split(" ")[0] })).sent;
+    emailed = !!(await sendTickets({ to: ask.email, name: ask.name, ref: t.ref, tickets: [{ code, tier, tierName: tierLabel(cfg, tier) }], test: !!rec.test, total: "", ev, from: String(t.name || "").split(" ")[0], movesLeft: leftOf(next) })).sent;
   } catch (e) { console.error("transfer email failed:", String((e && e.message) || e).slice(0, 160)); }
   return [{ ok: true, name: ask.name, email: ask.email, emailed }, 200];
 }

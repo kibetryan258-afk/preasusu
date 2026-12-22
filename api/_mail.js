@@ -106,7 +106,7 @@ const shortDate = d => {
   return isNaN(t) ? "" : [t.getDate(), t.getMonth() + 1, t.getFullYear() % 100].map(n => String(n).padStart(2, "0")).join(" &middot; ");
 };
 // lucky = n when this is the free ticket for the nth paying customer.
-export function sendTickets({ to, name, ref, tickets, test, total, ev = {}, lucky = 0, from = "" }) {
+export function sendTickets({ to, name, ref, tickets, test, total, ev = {}, lucky = 0, from = "", movesLeft = 0 }) {
   const E = { name: ev.name || "Act 1", date: ev.date || "Saturday 17 April 2027", place: ev.place || "Nairobi", instagram: ev.instagram || "https://www.instagram.com/noctra.nbo" };
   const link = `${SITE()}/act1/?ref=${encodeURIComponent(ref)}&email=${encodeURIComponent(to)}#mine`;
   const first = String(name || "").trim().split(/\s+/)[0] || "there";
@@ -150,7 +150,7 @@ export function sendTickets({ to, name, ref, tickets, test, total, ev = {}, luck
     ${lucky ? `<tr><td align="center" style="padding:0 8px 14px"><span style="display:inline-block;border:1px solid ${red};border-radius:999px;padding:6px 14px;font-size:10px;font-weight:700;letter-spacing:3px;color:${red}">&#10022; LUCKY CUSTOMER NO. ${Number(lucky).toLocaleString("en-KE")}</span></td></tr>` : ""}
     <tr><td align="center" style="padding:0 8px 6px;font-family:'Arial Black',Arial,Helvetica,sans-serif;font-weight:900;text-transform:uppercase;letter-spacing:.5px;font-size:26px;color:${ink}">${lucky ? `This one&rsquo;s on us, ${esc(first)}.` : `You&rsquo;re in, ${esc(first)}.`}</td></tr>
     ${lucky ? `<tr><td align="center" style="padding:0 8px 14px;font-size:14px;line-height:1.6;color:#c9c4bb">You&rsquo;re our customer no. ${Number(lucky).toLocaleString("en-KE")}, so you get a free ticket. Bring a friend.</td></tr>` : ""}
-    ${from ? `<tr><td align="center" style="padding:0 8px 8px;font-size:14px;line-height:1.6;color:#c9c4bb">${esc(from)} transferred their ticket to you. It&rsquo;s yours now, and the old code no longer works.</td></tr>` : ""}
+    ${from ? `<tr><td align="center" style="padding:0 8px 8px;font-size:14px;line-height:1.6;color:#c9c4bb">${esc(from)} transferred their ticket to you. It&rsquo;s yours now, and the old code no longer works. ${movesLeft ? `You can transfer it ${movesLeft === 1 ? "once" : movesLeft + " times"} more.` : "It can&rsquo;t be transferred again."}</td></tr>` : ""}
     <tr><td align="center" style="padding:0 8px 24px;font-size:14px;line-height:1.6;color:#c9c4bb">Here ${n > 1 ? `are your ${n} tickets` : "is your ticket"} for ${esc(E.name)}: ${esc(kinds)}${total ? " &middot; " + esc(total).replace(/ /g, "&nbsp;") : ""}.${test ? "<br><b style=\"color:#ff8f92\">Test order. These codes won&rsquo;t work at the door.</b>" : ""}</td></tr>
     <tr><td>${cards}</td></tr>
     <tr><td align="center" style="padding:4px 0 26px">
@@ -168,7 +168,7 @@ export function sendTickets({ to, name, ref, tickets, test, total, ev = {}, luck
       Order ${esc(ref)} &middot; Questions? Just reply to this email.<br>
       <a href="${esc(E.instagram)}" style="color:${red};text-decoration:none">Instagram</a> &middot; <a href="${esc(SITE())}" style="color:${red};text-decoration:none">${esc(SITE().replace(/^https?:\/\//, ""))}</a></td></tr>
   </table></td></tr></table></body></html>`;
-  const text = `${lucky ? `You're our customer no. ${lucky}, so this ticket is free. Bring a friend.\n\n` : ""}${from ? `${from} transferred their ticket to you. The old code no longer works.\n\n` : ""}You're in, ${first}.\n\nYour NOCTRA ${E.name} tickets (${kinds}${total ? ", " + total : ""}):\n\n${tickets.map((t, i) => `${i + 1}. ${t.code} (${t.tierName})${test ? " TEST" : ""}`).join("\n")}\n\nOpen them with their QR codes: ${link}\n\n${E.date}, ${E.place}.\n${V ? `Venue: ${[V.name, V.address, V.time, V.note].filter(Boolean).join(", ")}.${vMap ? " Map: " + vMap : ""}\n` : ""}Each QR code lets one person in, once. Don't post your codes.${V ? "" : " We'll email the venue and time to ticket holders first."}\n\nOrder reference: ${ref}. Questions? Reply to this email.`;
+  const text = `${lucky ? `You're our customer no. ${lucky}, so this ticket is free. Bring a friend.\n\n` : ""}${from ? `${from} transferred their ticket to you. The old code no longer works. ${movesLeft ? `You can transfer it ${movesLeft === 1 ? "once" : movesLeft + " times"} more.` : "It can't be transferred again."}\n\n` : ""}You're in, ${first}.\n\nYour NOCTRA ${E.name} tickets (${kinds}${total ? ", " + total : ""}):\n\n${tickets.map((t, i) => `${i + 1}. ${t.code} (${t.tierName})${test ? " TEST" : ""}`).join("\n")}\n\nOpen them with their QR codes: ${link}\n\n${E.date}, ${E.place}.\n${V ? `Venue: ${[V.name, V.address, V.time, V.note].filter(Boolean).join(", ")}.${vMap ? " Map: " + vMap : ""}\n` : ""}Each QR code lets one person in, once. Don't post your codes.${V ? "" : " We'll email the venue and time to ticket holders first."}\n\nOrder reference: ${ref}. Questions? Reply to this email.`;
   return send({ to, subject: lucky ? `✦ You're customer no. ${lucky}: a free NOCTRA ${E.name} ticket` : `Your NOCTRA ${E.name} ${n > 1 ? "tickets" : "ticket"}`, text, html, attachments: tickets.map(t => qrAttachment(t.code)) });
 }
 

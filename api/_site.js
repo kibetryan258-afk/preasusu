@@ -58,7 +58,7 @@ export const TEXT_FIELDS = [
     "How can I pay? With M-Pesa or by card, through Paystack.",
     "What if I lose my ticket? Open “Paid but lost your tickets?” further down this page and type the email you paid with. We'll send them again.",
     "Is there an age limit? No.",
-    "Can I give my ticket to someone else? Yes. Open “Transfer a ticket to someone else” further down this page. They get a new QR code by email, and yours stops working.",
+    "Can I give my ticket to someone else? Yes. Open “Transfer a ticket to someone else” further down this page. They get a new QR code by email, and yours stops working. A ticket can be transferred 2 times.",
   ].join("\n"), 2500, "multi"],
   // footer
   ["footerTagline", "Discipline in the dark. Timeless · Elevated.", 120],

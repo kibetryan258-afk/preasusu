@@ -490,7 +490,7 @@
     <details class="lost" id="xfer">
       <summary>Transfer a ticket to someone else</summary>
       <form id="xform" class="xf" novalidate>
-        <p class="fine">They get their own new QR code by email, and yours stops working. We email you a code first, to check the ticket is yours.</p>
+        <p class="fine">They get their own new QR code by email, and yours stops working. We email you a code first, to check the ticket is yours. A ticket can be transferred 2 times at most.</p>
         <div class="xf-f"><label for="x-code">Your ticket code</label><input id="x-code" placeholder="EB-ABCD-2345" autocapitalize="characters" autocomplete="off" maxlength="14"></div>
         <div class="xf-f"><label for="x-name">Their full name</label><input id="x-name" maxlength="80" autocomplete="off"></div>
         <div class="xf-f"><label for="x-email">Their email</label><input id="x-email" type="email" maxlength="120" autocomplete="off"></div>
@@ -958,7 +958,7 @@
     else if (usedAt) { el.classList.add("is-used"); f.className = "used"; f.textContent = "Used " + new Date(usedAt).toLocaleString("en-KE", { timeZone: "Africa/Nairobi", dateStyle: "medium", timeStyle: "short" }); }
     else {
       if (t.test) { f.className = "tst"; f.textContent = "TEST TICKET"; }
-      const b = document.createElement("button"); b.type = "button"; b.className = "pass"; b.textContent = "Transfer to someone else"; b.onclick = () => openTransfer(t.code); el.querySelector(".l").appendChild(b);
+      const b = document.createElement("button"); b.type = "button"; b.className = "pass"; b.hidden = t.left === 0; b.textContent = "Transfer to someone else"; b.onclick = () => openTransfer(t.code); el.querySelector(".l").appendChild(b);
       if (src) { el.querySelector(".tap").textContent = "Tap to show at the door"; img.addEventListener("click", () => showQr(t)); }
     }
     return el;
@@ -1031,7 +1031,7 @@
     now.forEach(t => {
       const x = s[t.code]; let n = t;
       if (x && x.state === "passed") return;
-      if (x) { n = { ...t, used: x.usedAt || undefined, off: x.state === "cancelled" || undefined };
+      if (x) { n = { ...t, used: x.usedAt || undefined, off: x.state === "cancelled" || undefined, left: x.left };
         if (x.state === "changed") { swapped++; Object.assign(n, { code: x.code, tier: x.tier, tierName: x.tierName, was: t.was || x.from, up: x.up }); } }
       const twin = next.find(o => o.code === n.code); // the new one may already be here from the email link
       if (twin) { if (n.was) Object.assign(twin, { was: n.was, up: n.up }); return; }
