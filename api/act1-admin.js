@@ -32,7 +32,7 @@ const NEEDS = {
   uncheckin: "edit", void: "edit", unvoid: "edit", edit: "edit", ticket_edit: "edit", retier: "edit", resend: "edit",
   comp: "guests",
   settings: "settings", type_add: "settings", type_delete: "settings",
-  crew_add: "crew", crew_revoke: "crew", crew_restore: "crew", crew_email: "crew", crew_email_many: "crew",
+  crew_add: "crew", crew_revoke: "crew", crew_restore: "crew", crew_email: "crew", crew_email_many: "crew", crew_staff: "crew",
   mail_test: "settings",
   site: "site", site_poster: "site", notify_send: "site",
   mk_add: "settings", mk_edit: "settings", mk_remove: "settings", mk_reward: "settings", mk_newkey: "settings",
@@ -181,6 +181,8 @@ export async function POST(req) {
     if (b.action === "resend") return json(...await resend(b));
     if (b.action === "crew_email") return json(...await crewEmail(b));
     if (b.action === "crew_email_many") return json(...await crewEmailMany(b));
+    // Uses the staff list, so it needs that access as well as Crew passes.
+    if (b.action === "crew_staff") return can(me, "staff") ? json(...await crewStaff(b)) : json({ error: "Your login doesn't have " + PERMS.staff + " access." }, 403);
     if (b.action === "mail_test") return json(...await mailTest(b));
     if (b.action === "crew_revoke" || b.action === "crew_restore") {
       if (!isCrewCode(b.code)) return json({ error: "Not a crew pass code." }, 400);
@@ -308,6 +310,26 @@ async function crewEmail(b) {
   if (!r.sent) return [{ error: "The email didn't send. " + ((r.errors || []).join(" · ") || "Try again in a minute.") }, 502];
   await saveCrew({ ...c, emailedAt: new Date().toISOString() });
   return [{ ok: true, to: c.email }, 200];
+}
+// Emails a staff member their crew tag. Uses the active pass they already have (same email, and same name if
+// several passes share it); makes one only when there is none, so pressing it again never makes a second.
+async function crewStaff(b) {
+  if (!mailConfigured()) return [{ error: "Server email isn't set up, so the tag can't be sent." }, 503];
+  const u = await getStaff(b.id);
+  if (!u) return [{ error: "Staff login not found." }, 404];
+  if (u.disabled_at) return [{ error: "This login is switched off." }, 409];
+  const low = v => String(v || "").trim().toLowerCase(), name = clean(u.name, 80);
+  const same = (await listAll("act1/crew/", true)).map(x => x.data).filter(c => c && !c.revokedAt && low(c.email) === low(u.email));
+  let code = (same.find(c => low(c.name) === low(name)) || (same.length === 1 ? same[0] : {})).code, made = false;
+  if (!code) {
+    const role = clean(b.role, 40);
+    if (!role) return [{ error: "Enter their role." }, 400];
+    const [d, status] = await crewAdd({ name, role, email: String(u.email) });
+    if (status !== 200) return [d, status];
+    code = d.codes[0]; made = true;
+  }
+  const [d, status] = await crewEmail({ code });
+  return [{ ...d, code, made }, status];
 }
 // Emails several crew passes at once (the ticked ones). The page sends a few codes per call, so a big
 // crew doesn't run past the time limit. Revoked passes and ones without an email are skipped.

@@ -789,6 +789,17 @@
   </form>
 </dialog>
 
+<dialog id="stagdlg">
+  <form id="stagform" method="dialog">
+    <h3 id="st-title">Send crew tag</h3>
+    <p class="count" id="st-info"></p>
+    <div id="st-rolebox"><label for="st-role">Role on the tag</label><input id="st-role" list="roles" maxlength="40" placeholder="Security"></div>
+    <p class="count" id="st-hint"></p>
+    <p class="msg" id="st-msg" role="status"></p>
+    <div class="drow"><button type="button" class="ghost" id="st-close">Cancel</button><button type="submit" id="st-go">Send crew tag</button></div>
+  </form>
+</dialog>
+
 <dialog id="linkdlg">
   <form method="dialog">
     <h3 id="ld-title">Invite link</h3>
@@ -1474,9 +1485,12 @@
       if (u.invited && !u.disabledAt) nm.appendChild(el("span", "pill p-test", "Invited, not set up yet"));
       who.append(nm, el("div", null, u.email));
       if (an !== "Admin") { const pp = el("div", "permpills"); u.perms.forEach(x => pp.appendChild(el("span", "pill", permLabel(x)))); who.appendChild(pp); }
+      const tag = can("crew") && !u.disabledAt ? tagOf(u) : null;
+      if (tag && tag.emailedAt) who.appendChild(el("div", "sentpill", "✓ Crew tag emailed " + when(tag.emailedAt)));
       meta.append(el("div", null, u.lastLogin ? "Last login " + when(u.lastLogin) : u.invited ? "Hasn't opened the invite yet" : "Never logged in"), el("div", null, "Added " + when(u.createdAt)));
       head.append(who, meta); card.appendChild(head);
       const foot = el("div", "ofoot");
+      if (can("crew") && !u.disabledAt) foot.appendChild(btn(tag && tag.emailedAt ? "Resend crew tag" : "Send crew tag", "sm", () => openStag(u)));
       if (u.id !== meId) {
         if (!u.disabledAt) {
           foot.appendChild(btn("Change access", "ghost sm", () => openStaff(u)));
@@ -1494,6 +1508,38 @@
       box.appendChild(card);
     });
   }
+  // The crew pass a staff member already has. The server picks it the same way when it sends (crewStaff).
+  function tagOf(u) {
+    const low = v => String(v || "").trim().toLowerCase(), same = (data.crew || []).filter(c => !c.revokedAt && low(c.email) === low(u.email));
+    return same.find(c => low(c.name) === low(u.name)) || (same.length === 1 ? same[0] : null);
+  }
+  let tagFor = null;
+  function stagHint() {
+    const t = tagOf(tagFor), role = t ? t.role : $("st-role").value;
+    $("st-hint").textContent = /^admin\b/i.test(String(role || "").trim()) ? "Admin tags have no QR code. The door checks admins by name." : "The QR code on the tag gets them in and out all night.";
+  }
+  function openStag(u) {
+    tagFor = u; const t = tagOf(u);
+    $("st-title").textContent = "Crew tag for " + u.name; $("st-msg").textContent = "";
+    $("st-info").textContent = t ? "Sends their tag (" + (t.role || "Crew") + ", " + t.code + ") to " + u.email + "." : "Makes their tag and emails it to " + u.email + ".";
+    $("st-rolebox").hidden = !!t; $("st-role").required = !t;
+    $("st-role").value = accessName(u) === "Admin" ? "Admin" : accessName(u) === "Door" ? "Door" : "";
+    stagHint(); $("stagdlg").showModal(); (t ? $("st-go") : $("st-role")).focus();
+  }
+  $("st-role").addEventListener("input", stagHint);
+  $("st-close").onclick = () => $("stagdlg").close();
+  $("stagform").addEventListener("submit", async e => {
+    e.preventDefault();
+    const u = tagFor, go = $("st-go"); if (go.disabled) return;
+    go.disabled = true; $("st-msg").textContent = "Sending…";
+    try {
+      const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify({ action: "crew_staff", id: u.id, role: $("st-role").value.trim() }) });
+      if (r.ok) { $("stagdlg").close(); toast("Crew tag sent to " + d.to); }
+      else $("st-msg").textContent = (d.error || "Didn't work. Try again.") + (d.made ? " Their tag is made and saved, so sending again uses the same one." : "");
+      if (r.ok || d.made) await load();
+    } catch { $("st-msg").textContent = "No connection. Try again."; }
+    finally { go.disabled = false; }
+  });
   // A new invite or reset link for someone, emailed and shown to copy.
   async function staffLinkFor(u, b) {
     if (!confirm((u.invited ? "Send " + u.name + " a new invite link?" : "Send " + u.name + " a link to pick a new password?\nTheir current password keeps working until they use it.") + "\nOlder links for them stop working.")) return;
