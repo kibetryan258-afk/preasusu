@@ -405,7 +405,7 @@ async function ticketEdit(b) {
     if (name.length < 2) return [{ error: "Enter the name of the person holding this ticket." }, 400];
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return [{ error: "That email doesn't look right." }, 400];
     if (phone && !/^\+?[0-9 ]{9,15}$/.test(phone)) return [{ error: "That phone number doesn't look right." }, 400];
-    holders[c] = { name, email, phone, note, at: new Date().toISOString() };
+    holders[c] = { name, email, phone, note, at: new Date().toISOString(), ...((holders[c] || {}).passed ? { passed: true } : {}) };
     next = { ...t, name, email, phone, note, editedAt: holders[c].at };
   }
   await save(p, next, true);

@@ -6,6 +6,7 @@ import { MAX_QTY, json, readJson, save, tierOfCode, isCrewCode, readCrew, crewSc
 import { limited, hit, dbConfigured } from "./_db.js";
 import { mailConfigured } from "./_mail.js";
 import { addNotify, addNews } from "./_notify.js";
+import { transferStart, transferConfirm } from "./_transfer.js";
 import { eventIcs } from "./_ics.js";
 import { SITE } from "./_mail.js";
 
@@ -67,7 +68,7 @@ export async function GET(req) {
       const t = await readJson(`act1/tickets/${tier}/${c}.json`);
       if (!t) return json({ error: "Ticket not found." }, 404);
       const [used, voided] = await Promise.all([readJson(`act1/used/${c}.json`), readJson(`act1/void/${tier}/${c}.json`)]);
-      const view = { code: c, tier, tierName: seatName(cfg, tier, t), name: String(t.name || "").split(" ")[0], verified: !!t.verified, test: !!t.test, comp: !!t.comp, usedAt: used ? used.at : null, voidAt: voided ? voided.at : null };
+      const view = { code: c, tier, tierName: seatName(cfg, tier, t), name: String(t.name || "").split(" ")[0], verified: !!t.verified, test: !!t.test, comp: !!t.comp, usedAt: used ? used.at : null, voidAt: voided ? voided.at : null, passed: !!(voided && voided.passed) };
       if (await staffOf(req)) Object.assign(view, { name: t.name, email: t.email, phone: t.phone, ref: t.ref, boughtAt: t.at });
       return json(view);
     }
@@ -100,6 +101,11 @@ export async function POST(req) {
       await resendByEmail(email);
       return json({ ok: true });
     }
+    // Passing a ticket to someone else (see _transfer.js)
+    if (body.action === "transfer" || body.action === "transfer_confirm") {
+      const ip = String(req.headers.get("x-forwarded-for") || "local").split(",")[0].trim().slice(0, 64);
+      return json(...await (body.action === "transfer" ? transferStart(body, ip) : transferConfirm(body)));
+    }
     // "Tell me when tickets open" while sales are closed. Limited per connection so nobody fills the list.
     if (body.action === "notify") {
       const ip = String(req.headers.get("x-forwarded-for") || "local").split(",")[0].trim().slice(0, 64);
@@ -125,7 +131,8 @@ export async function POST(req) {
       const c = String(body.code).toUpperCase().trim();
       const t = await readJson(`act1/tickets/${tier}/${c}.json`);
       if (!t) return json({ ok: false, error: "Ticket not found." }, 404);
-      if (await readJson(`act1/void/${tier}/${c}.json`)) return json({ ok: false, void: true, error: "This ticket was cancelled.", name: t.name, tierName: seatName(cfg, tier, t) }, 409);
+      const gone = await readJson(`act1/void/${tier}/${c}.json`);
+      if (gone) return json({ ok: false, void: true, error: gone.passed ? "This ticket was transferred to someone else. They have a new QR code." : "This ticket was cancelled.", name: t.name, tierName: seatName(cfg, tier, t) }, 409);
       const prev = await readJson(`act1/used/${c}.json`);
       if (prev) return json({ ok: false, already: true, usedAt: prev.at, name: t.name, tierName: seatName(cfg, tier, t) }, 409);
       const at = new Date().toISOString();

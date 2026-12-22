@@ -413,6 +413,9 @@ const sameEmail = (a, b) => String(a || "").trim().toLowerCase() === String(b ||
 // The order's current email, or the one it was paid with if staff changed it since.
 const emailOk = (rec, email) => sameEmail(rec.email, email) || (!!rec.payEmail && sameEmail(rec.payEmail, email));
 
+// Tickets the buyer has since transferred to someone else: theirs now, so never shown or emailed to the buyer.
+const passedOn = (rec, c) => { const h = (rec.holders || {})[c]; return !!(h && h.passed && !emailOk(rec, h.email)); };
+
 // Issues the tickets for one paid order. Safe to call twice for the same payment (the page and
 // Paystack's webhook may both call it): the second call gets the same tickets back.
 // Returns { status, body } for the HTTP reply.
@@ -425,7 +428,8 @@ export async function issue(o, { paid = null, testMode = true } = {}) {
   const places = items.reduce((a, i) => a + i.qty * (i.people || 1), 0);
   const one = items.length === 1;
   const refPath = `act1/refs/${o.ref}.json`;
-  const answer = rec => {
+  const answer = full => {
+    const rec = { ...full, tickets: (full.tickets || []).filter(c => !passedOn(full, c)) };
     const its = itemsOf(rec), types = {};
     for (const c of rec.tickets) { const t = tierOfCode(c, cfg) || rec.tier; types[c] = { tier: t, tierName: tierLabel(cfg, t) }; }
     const sum = rec.tickets.reduce((a, c) => a + priceIn(rec, types[c].tier, cfg), 0);
@@ -488,6 +492,7 @@ export async function mailOrder(ref, rec, cfg, force = false) {
     cfg = cfg || await loadSettings();
     const tickets = [];
     for (const code of rec.tickets || []) {
+      if (passedOn(rec, code)) continue;
       const tier = tierOfCode(code, cfg) || rec.tier;
       if (!(await readJson(`act1/void/${tier}/${code}.json`))) tickets.push({ code, tier, tierName: tierLabel(cfg, tier) });
     }
@@ -580,12 +585,24 @@ async function finishOrder(ref, rec, cfg) {
 export async function resendByEmail(email) {
   const want = String(email || "").trim().toLowerCase();
   if (!want) return 0;
-  const refs = (await listAll("act1/refs/", true)).filter(x => x.data && x.data.status === "done" && emailOk(x.data, want));
+  const all = (await listAll("act1/refs/", true)).filter(x => x.data && x.data.status === "done");
+  const refs = all.filter(x => emailOk(x.data, want));
   let sent = 0;
   for (const x of refs.slice(-5)) { // newest few, in case of a flood
     const ref = x.pathname.replace(/^act1\/refs\//, "").replace(/\.json$/, "");
     const next = await mailOrder(ref, x.data, null, true);
     if (next.emailedAt && next.emailedAt !== x.data.emailedAt) sent++;
+  }
+  // Tickets someone transferred to this email, on other people's orders.
+  const given = all.filter(x => !emailOk(x.data, want)).map(x => ({ ref: x.pathname.split("/").pop().replace(/\.json$/, ""), rec: x.data,
+    codes: Object.entries(x.data.holders || {}).filter(([, h]) => h && h.passed && sameEmail(h.email, want)).map(([c]) => c) })).filter(x => x.codes.length);
+  if (given.length) {
+    const cfg = await loadSettings(), st = await loadSite(), ev = { name: st.eventName, date: st.eventDate, place: st.eventPlace, instagram: st.instagramUrl, venue: venueOf(st, "holders") };
+    for (const g of given.slice(-5)) {
+      const tickets = [];
+      for (const code of g.codes) { const tier = tierOfCode(code, cfg) || g.rec.tier; if (!(await readJson(`act1/void/${tier}/${code}.json`))) tickets.push({ code, tier, tierName: tierLabel(cfg, tier) }); }
+      if (tickets.length && (await sendTickets({ to: want, name: g.rec.holders[tickets[0].code].name, ref: g.ref, tickets, test: !!g.rec.test, total: "", ev })).sent) sent++;
+    }
   }
   return sent;
 }
@@ -596,7 +613,7 @@ export async function findByRef(ref, email) {
   if (!rec || rec.status !== "done") return null;
   // The buyer sees the whole order; someone a ticket was given to (admin "Edit ticket") sees only theirs.
   const own = emailOk(rec, email);
-  const mine = own ? rec.tickets || [] : Object.entries(rec.holders || {}).filter(([, h]) => h && h.email && sameEmail(h.email, email)).map(([c]) => c).filter(c => (rec.tickets || []).includes(c));
+  const mine = own ? (rec.tickets || []).filter(c => !passedOn(rec, c)) : Object.entries(rec.holders || {}).filter(([, h]) => h && h.email && sameEmail(h.email, email)).map(([c]) => c).filter(c => (rec.tickets || []).includes(c));
   if (!mine.length) return null;
   // Leave out cancelled tickets (refunds, or old codes from a change of ticket type).
   const cfg = await loadSettings();

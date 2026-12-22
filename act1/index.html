@@ -263,6 +263,13 @@
   .lost { margin-top:26px; }
   .lost summary { cursor:pointer; color:var(--steel); font-size:14px; }
   .lost .fine { margin-top:10px; }
+  #x-msg:not(:empty) { margin-top:12px; line-height:1.5; }
+  .xf { display:grid; gap:14px; max-width:460px; margin-top:6px; } .xf[hidden] { display:none; }
+  .xf-f label { display:block; margin-bottom:6px; font-size:12px; letter-spacing:.14em; text-transform:uppercase; color:var(--steel); }
+  .xf-f input { width:100%; min-height:48px; padding:12px 14px; font:inherit; font-size:16px; color:var(--bone); background:var(--night); border:1px solid var(--line); border-radius:12px; }
+  .xf-f input:focus { outline:none; border-color:var(--red); } #x-pin { letter-spacing:.3em; font-weight:700; }
+  .xf button { min-height:48px; padding:12px 16px; font:inherit; font-weight:700; font-size:15px; color:#fff; background:var(--red); border:1px solid var(--red); border-radius:12px; cursor:pointer; } .xf button.ghost { background:none; border-color:var(--line); color:var(--bone); } .xf button:disabled { opacity:.6; }
+  .ticket .pass { margin-top:14px; padding:8px 0; background:none; border:0; font:inherit; font-size:13px; color:var(--bone); text-decoration:underline; text-underline-offset:3px; cursor:pointer; }
   .lookup.recover { max-width:620px; flex-wrap:wrap; }
   .lookup.recover input { flex:1 1 200px; min-width:0; }
   .lookup.recover button { min-height:46px; }
@@ -432,7 +439,7 @@
       <p class="mpnote full" id="mpnote" hidden>The M-Pesa prompt goes straight to the phone number above. Just enter your PIN.</p>
       <p class="msg full" id="paused" hidden>Ticket sales open shortly. Check back soon.</p>
       <p class="msg full" id="msg" role="status"></p>
-      <p class="fine full">Pay by M-Pesa or card through Paystack. Each ticket has its own code and lets one person in once. Tickets can't be refunded, but you can give one to a friend: they just need the code.</p>
+      <p class="fine full">Pay by M-Pesa or card through Paystack. Each ticket has its own code and lets one person in once. Tickets can't be refunded, but you can transfer one to a friend further down this page.</p>
     </form>
   </section>
 
@@ -479,6 +486,22 @@
       <button type="submit">Check</button>
     </form>
     <p class="msg" id="lmsg" role="status"></p>
+    <details class="lost" id="xfer">
+      <summary>Transfer a ticket to someone else</summary>
+      <form id="xform" class="xf" novalidate>
+        <p class="fine">They get their own new QR code by email, and yours stops working. We email you a code first, to check the ticket is yours.</p>
+        <div class="xf-f"><label for="x-code">Your ticket code</label><input id="x-code" placeholder="EB-ABCD-2345" autocapitalize="characters" autocomplete="off" maxlength="14"></div>
+        <div class="xf-f"><label for="x-name">Their full name</label><input id="x-name" maxlength="80" autocomplete="off"></div>
+        <div class="xf-f"><label for="x-email">Their email</label><input id="x-email" type="email" maxlength="120" autocomplete="off"></div>
+        <button type="submit" id="x-go">Send me the code</button>
+      </form>
+      <form id="xpin" class="xf" novalidate hidden>
+        <p class="fine" id="x-info"></p>
+        <div class="xf-f"><label for="x-pin">6-digit code from your email</label><input id="x-pin" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="123456"></div>
+        <button type="submit" id="x-ok">Transfer ticket</button><button type="button" class="ghost" id="x-back">Go back</button>
+      </form>
+      <p class="msg" id="x-msg" role="status"></p>
+    </details>
     <details class="lost">
       <summary>Paid but lost your tickets?</summary>
       <p class="fine">Type the email you paid with and we'll email your tickets to it again. Have the reference from your Paystack receipt (e.g. ACT1-LZ4K2P-8F3QX)? Add it to see them here straight away.</p>
@@ -508,7 +531,7 @@
 <script src="/act1/lib/mailfix.js"></script>
 <script>
   // offer the fix for likely email slips (gmial.com) before anyone pays
-  if (window.mailfix) ["email", "nfyemail", "g-email", "remail"].forEach(id => { const i = document.getElementById(id); mailfix(i, i && i.closest(".cl-row, form.recover")); });
+  if (window.mailfix) ["email", "nfyemail", "g-email", "remail", "x-email"].forEach(id => { const i = document.getElementById(id); mailfix(i, i && i.closest(".cl-row, form.recover, .xf-f")); });
 </script>
 <script>
 (() => {
@@ -932,6 +955,7 @@
     if (usedAt) { el.classList.add("is-used"); f.className = "used"; f.textContent = "Used " + new Date(usedAt).toLocaleString("en-KE", { timeZone: "Africa/Nairobi", dateStyle: "medium", timeStyle: "short" }); }
     else {
       if (t.test) { f.className = "tst"; f.textContent = "TEST TICKET"; }
+      const b = document.createElement("button"); b.type = "button"; b.className = "pass"; b.textContent = "Transfer to someone else"; b.onclick = () => openTransfer(t.code); el.querySelector(".l").appendChild(b);
       if (src) { el.querySelector(".tap").textContent = "Tap to show at the door"; img.addEventListener("click", () => showQr(t)); }
     }
     return el;
@@ -1000,11 +1024,45 @@
       const r = await fetch("/api/tickets?code=" + encodeURIComponent(code), { cache: "no-store" });
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || "Not found.");
+      if (d.voidAt) { document.querySelector(".lookup-result")?.remove(); throw new Error(d.passed ? "This code no longer works: the ticket was transferred to someone else." : "This ticket was cancelled. It won't get anyone in."); }
       $("lmsg").textContent = d.usedAt ? "This ticket has already been used." : d.test ? "Test ticket. It won't get anyone in." : "Valid " + d.tierName + " ticket.";
       const old = document.querySelector(".lookup-result"); if (old) old.remove();
       const el = ticketEl({ code: d.code, tier: d.tier, tierName: d.tierName, name: d.name, test: d.test }, d.usedAt); el.classList.add("lookup-result");
       $("lmsg").after(el);
     } catch (err) { $("lmsg").className = "msg err"; $("lmsg").textContent = err.message; }
+  });
+
+  // Transfer: who gets it, then the code we emailed to the person who has it now.
+  let xcode = "";
+  const xsay = (t, cls = "") => { $("x-msg").className = "msg " + cls; $("x-msg").textContent = t; };
+  const xpost = async b => { try { const r = await fetch("/api/tickets", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }); return { ok: r.ok, d: await r.json().catch(() => ({})) }; } catch { return { ok: false, d: { error: "No connection. Try again." } }; } };
+  const xstep = pin => { $("xform").hidden = pin; $("xpin").hidden = !pin; };
+  function openTransfer(code) {
+    xstep(false); xsay(""); $("x-code").value = code; $("xfer").open = true;
+    $("xfer").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth", block: "start" }); $("x-name").focus({ preventScroll: true });
+  }
+  $("xform").addEventListener("submit", async e => {
+    e.preventDefault(); if ($("x-go").disabled) return;
+    const code = tidyCode($("x-code").value), name = $("x-name").value.trim(), email = $("x-email").value.trim();
+    const bad = !code ? ["x-code", "Enter your ticket code."] : name.length < 2 ? ["x-name", "Enter their name."] : !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? ["x-email", "Enter their email. Their new ticket is sent there."] : null;
+    if (bad) { xsay(bad[1], "err"); $(bad[0]).focus(); return; }
+    $("x-go").disabled = true; xsay("Sending your code…");
+    const { ok, d } = await xpost({ action: "transfer", code, name, email }); $("x-go").disabled = false;
+    if (!ok) return xsay(d.error || "Something went wrong. Try again.", "err");
+    xcode = code; $("x-info").textContent = "We emailed a 6-digit code to " + d.sentTo + ". Type it here to give " + code + " to " + name + " (" + email + "). This can't be undone.";
+    xsay(""); $("x-pin").value = ""; xstep(true); $("x-pin").focus();
+  });
+  $("x-back").onclick = () => { xstep(false); xsay(""); };
+  $("xpin").addEventListener("submit", async e => {
+    e.preventDefault(); if ($("x-ok").disabled) return;
+    const pin = $("x-pin").value.replace(/\D/g, "");
+    if (pin.length !== 6) { xsay("Type the 6 numbers from the email.", "err"); $("x-pin").focus(); return; }
+    $("x-ok").disabled = true; xsay("Transferring…");
+    const { ok, d } = await xpost({ action: "transfer_confirm", code: xcode, pin }); $("x-ok").disabled = false;
+    if (!ok) { if (d.again) xstep(false); return xsay(d.error || "Something went wrong. Try again.", "err"); }
+    store(stored().filter(t => t.code !== xcode)); showMine(); document.querySelector(".lookup-result")?.remove(); $("lmsg").textContent = "";
+    $("xform").reset(); xstep(false);
+    xsay("Done. The ticket is " + d.name + "'s now. " + (d.emailed ? "Their new QR code is on its way to " + d.email + "." : "The email to them didn't send. Ask them to open “Paid but lost your tickets?” here and type " + d.email + "."), "ok");
   });
 
   // A full reference shows the tickets here; with only the email (or half a reference) they're emailed instead.
@@ -1049,7 +1107,7 @@
     if (!ref || !email) return;
     history.replaceState(null, "", location.pathname);
     const ok = await recover(ref, email);
-    if (!ok) { $("rref").value = ref; $("remail").value = email; document.querySelector(".lost").open = true; }
+    if (!ok) { $("rref").value = ref; $("remail").value = email; $("recover").closest("details").open = true; }
     $("mine").scrollIntoView({ behavior: "smooth", block: "start" });
   })();
 

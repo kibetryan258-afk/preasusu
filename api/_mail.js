@@ -106,7 +106,7 @@ const shortDate = d => {
   return isNaN(t) ? "" : [t.getDate(), t.getMonth() + 1, t.getFullYear() % 100].map(n => String(n).padStart(2, "0")).join(" &middot; ");
 };
 // lucky = n when this is the free ticket for the nth paying customer.
-export function sendTickets({ to, name, ref, tickets, test, total, ev = {}, lucky = 0 }) {
+export function sendTickets({ to, name, ref, tickets, test, total, ev = {}, lucky = 0, from = "" }) {
   const E = { name: ev.name || "Act 1", date: ev.date || "Saturday 17 April 2027", place: ev.place || "Nairobi", instagram: ev.instagram || "https://www.instagram.com/noctra.nbo" };
   const link = `${SITE()}/act1/?ref=${encodeURIComponent(ref)}&email=${encodeURIComponent(to)}#mine`;
   const first = String(name || "").trim().split(/\s+/)[0] || "there";
@@ -150,6 +150,7 @@ export function sendTickets({ to, name, ref, tickets, test, total, ev = {}, luck
     ${lucky ? `<tr><td align="center" style="padding:0 8px 14px"><span style="display:inline-block;border:1px solid ${red};border-radius:999px;padding:6px 14px;font-size:10px;font-weight:700;letter-spacing:3px;color:${red}">&#10022; LUCKY CUSTOMER NO. ${Number(lucky).toLocaleString("en-KE")}</span></td></tr>` : ""}
     <tr><td align="center" style="padding:0 8px 6px;font-family:'Arial Black',Arial,Helvetica,sans-serif;font-weight:900;text-transform:uppercase;letter-spacing:.5px;font-size:26px;color:${ink}">${lucky ? `This one&rsquo;s on us, ${esc(first)}.` : `You&rsquo;re in, ${esc(first)}.`}</td></tr>
     ${lucky ? `<tr><td align="center" style="padding:0 8px 14px;font-size:14px;line-height:1.6;color:#c9c4bb">You&rsquo;re our customer no. ${Number(lucky).toLocaleString("en-KE")}, so you get a free ticket. Bring a friend.</td></tr>` : ""}
+    ${from ? `<tr><td align="center" style="padding:0 8px 8px;font-size:14px;line-height:1.6;color:#c9c4bb">${esc(from)} transferred their ticket to you. It&rsquo;s yours now, and the old code no longer works.</td></tr>` : ""}
     <tr><td align="center" style="padding:0 8px 24px;font-size:14px;line-height:1.6;color:#c9c4bb">Here ${n > 1 ? `are your ${n} tickets` : "is your ticket"} for ${esc(E.name)}: ${esc(kinds)}${total ? " &middot; " + esc(total).replace(/ /g, "&nbsp;") : ""}.${test ? "<br><b style=\"color:#ff8f92\">Test order. These codes won&rsquo;t work at the door.</b>" : ""}</td></tr>
     <tr><td>${cards}</td></tr>
     <tr><td align="center" style="padding:4px 0 26px">
@@ -167,7 +168,7 @@ export function sendTickets({ to, name, ref, tickets, test, total, ev = {}, luck
       Order ${esc(ref)} &middot; Questions? Just reply to this email.<br>
       <a href="${esc(E.instagram)}" style="color:${red};text-decoration:none">Instagram</a> &middot; <a href="${esc(SITE())}" style="color:${red};text-decoration:none">${esc(SITE().replace(/^https?:\/\//, ""))}</a></td></tr>
   </table></td></tr></table></body></html>`;
-  const text = `${lucky ? `You're our customer no. ${lucky}, so this ticket is free. Bring a friend.\n\n` : ""}You're in, ${first}.\n\nYour NOCTRA ${E.name} tickets (${kinds}${total ? ", " + total : ""}):\n\n${tickets.map((t, i) => `${i + 1}. ${t.code} (${t.tierName})${test ? " TEST" : ""}`).join("\n")}\n\nOpen them with their QR codes: ${link}\n\n${E.date}, ${E.place}.\n${V ? `Venue: ${[V.name, V.address, V.time, V.note].filter(Boolean).join(", ")}.${vMap ? " Map: " + vMap : ""}\n` : ""}Each QR code lets one person in, once. Don't post your codes.${V ? "" : " We'll email the venue and time to ticket holders first."}\n\nOrder reference: ${ref}. Questions? Reply to this email.`;
+  const text = `${lucky ? `You're our customer no. ${lucky}, so this ticket is free. Bring a friend.\n\n` : ""}${from ? `${from} transferred their ticket to you. The old code no longer works.\n\n` : ""}You're in, ${first}.\n\nYour NOCTRA ${E.name} tickets (${kinds}${total ? ", " + total : ""}):\n\n${tickets.map((t, i) => `${i + 1}. ${t.code} (${t.tierName})${test ? " TEST" : ""}`).join("\n")}\n\nOpen them with their QR codes: ${link}\n\n${E.date}, ${E.place}.\n${V ? `Venue: ${[V.name, V.address, V.time, V.note].filter(Boolean).join(", ")}.${vMap ? " Map: " + vMap : ""}\n` : ""}Each QR code lets one person in, once. Don't post your codes.${V ? "" : " We'll email the venue and time to ticket holders first."}\n\nOrder reference: ${ref}. Questions? Reply to this email.`;
   return send({ to, subject: lucky ? `✦ You're customer no. ${lucky}: a free NOCTRA ${E.name} ticket` : `Your NOCTRA ${E.name} ${n > 1 ? "tickets" : "ticket"}`, text, html, attachments: tickets.map(t => qrAttachment(t.code)) });
 }
 
@@ -189,6 +190,23 @@ export function sendCrew({ to, name, role, code, noQr }) {
     <p style="text-align:center;font-family:Arial,sans-serif;font-size:12px;color:#666666">${noQr ? "Your name is on the door list. Wear this tag on the night." : "Show the QR code at the door. It gets you in and out all night. Don&#39;t share it."}</p>`;
   const text = `Your NOCTRA Act 1 crew pass${role ? ` (${role})` : ""}: ${code}\n\nSaturday 17 April 2027, Nairobi. ${noQr ? "Your name is on the door list." : "Show the QR code at the door; it gets you in and out all night. Don't share it."}`;
   return send({ to, subject: "Your NOCTRA Act 1 crew pass", text, html, attachments: a ? [a] : [] });
+}
+
+// The 6-digit code that lets someone pass their ticket on. Goes to the person who holds it now.
+export function sendTransferCode({ to, name, pin, toName, toEmail, code, tierName }) {
+  const red = "#E5484D", ink = "#E7E2D9", dim = "#8C95A6", page = "#14161C", card = "#1D2028", first = String(name || "").trim().split(/\s+/)[0] || "there";
+  const html = `<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark light"></head>
+<body style="margin:0;padding:0;background:${page}">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${page}" style="background:${page}"><tr><td align="center" style="padding:28px 12px">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${card}" style="max-width:460px;background:${card};border:1px solid #3a3f4b;border-radius:18px;font-family:Arial,Helvetica,sans-serif;color:${ink}">
+    <tr><td style="padding:26px 26px 0;font-size:11px;letter-spacing:5px;color:${red}">&#10022; NOCTRA</td></tr>
+    <tr><td style="padding:14px 26px 0;font-family:'Arial Black',Arial,Helvetica,sans-serif;font-weight:900;text-transform:uppercase;letter-spacing:.5px;font-size:24px;line-height:1.2">Transfer your ticket</td></tr>
+    <tr><td style="padding:12px 26px 0;font-size:14px;line-height:1.6;color:#c9c4bb">Hi ${esc(first)}, type this code on the ticket page to give your ${esc(tierName)} ticket (${esc(code)}) to <b style="color:${ink}">${esc(toName)}</b>, ${esc(toEmail)}.</td></tr>
+    <tr><td align="center" style="padding:22px 26px 0;font-family:'Courier New',Courier,monospace;font-size:36px;font-weight:700;letter-spacing:10px;color:${ink}">${esc(pin)}</td></tr>
+    <tr><td style="padding:20px 26px 26px;font-size:12px;line-height:1.6;color:${dim}">It works for 15 minutes. Once you use it, your own QR code stops working.<br><b style="color:#ff8f92">Didn&rsquo;t ask for this? Don&rsquo;t share the code with anyone.</b> Ignore this email and your ticket stays yours.</td></tr>
+  </table></td></tr></table></body></html>`;
+  const text = `Hi ${first},\n\nYour code to give your ${tierName} ticket (${code}) to ${toName}, ${toEmail}: ${pin}\n\nType it on the ticket page. It works for 15 minutes. Once you use it, your own QR code stops working.\n\nDidn't ask for this? Don't share the code with anyone. Ignore this email and your ticket stays yours.`;
+  return send({ to, subject: `${pin} is your NOCTRA ticket transfer code`, text, html });
 }
 
 // A staff link: "invite" (a new login picks its password) or "reset" (forgot password).

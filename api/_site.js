@@ -58,7 +58,7 @@ export const TEXT_FIELDS = [
     "How can I pay? With M-Pesa or by card, through Paystack.",
     "What if I lose my ticket? Open “Paid but lost your tickets?” further down this page and type the email you paid with. We'll send them again.",
     "Is there an age limit? No.",
-    "Can I get a refund? No, but you can give your ticket to a friend. They just need the QR code.",
+    "Can I give my ticket to someone else? Yes. Open “Transfer a ticket to someone else” further down this page. They get a new QR code by email, and yours stops working.",
   ].join("\n"), 2500, "multi"],
   // footer
   ["footerTagline", "Discipline in the dark. Timeless · Elevated.", 120],
@@ -130,6 +130,8 @@ export async function loadSite() {
   if (out.countdownTo === "2027-04-16T21:00:00.000Z" || out.countdownTo === "2027-04-17T00:00:00+03:00") out.countdownTo = SITE_DEFAULTS.countdownTo;
   // The old built-in closed message said "check back soon"; the ticket page now asks for an email instead.
   if (out.closedMessage === "Ticket sales are closed right now. Check back soon.") out.closedMessage = SITE_DEFAULTS.closedMessage;
+  // The refund question was taken off the ticket page
+  if (typeof out.faq === "string") out.faq = out.faq.split("\n").filter(l => l !== "Can I get a refund? No, but you can give your ticket to a friend. They just need the QR code.").join("\n");
   // The built-in lines used to have the Early Bird price typed in, which went wrong when the price changed: they use {price} now.
   for (const [k, old] of OLD_PRICE_LINES) if (out[k] === old) out[k] = SITE_DEFAULTS[k];
   return out;
