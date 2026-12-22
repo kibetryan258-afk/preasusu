@@ -74,7 +74,7 @@ export const SITE_DEFAULTS = {
   venueShow: "hidden",
   countdownTo: "2027-04-17T11:00:00+03:00", // when the doors open: the countdown ends here (Nairobi time)
   eventEndsAt: "",                           // optional: when the event is over (the site then says thank you)
-  closedMessage: "Ticket sales are closed right now. Check back soon.",
+  closedMessage: "Leave your email and we'll tell you the moment they open.",
   ...Object.fromEntries(TEXT_FIELDS.map(([k, v]) => [k, v])),
   ...Object.fromEntries(SWITCHES),
 };
@@ -99,6 +99,8 @@ export async function loadSite() {
   if (out.doneLabel === "April is here") out.doneLabel = SITE_DEFAULTS.doneLabel;
   // Doors open at 11 AM: the countdown used to end at midnight starting 17 April
   if (out.countdownTo === "2027-04-16T21:00:00.000Z" || out.countdownTo === "2027-04-17T00:00:00+03:00") out.countdownTo = SITE_DEFAULTS.countdownTo;
+  // The old built-in closed message said "check back soon"; the ticket page now asks for an email instead.
+  if (out.closedMessage === "Ticket sales are closed right now. Check back soon.") out.closedMessage = SITE_DEFAULTS.closedMessage;
   return out;
 }
 
