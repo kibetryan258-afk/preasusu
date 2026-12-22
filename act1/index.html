@@ -619,7 +619,7 @@
       if (Number.isFinite(Date.parse(d.countdownTo))) EVENT = Date.parse(d.countdownTo);
       EVENT_END = Date.parse(d.eventEndsAt) || 0;
       cdText = { name: d.eventName || cdText.name, done: d.doneLabel || cdText.done, doneText: d.doneText || cdText.doneText, after: d.afterLabel || cdText.after, afterText: d.afterText || cdText.afterText };
-      cdState = ""; tick(); nextUp();
+      publicVenue = d.venue; cdState = ""; tick(); nextUp();
       drawVenue($("venuetop"), d.venue, "The venue"); $("soon").hidden = !!d.venue;
       $("paused").hidden = salesOpen;
       render();
@@ -942,7 +942,18 @@
     try { const d = await (await fetch("/api/tickets?venue=1&code=" + encodeURIComponent(t.code), { cache: "no-store" })).json(); drawVenue($("venuemine"), d.venue, "The venue · for ticket holders"); } catch {}
   }
   // Under a buyer's tickets, until the doors open: put the date in their calendar.
-  function nextUp() { $("nextup").hidden = !stored().some(t => !t.test) || Date.now() > EVENT; }
+  // iPhones and iPads open the calendar file straight in their Calendar app. Everything else would just download
+  // it, so there the button opens Google Calendar with the event filled in.
+  const APPLE = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  let publicVenue = null;
+  function nextUp() {
+    const a = $("nextup"); a.hidden = !stored().some(t => !t.test) || Date.now() > EVENT;
+    if (a.hidden || APPLE) return;
+    const z = ms => new Date(ms).toISOString().replace(/[-:]|\.\d{3}/g, ""), v = publicVenue;
+    a.href = "https://calendar.google.com/calendar/render?" + new URLSearchParams({ action: "TEMPLATE", text: "NOCTRA " + cdText.name, dates: z(EVENT) + "/" + z(EVENT_END > EVENT ? EVENT_END : EVENT), ctz: "Africa/Nairobi",
+      location: v ? [v.name, v.address].filter(Boolean).join(", ") : "Nairobi", details: "Bring your ticket QR code. Your tickets: " + location.origin + "/act1/#mine" });
+    a.target = "_blank"; a.rel = "noopener";
+  }
   function showMine(fresh) {
     const list = stored(), box = $("mylist");
     box.textContent = "";
