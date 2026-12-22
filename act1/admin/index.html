@@ -494,7 +494,7 @@
         <div class="grid2"><div class="full"><label for="st-closedmsg">Message on the ticket page while sales are closed</label><input id="st-closedmsg" maxlength="200"></div></div>
         <div class="nfy" id="nfy">
           <b id="nfy-n">Nobody has asked yet</b>
-          <p class="hint" style="margin-top:4px">While sales are closed, the ticket page has a “Tell me when tickets open” box. Once you open sales, email everyone on this list in one go. Each person gets it once.</p>
+          <p class="hint" style="margin-top:4px">While sales are closed, the ticket page has a “Tell me when tickets open” box. Once you open sales, one press emails everyone who asked there and everyone on the home page newsletter. Someone on both gets one email, and nobody gets it twice.</p>
           <div class="nfy-row"><button type="button" id="nfy-send">Email them: tickets are open</button><button type="button" class="ghost" id="nfy-copy">Copy emails</button></div>
           <p class="hint" id="nfy-msg" role="status"></p>
         </div>
@@ -564,7 +564,7 @@
         </div>
         <div class="nfy" id="nws">
           <b id="nws-n">Nobody has joined yet</b>
-          <p class="hint">Everyone who joins with “Claim your star” on the home page. Joining twice with the same email counts once.</p>
+          <p class="hint">Everyone who joins with “Claim your star” on the home page. Joining twice with the same email counts once. When you open ticket sales, “Email them: tickets are open” (in group 3, Ticket sales) emails this list too.</p>
           <div class="nfy-row"><button type="button" class="ghost" id="nws-copy">Copy emails</button></div>
           <p class="hint" id="nws-last"></p>
         </div>
@@ -1851,22 +1851,28 @@
   // ---------- "tell me when tickets open" list (Site tab, Ticket sales) ----------
   function renderNotify() {
     const n = data.notify; if (!n) return;
-    const all = n.list, wait = all.filter(x => !x.sentAt);
-    $("nfy-n").textContent = n.error ? "Couldn't load the list" : !all.length ? "Nobody has asked yet"
-      : !wait.length ? "All " + all.length + " on the list have been emailed"
-      : wait.length + (wait.length === 1 ? " person is" : " people are") + " waiting to hear when tickets open" + (all.length > wait.length ? " · " + (all.length - wait.length) + " already emailed" : "");
-    $("nfy-send").disabled = !wait.length; $("nfy-copy").disabled = !all.length;
+    const w = n.waiting || { total: n.list.filter(x => !x.sentAt).length, notify: n.list.filter(x => !x.sentAt).length, news: 0 };
+    const parts = [w.notify && w.notify + " asked on the ticket page", w.news && w.news + " from the newsletter"].filter(Boolean);
+    $("nfy-n").textContent = n.error ? "Couldn't load the list" : !w.total ? (n.list.length || (data.news && data.news.list.length) ? "Everyone has been emailed" : "Nobody is waiting yet")
+      : w.total + (w.total === 1 ? " person is" : " people are") + " waiting to hear when tickets open" + (parts.length > 1 ? " (" + parts.join(", ") + ")" : w.news ? " (from the newsletter)" : "");
+    $("nfy-send").disabled = !w.total; $("nfy-copy").disabled = !w.total;
   }
-  $("nfy-copy").onclick = () => copy(data.notify.list.map(x => x.email).join(", "));
+  function waitingEmails() {
+    const m = new Set();
+    (data.notify ? data.notify.list : []).forEach(x => { if (!x.sentAt) m.add(x.email); });
+    (data.news ? data.news.list : []).forEach(x => { if (!x.sentAt) m.add(x.email); });
+    return [...m];
+  }
+  $("nfy-copy").onclick = () => copy(waitingEmails().join(", "));
   $("nfy-send").onclick = async () => {
-    const wait = data.notify.list.filter(x => !x.sentAt).length;
+    const wait = (data.notify.waiting || {}).total || waitingEmails().length;
     if (!confirm("Email " + wait + (wait === 1 ? " person" : " people") + " that tickets are open?")) return;
     const b = $("nfy-send"); b.disabled = true; let total = 0, bad = 0;
     for (;;) {
       $("nfy-msg").textContent = "Sending… " + total + " sent";
       const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify({ action: "notify_send" }) });
       if (!r.ok) { $("nfy-msg").textContent = d.error || "Didn't send."; break; }
-      total += d.sent; bad += d.failed; data.notify = d.notify; renderNotify();
+      total += d.sent; bad += d.failed; data.notify = d.notify; if (d.news) data.news = d.news; renderNotify(); renderNews();
       if (!d.left || !d.sent) { $("nfy-msg").textContent = "Sent to " + total + (total === 1 ? " person." : " people.") + (bad ? " " + bad + " failed: press the button again to retry them." : ""); break; }
     }
     renderNotify();
@@ -1877,6 +1883,8 @@
     const n = data.news; if (!n) return;
     const all = n.list;
     $("nws-n").textContent = n.error ? "Couldn't load the list" : !all.length ? "Nobody has joined yet" : all.length + (all.length === 1 ? " person has" : " people have") + " joined the list";
+    const sent = all.filter(x => x.sentAt).length;
+    if (all.length) $("nws-n").textContent += sent === all.length ? " · all emailed that tickets are open" : sent ? " · " + sent + " already emailed that tickets are open" : "";
     $("nws-copy").disabled = !all.length;
     $("nws-last").textContent = all.length ? "Newest: " + all.slice(0, 3).map(x => x.email).join(", ") : "";
   }

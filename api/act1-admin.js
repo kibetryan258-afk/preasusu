@@ -13,7 +13,7 @@ import { mailConfigured, mailProviders, sendCrew, sendTest, sendStaffLink, sendT
 import { dbConfigured, PERMS, ALL_PERMS, cleanPerms, listStaff, getStaff, addStaff, setPerms, setDisabled, setPassword, removeStaff, newToken, INVITED, listRequests, getRequest, deleteRequest } from "./_db.js";
 import { loadSite, saveSite, savePoster, venueOf } from "./_site.js";
 import { loadMarketers, marketerAction, marketerStats } from "./_market.js";
-import { listNotify, sendNotify, listNews } from "./_notify.js";
+import { listNotify, sendNotify, listNews, waitingCounts } from "./_notify.js";
 
 const codeOf = pathname => pathname.split("/").pop().replace(/\.json$/, "");
 const iso = d => (d ? new Date(d).toISOString() : null);
@@ -101,11 +101,11 @@ export async function GET(req) {
 
 // The marketers and their sales, for the Marketers tab
 async function notifyView() {
-  try { const l = await listNotify(); return { list: l.map(x => ({ email: x.email, at: x.at, sentAt: x.sentAt || null })) }; }
+  try { const l = await listNotify(); return { list: l.map(x => ({ email: x.email, at: x.at, sentAt: x.sentAt || null })), waiting: await waitingCounts() }; }
   catch (e) { console.error("notify list failed:", String((e && e.message) || e).slice(0, 160)); return { list: [], error: true }; }
 }
 async function newsView() {
-  try { return { list: (await listNews()).map(x => ({ email: x.email, at: x.at })) }; }
+  try { return { list: (await listNews()).map(x => ({ email: x.email, at: x.at, sentAt: x.sentAt || null })) }; }
   catch (e) { console.error("news list failed:", String((e && e.message) || e).slice(0, 160)); return { list: [], error: true }; }
 }
 async function marketersView() {
@@ -140,13 +140,13 @@ export async function POST(req) {
       const m = await loadMarketers();
       return json({ ok: true, code: r.code, marketers: { reward: m.reward, list: await marketerStats(m) } });
     }
-    // Email everyone who asked to hear when tickets open. Only once sales are open, so the link works.
+    // Email everyone who asked to hear when tickets open, and the home page newsletter list. Only once sales are open, so the link works.
     if (b.action === "notify_send") {
       const st = await loadSite();
       if (st.ticketsClosed) return json({ error: "Ticket sales are closed. Open them first (Ticket sales, above), then send." }, 400);
       if (!mailConfigured()) return json({ error: "No email service is set up, so nothing can be sent." }, 503);
       const r = await sendNotify({ name: st.eventName, date: st.eventDate });
-      return json({ ok: true, ...r, notify: await notifyView() });
+      return json({ ok: true, ...r, notify: await notifyView(), news: await newsView() });
     }
     if (b.action === "site_poster") {
       const r = await savePoster(b.data, me.name || me.email);

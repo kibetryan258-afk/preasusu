@@ -284,7 +284,7 @@ export function sendGuessReceipt({ to, name, label, guess, changed }) {
 }
 
 // "Tickets are open": to the people who asked on the ticket page while sales were closed.
-export function sendOpenNotice({ to, ev = {} }) {
+export function sendOpenNotice({ to, ev = {}, news = false }) {
   const red = "#E5484D", ink = "#E7E2D9", dim = "#8C95A6", body = "#c9c4bb", page = "#14161C", card = "#1D2028", line = "#3a3f4b";
   const name = ev.name || "Act 1", when = ev.date || "", buy = `${SITE()}/act1/#buy`;
   const heavy = "font-family:'Arial Black',Arial,Helvetica,sans-serif;font-weight:900;text-transform:uppercase";
@@ -297,11 +297,11 @@ export function sendOpenNotice({ to, ev = {} }) {
       <div style="${heavy};font-size:30px;line-height:1.05;letter-spacing:.5px;margin-top:16px;color:${ink}">Tickets are open</div>
       <table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:14px"><tr><td width="34" height="2" bgcolor="${red}" style="background:${red};font-size:0;line-height:0">&nbsp;</td></tr></table>
     </td></tr>
-    <tr><td style="padding:20px 26px 0;font-size:15px;line-height:1.6;color:${body}">You asked us to tell you when tickets for <b style="color:${ink}">${esc(name)}</b>${when ? ` (${esc(when)})` : ""} go on sale. They&rsquo;re on sale now. Early Bird goes first, so don&rsquo;t wait too long.</td></tr>
+    <tr><td style="padding:20px 26px 0;font-size:15px;line-height:1.6;color:${body}">${news ? `You&rsquo;re on the NOCTRA list, so you hear first: tickets for <b style="color:${ink}">${esc(name)}</b>${when ? ` (${esc(when)})` : ""} are on sale now.` : `You asked us to tell you when tickets for <b style="color:${ink}">${esc(name)}</b>${when ? ` (${esc(when)})` : ""} go on sale. They&rsquo;re on sale now.`} Early Bird goes first, so don&rsquo;t wait too long.</td></tr>
     <tr><td style="padding:22px 26px 6px"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td bgcolor="${red}" style="border-radius:12px;background:${red}">
       <a href="${esc(buy)}" style="display:inline-block;padding:14px 28px;font-size:14px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:#ffffff;text-decoration:none;border-radius:12px">Get tickets</a></td></tr></table></td></tr>
-    <tr><td style="padding:14px 26px 26px;font-size:12px;line-height:1.6;color:${dim}">You got this once because you asked on the NOCTRA ticket page. We won&rsquo;t email you again about it.</td></tr>
+    <tr><td style="padding:14px 26px 26px;font-size:12px;line-height:1.6;color:${dim}">${news ? "You got this because you joined the NOCTRA list on our home page. One email when tickets open, nothing more." : "You got this once because you asked on the NOCTRA ticket page. We won&rsquo;t email you again about it."}</td></tr>
   </table></td></tr></table></body></html>`;
-  const text = `Tickets are open.\n\nYou asked us to tell you when tickets for ${name}${when ? ` (${when})` : ""} go on sale. They're on sale now. Early Bird goes first.\n\nGet tickets: ${buy}\n\nYou got this once because you asked on the NOCTRA ticket page.`;
+  const text = `Tickets are open.\n\n${news ? `You're on the NOCTRA list, so you hear first: tickets for ${name}${when ? ` (${when})` : ""} are on sale now.` : `You asked us to tell you when tickets for ${name}${when ? ` (${when})` : ""} go on sale. They're on sale now.`} Early Bird goes first.\n\nGet tickets: ${buy}\n\n${news ? "You got this because you joined the NOCTRA list on our home page." : "You got this once because you asked on the NOCTRA ticket page."}`;
   return send({ to, subject: `Tickets for ${name} are open`, text, html });
 }

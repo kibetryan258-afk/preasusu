@@ -22,14 +22,31 @@ export async function listNotify() {
   return docs.map(d => d.data).filter(d => d && d.email).sort((a, b) => String(a.at).localeCompare(String(b.at)));
 }
 
-// Emails the people not emailed yet, a batch at a time so one call stays well inside the time limit.
-// The admin page calls again while some are left.
+// Emails everyone not emailed yet: the "tell me when tickets open" list and the home page newsletter, together.
+// Someone on both lists gets one email. A batch at a time so one call stays well inside the time limit;
+// the admin page calls again while some are left. Each newsletter address is emailed about an opening once.
+async function waiting() {
+  const [notify, news] = await Promise.all([listNotify(), listNews()]);
+  const m = new Map();
+  for (const x of notify) if (!x.sentAt) m.set(x.email, { email: x.email, notify: x });
+  for (const x of news) if (!x.sentAt) { const o = m.get(x.email) || { email: x.email }; o.news = x; m.set(x.email, o); }
+  return [...m.values()];
+}
+export async function waitingCounts() {
+  const w = await waiting();
+  return { total: w.length, notify: w.filter(x => x.notify).length, news: w.filter(x => x.news && !x.notify).length };
+}
 export async function sendNotify(ev, batch = 25) {
-  const all = await listNotify(), todo = all.filter(x => !x.sentAt);
+  const todo = await waiting();
   let sent = 0, failed = 0;
   for (const x of todo.slice(0, batch)) {
-    try { await sendOpenNotice({ to: x.email, ev }); await save(pathOf(x.email), { ...x, sentAt: new Date().toISOString() }, true); sent++; }
-    catch (e) { failed++; console.error("open notice failed:", String((e && e.message) || e).slice(0, 160)); }
+    try {
+      await sendOpenNotice({ to: x.email, ev, news: !x.notify });
+      const at = new Date().toISOString();
+      if (x.notify) await save(pathOf(x.email), { ...x.notify, sentAt: at }, true);
+      if (x.news) await save(newsPath(x.email), { ...x.news, sentAt: at }, true);
+      sent++;
+    } catch (e) { failed++; console.error("open notice failed:", String((e && e.message) || e).slice(0, 160)); }
   }
   return { sent, failed, left: Math.max(0, todo.length - sent - failed) };
 }
