@@ -562,6 +562,12 @@
           <div class="full"><label for="sf-joinText">Text</label><input id="sf-joinText" data-k="joinText" maxlength="300"></div>
           <div><label for="sf-joinButton">Button text</label><input id="sf-joinButton" data-k="joinButton" maxlength="30"></div>
         </div>
+        <div class="nfy" id="nws">
+          <b id="nws-n">Nobody has joined yet</b>
+          <p class="hint">Everyone who joins with “Claim your star” on the home page. Joining twice with the same email counts once.</p>
+          <div class="nfy-row"><button type="button" class="ghost" id="nws-copy">Copy emails</button></div>
+          <p class="hint" id="nws-last"></p>
+        </div>
         <a class="sg-view" href="/#join" target="_blank" rel="noopener">See this part on the home page ↗</a>
         </div>
       </details>
@@ -1683,7 +1689,7 @@
   }
   // ---------- login ----------
   function render() {
-    renderSummary(); renderSettings(); renderCrew(); renderOrders(); renderOverview(); renderStaff(); renderSite(); renderLineup(); renderMarketers(); renderNotify(); badges();
+    renderSummary(); renderSettings(); renderCrew(); renderOrders(); renderOverview(); renderStaff(); renderSite(); renderLineup(); renderMarketers(); renderNotify(); renderNews(); badges();
     // Only the tabs and buttons this login may use.
     const show = { overview: can("find", "edit", "guests"), orders: can("find", "edit", "guests"), crew: can("crew"), settings: can("settings"), site: can("site"), lineup: can("site"), marketers: can("settings"), staff: can("staff") };
     document.querySelectorAll("#tabs [data-tab]").forEach(b => b.hidden = !show[b.dataset.tab]);
@@ -1865,6 +1871,16 @@
     }
     renderNotify();
   };
+
+  // ---------- home page newsletter list (Site tab, Newsletter sign-up) ----------
+  function renderNews() {
+    const n = data.news; if (!n) return;
+    const all = n.list;
+    $("nws-n").textContent = n.error ? "Couldn't load the list" : !all.length ? "Nobody has joined yet" : all.length + (all.length === 1 ? " person has" : " people have") + " joined the list";
+    $("nws-copy").disabled = !all.length;
+    $("nws-last").textContent = all.length ? "Newest: " + all.slice(0, 3).map(x => x.email).join(", ") : "";
+  }
+  $("nws-copy").onclick = () => copy(data.news.list.map(x => x.email).join(", "));
 
   // ---------- marketers ----------
   let mkRewardDirty = false;

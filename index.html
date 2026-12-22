@@ -229,6 +229,9 @@
   .news form { display: flex; gap: 6px; max-width: 520px; margin: 0 auto; padding: 6px; background: rgba(29,32,40,.85); border: 1px solid var(--line2); border-radius: 14px; transition: border-color .2s, box-shadow .2s; }
   .news form:focus-within { border-color: var(--steel); box-shadow: 0 0 0 4px rgba(140,149,166,.12); }
   .news input { flex: 1; min-width: 0; background: none; border: none; outline: none; color: var(--bone); padding: 12px 14px; font: inherit; }
+  /* browsers paint a filled-in (autofilled) email box white or blue: keep it dark like the bar */
+  .news input:-webkit-autofill, .news input:-webkit-autofill:hover, .news input:-webkit-autofill:focus { -webkit-text-fill-color: var(--bone); caret-color: var(--bone); -webkit-box-shadow: 0 0 0 100px #1D2028 inset; box-shadow: 0 0 0 100px #1D2028 inset; border-radius: 8px; transition: background-color 9999s; }
+  .news input:autofill { background: #1D2028; color: var(--bone); }
   .news input::placeholder { color: var(--steel); opacity: .8; }
   .news button { flex: none; background: var(--bone); color: var(--night); border: none; border-radius: 10px; font: inherit; font-weight: 700; padding: 0 24px; cursor: pointer; box-shadow: 0 3px 0 var(--brass); transition: transform .1s, box-shadow .1s; }
   .news button:hover { transform: translateY(-1px); box-shadow: 0 4px 0 var(--brass); }
@@ -737,7 +740,6 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js" integrity="sha512-onMTRKJBKz8M1TnqqDuGBlowlH0ohFzMXYRNebz+yOcc5TQr/zAKsthzhuv0hiyUKEiQEQXEynnXCvNTOk50dg==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <script>
   // Images are embedded so the page works as a single file.
-  const RECEIVING_EMAIL = "noctranbo@gmail.com"; // receives every newsletter signup
   const IMG = {"logo-white.png":"img/logo-white.5e64db40.png"};
   // ---- Countdown to Act 1: doors open 17 April 2027 11:00 Nairobi time (UTC+3) unless staff set another time on the admin page ----
   (function () {
@@ -932,7 +934,7 @@
   }
   let myStar = null; try { myStar = JSON.parse(localStorage.getItem(STAR_KEY)); } catch (x) {}
   if (myStar) showMyStar(myStar);
-  // Newsletter: signups are emailed to the address below via FormSubmit (formsubmit.co)
+  // Newsletter: signups are saved on our own server (/api/tickets, action "news"); staff see them in admin
   document.getElementById("form").addEventListener("submit", async e => {
     e.preventDefault();
     const msg = document.getElementById("msg"), sub = e.target.querySelector("button");
@@ -941,13 +943,10 @@
     sub.disabled = true;
     msg.className = ""; msg.textContent = "Joining…";
     try {
-      const res = await fetch("https://formsubmit.co/ajax/" + RECEIVING_EMAIL, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "Accept": "application/json" },
-        body: JSON.stringify({ email: email, _subject: "New NOCTRA subscriber", _template: "table", _captcha: "false" })
-      });
+      // saved on NOCTRA's own server; staff see the list in admin (Site tab, Newsletter sign-up)
+      const res = await fetch("/api/tickets", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "news", email: email }) });
       let data = {}; try { data = await res.json(); } catch (x) {}
-      if (!res.ok || data.success === false || data.success === "false") throw new Error("failed");
+      if (!res.ok || !data.ok) { const er = new Error("failed"); er.say = data.error; throw er; }
       const had = !!myStar;
       if (!myStar) { myStar = { u: Math.random(), v: Math.random(), at: Date.now() }; try { localStorage.setItem(STAR_KEY, JSON.stringify(myStar)); } catch (x) {} }
       showMyStar(myStar);
@@ -956,7 +955,7 @@
       see.addEventListener("click", ev => { ev.preventDefault(); window.scrollTo({ top: 0, behavior: REDUCE ? "auto" : "smooth" }); });   // the very top, so the header does not cover the star
       e.target.reset();
     } catch (err) {
-      msg.className = "err"; msg.textContent = "Something went wrong. Please try again in a moment.";
+      msg.className = "err"; msg.textContent = (err && err.say) || "Something went wrong. Please try again in a moment.";
     }
     sub.disabled = false;
   });

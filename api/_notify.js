@@ -33,3 +33,19 @@ export async function sendNotify(ev, batch = 25) {
   }
   return { sent, failed, left: Math.max(0, todo.length - sent - failed) };
 }
+
+// The home page newsletter ("Claim your star"): one doc per address under news/, so joining twice keeps one entry.
+// Staff see and copy the list in the admin Site tab.
+const newsPath = email => "news/" + crypto.createHash("sha256").update(email).digest("hex").slice(0, 32) + ".json";
+export async function addNews(raw) {
+  const email = String(raw || "").trim().toLowerCase().slice(0, 120);
+  if (!okEmail(email)) return { error: "Please enter a valid email address." };
+  const old = await readJson(newsPath(email));
+  if (old && old.email) return { ok: true, had: true };
+  await save(newsPath(email), { email, at: new Date().toISOString() }, true);
+  return { ok: true, had: false };
+}
+export async function listNews() {
+  const docs = await listAll("news/", true);
+  return docs.map(d => d.data).filter(d => d && d.email).sort((a, b) => String(b.at).localeCompare(String(a.at)));
+}
