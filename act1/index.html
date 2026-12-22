@@ -487,6 +487,11 @@
 
 <script src="/act1/lib/qrcode.min.js"></script>
 <script src="/act1/lib/ticket-mail.js"></script>
+<script src="/act1/lib/mailfix.js"></script>
+<script>
+  // offer the fix for likely email slips (gmial.com) before anyone pays
+  if (window.mailfix) ["email", "nfyemail", "g-email", "remail"].forEach(id => { const i = document.getElementById(id); mailfix(i, i && i.closest(".cl-row, form.recover")); });
+</script>
 <script>
 (() => {
   const PAYSTACK_PUBLIC_KEY = "pk_live_b2ddd012d87ec887dc2918b10543ff64462d42d8";
