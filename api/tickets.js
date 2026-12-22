@@ -5,6 +5,7 @@ import { marketerPage, marketerName } from "./_market.js";
 import { MAX_QTY, json, readJson, save, tierOfCode, isCrewCode, readCrew, crewScan, stats, loadSettings, countUsed, paymentsMode, checkOrder, issue, findByRef, resendByEmail, staffOf, can, chargeMpesa, payStatus } from "./_act1.js";
 import { limited, hit, dbConfigured } from "./_db.js";
 import { mailConfigured } from "./_mail.js";
+import { addNotify } from "./_notify.js";
 
 const nameOf = (cfg, tier) => (cfg.tiers[tier] || {}).name || tier;
 // A group ticket says which of its people this code is for: "Squad · 2 of 5".
@@ -89,6 +90,13 @@ export async function POST(req) {
       if (dbConfigured()) { await hit("recover:" + email, 3600e3); await hit("recoverip:" + ip, 3600e3); }
       await resendByEmail(email);
       return json({ ok: true });
+    }
+    // "Tell me when tickets open" while sales are closed. Limited per connection so nobody fills the list.
+    if (body.action === "notify") {
+      const ip = String(req.headers.get("x-forwarded-for") || "local").split(",")[0].trim().slice(0, 64);
+      if (dbConfigured()) { if (await limited("notifyip:" + ip, 8, 3600e3)) return json({ error: "That's a lot of sign-ups. Try again in an hour." }, 429); await hit("notifyip:" + ip, 3600e3); }
+      const r = await addNotify(body.email);
+      return r.error ? json(r, 400) : json({ ok: true });
     }
     if (body.action === "checkin") {
       const me = await staffOf(req);

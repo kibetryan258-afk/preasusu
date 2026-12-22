@@ -116,7 +116,23 @@
   .msg.err { color:#ff8f92; }
   .msg.ok { color:#7ee2a0; }
   /* Guess the lineup */
-  .lineup { margin-top:56px; }
+  .lineup { margin-top:24px; }
+  /* Sales closed: a card with "tell me when tickets open", then the ticket types greyed out as a preview */
+  .closed { position:relative; margin:22px 0 18px; padding:24px 22px; border:1px solid color-mix(in srgb, var(--red) 40%, var(--line)); border-radius:18px; background:radial-gradient(90% 120% at 100% 0%, rgba(229,72,77,.16), transparent 60%), var(--coal); }
+  .cl-pill { display:inline-flex; align-items:center; gap:8px; font-size:10px; font-weight:800; letter-spacing:.24em; text-transform:uppercase; color:var(--bone); border:1px solid var(--line); border-radius:99px; padding:6px 12px; }
+  .cl-pill i { width:7px; height:7px; border-radius:50%; background:var(--red); box-shadow:0 0 8px var(--red); }
+  .cl-h { display:block; margin-top:14px; font-size:clamp(20px, 5vw, 26px); font-weight:900; font-stretch:115%; text-transform:uppercase; line-height:1.1; }
+  .cl-t { margin-top:8px; color:var(--steel); font-size:15px; line-height:1.55; }
+  .cl-f { margin-top:18px; }
+  .cl-f label { display:block; font-size:11px; letter-spacing:.2em; text-transform:uppercase; color:var(--steel); margin-bottom:8px; }
+  .cl-row { display:flex; gap:8px; }
+  .cl-row input { flex:1; min-width:0; }
+  .cl-row button { font:inherit; font-weight:800; font-size:13px; letter-spacing:.12em; text-transform:uppercase; border:0; border-radius:10px; padding:0 18px; background:var(--red); color:#fff; cursor:pointer; white-space:nowrap; }
+  .cl-row button:disabled { opacity:.6; cursor:default; }
+  .cl-f .msg { margin-top:8px; } .cl-f .msg:empty { display:none; }
+  .cl-small { margin-top:12px; font-size:12px; color:var(--steel); }
+  .tiers.preview .tier:disabled { opacity:.62; }
+  .tiers.preview .ck, .tiers.preview .badge { display:none; }
   .lineup .kick { font-size:11px; letter-spacing:.32em; text-transform:uppercase; color:var(--red); margin-bottom:8px; }
   .lineup .kick::before { content:"✦ "; font-size:9px; vertical-align:2px; }
   .lsteps { display:grid; grid-template-columns:repeat(3, 1fr); border-top:1px solid var(--line); border-bottom:1px solid var(--line); margin:18px 0 22px; }
@@ -311,6 +327,9 @@
     #lcode::placeholder { font-size:14px; }
     a[href^="mailto:"], footer a { display:inline-block; padding:12px 0; margin:-12px 0; }
     footer { padding-bottom:110px; }
+    .lineup { margin-top:8px; }
+    section { padding:32px 0; }
+    .cl-row { flex-direction:column; } .cl-row button { padding:14px; }
     .stick { position:fixed; left:12px; right:12px; bottom:calc(12px + env(safe-area-inset-bottom)); z-index:50; display:flex; align-items:center; justify-content:space-between; gap:10px; padding:12px 12px 12px 16px; border-radius:14px; text-decoration:none; color:var(--bone); background:rgba(29,32,40,.92); backdrop-filter:blur(10px); border:1px solid color-mix(in srgb, var(--red) 45%, var(--line)); box-shadow:0 0 30px -8px rgba(229,72,77,.5), 0 14px 30px -10px rgba(0,0,0,.8); transition:transform .25s, opacity .25s; }
     .stick span { font-size:11px; letter-spacing:.16em; text-transform:uppercase; color:var(--steel); }
     .stick b { font-weight:800; letter-spacing:.12em; text-transform:uppercase; font-size:13px; background:var(--red); color:#fff; padding:10px 14px; border-radius:10px; }
@@ -357,8 +376,18 @@
   <section id="buy">
     <p class="kick">Get in</p>
     <h2>Tickets</h2><i class="hrule" aria-hidden="true"></i>
-    <p class="sub">Early Bird first. When it sells out or ends<span id="ebends"> on 28 February</span>, Regular opens. Tick one or more ticket types; up to 5 tickets per order.</p>
-    <div id="closed" hidden style="border:1px solid #3a3f4b;border-radius:16px;padding:22px;margin:18px 0;text-align:center"><b style="display:block;font-size:18px;letter-spacing:.08em;text-transform:uppercase;margin-bottom:8px">Ticket sales are closed</b><p style="margin:0;color:#8C95A6"></p></div>
+    <p class="sub" id="buysub">Early Bird first. When it sells out or ends<span id="ebends"> on 28 February</span>, Regular opens. Tick one or more ticket types; up to 5 tickets per order.</p>
+    <div class="closed" id="closed" hidden>
+      <span class="cl-pill"><i></i>Sales closed</span>
+      <b class="cl-h">Tickets aren't on sale right now</b>
+      <p class="cl-t" id="closedtxt"></p>
+      <form class="cl-f" id="nfyform" novalidate>
+        <label for="nfyemail">Tell me when tickets open</label>
+        <div class="cl-row"><input id="nfyemail" type="email" autocomplete="email" placeholder="Your email" maxlength="120" required><button type="submit" id="nfybtn">Notify me</button></div>
+        <p class="msg" id="nfymsg" role="status"></p>
+      </form>
+      <p class="cl-small">The prices below are what's coming. One email when sales open, nothing else.</p>
+    </div>
     <div class="tiers" id="tiers">
       <button type="button" class="tier" data-tier="early" aria-pressed="false">
         <span class="badge">Early Bird</span><span class="ck" aria-hidden="true"></span>
@@ -508,11 +537,12 @@
   const picked = () => Object.keys(cart).filter(id => cart[id] > 0);
   const count = () => picked().reduce((a, id) => a + cart[id], 0);
   const totalOf = () => picked().reduce((a, id) => a + (PRICES[id] || 0) * cart[id], 0);
+  let closedNow = false;
   function render() {
     document.querySelectorAll(".tier").forEach(b => {
       const t = tiers[b.dataset.tier];
       if (!t) return;
-      b.disabled = !t.open;
+      b.disabled = !t.open || closedNow;
       PRICES[t.id] = t.price;
       const pr = b.querySelector(".pr"); pr.textContent = ""; const sm = document.createElement("small"); sm.textContent = "KSh"; pr.append(sm, Number(t.price).toLocaleString("en-KE"));
       // Group tickets: one price lets in several people, each with their own QR code.
@@ -521,11 +551,15 @@
       if (t.people > 1 && !gp) { gp = document.createElement("span"); gp.className = "gp"; b.querySelector(".nm").after(gp); }
       if (gp) { gp.hidden = !(t.people > 1); gp.textContent = "✦ Admits " + t.people + " · " + money(Math.round(t.price / t.people)) + " each"; }
       // How many are left stays private: the page only says whether a type can be bought.
-      b.querySelector(".left").textContent = t.soldOut ? "Sold out"
+      const left = b.querySelector(".left");
+      left.textContent = t.soldOut ? "Sold out"
+        : closedNow ? (t.waiting ? "Opens after Early Bird" : "Coming soon")
         : t.waiting ? "Opens after Early Bird"
         : !t.open ? "Not on sale"
         : t.until && t.id !== "early" ? "On sale until " + day(t.until) : "On sale";
-      if (!t.open && cart[b.dataset.tier]) delete cart[b.dataset.tier];
+      // Don't say the same thing twice: a perk that repeats the status line is hidden.
+      b.querySelectorAll("ul li").forEach(li => li.hidden = li.textContent.trim().toLowerCase() === left.textContent.trim().toLowerCase());
+      if ((!t.open || closedNow) && cart[b.dataset.tier]) delete cart[b.dataset.tier];
     });
     paint();
   }
@@ -580,7 +614,7 @@
       drawVenue($("venuetop"), d.venue, "The venue"); $("soon").hidden = !!d.venue;
       $("paused").hidden = salesOpen;
       render();
-      if (firstLoad && !picked().length) { const first = d.tiers.find(t => t.open); if (first) { cart[first.id] = 1; paint(); } }
+      if (firstLoad && !picked().length && !closedNow) { const first = d.tiers.find(t => t.open); if (first) { cart[first.id] = 1; paint(); } }
       firstLoad = false;
     } catch (e) {
       document.querySelectorAll(".tier .left").forEach(el => el.textContent = "Couldn't load. Refresh to try again.");
@@ -632,17 +666,44 @@
     $("paybtn").textContent = !salesOpen ? "Sales open shortly" : n ? "Pay " + money(total) + (mp ? " with M\u2011Pesa" : " · " + n + " ticket" + (n > 1 ? "s" : "")) : "Pick a ticket";
     $("cardbtn").hidden = !mp; $("mpnote").hidden = !mp;
     $("cardbtn").disabled = $("paybtn").disabled;
+    stickText(n, total);
   }
+  // The phone bar at the bottom: your order and Checkout once something is ticked; "Get notified" while sales are closed.
+  function stickText(n, total) {
+    const st = $("stick"); if (!st) return;
+    const [sp, b] = st.children;
+    if (closedNow) { sp.textContent = "Sales closed"; b.textContent = "Get notified"; st.setAttribute("href", "#buy"); }
+    else if (salesOpen && n) { sp.textContent = n + (n === 1 ? " ticket · " : " tickets · ") + money(total); b.textContent = "Checkout"; st.setAttribute("href", "#buyform"); }
+    else { sp.textContent = STICK0; b.textContent = "Get tickets"; st.setAttribute("href", "#buy"); }
+  }
+  const STICK0 = $("stick") ? $("stick").children[0].textContent : "";
   document.querySelectorAll(".tier").forEach(b => b.addEventListener("click", () => toggle(b.dataset.tier)));
 
   // Staff can close ticket sales on the admin page: the buy form goes and their message shows.
   function showClosed(closed, text) {
     const box = $("closed");
     if (!box) return;
-    box.hidden = !closed;
-    $("tiers").hidden = !!closed;
-    if (closed) { box.querySelector("p").textContent = text || "Ticket sales are closed right now. Check back soon."; $("paused").hidden = true; form.hidden = true; }
+    box.hidden = !closed; closedNow = !!closed;
+    $("tiers").classList.toggle("preview", !!closed);
+    $("buysub").hidden = !!closed;
+    if (closed) { $("closedtxt").textContent = text || "Leave your email and we'll tell you the moment they open."; $("paused").hidden = true; form.hidden = true; }
   }
+
+  // "Tell me when tickets open": one email when sales open.
+  $("nfyform").addEventListener("submit", async e => {
+    e.preventDefault();
+    const em = $("nfyemail").value.trim(), m = $("nfymsg"), btn = $("nfybtn");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) { m.className = "msg err"; m.textContent = "Enter a valid email."; return; }
+    btn.disabled = true; m.className = "msg"; m.textContent = "Saving…";
+    try {
+      const r = await fetch("/api/tickets", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "notify", email: em }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || "Couldn't save that. Try again.");
+      m.className = "msg ok"; m.textContent = "Done. We'll email " + em + " the moment tickets open.";
+      $("nfyemail").value = "";
+    } catch (err) { m.className = "msg err"; m.textContent = err.message; }
+    btn.disabled = false;
+  });
 
   // Marketers: a link like /act1/?m=KIBET credits the sale to that marketer. Kept on this phone for 30 days,
   // so a buyer who comes back later still counts for them. A newer link replaces an older one.
@@ -1015,13 +1076,14 @@
   loadTiers();
 })();
 
-  // Phone: a "Get tickets" bar while the hero, the ticket section and My tickets are all off screen.
+  // Phone: a bar at the bottom while the hero, the checkout form (or closed card) and My tickets are all off screen.
   (() => {
     const st = document.getElementById("stick"); if (!st || !("IntersectionObserver" in window)) return;
     const seen = new Map();
     const io = new IntersectionObserver(es => { es.forEach(e => seen.set(e.target, e.isIntersecting)); st.classList.toggle("off", [...seen.values()].some(Boolean)); });
     st.classList.add("off"); st.hidden = false;
-    [document.querySelector(".hero"), document.getElementById("buy"), document.getElementById("mine")].forEach(el => el && io.observe(el));
+    // While you look at the ticket cards the bar shows your order; it hides once the checkout form is on screen.
+    [document.querySelector(".hero"), document.getElementById("buyform"), document.getElementById("closed"), document.getElementById("mine")].forEach(el => el && io.observe(el));
   })();
 
   // A reload or refresh always starts at the top. Menu links scroll without putting #… in the address,

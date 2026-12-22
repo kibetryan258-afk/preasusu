@@ -282,3 +282,26 @@ export function sendGuessReceipt({ to, name, label, guess, changed }) {
   const text = `${changed ? "Changed it" : "Locked in"}, ${first}. Your guess for ${label}: "${guess}".\n\nWhat happens next\n01 When ${label} steps out of the dark, we draw from the right guesses.\n02 One winner walks into Act 1 free. The ticket comes to this email.\n03 Changed your mind? Guess again before the reveal. Your latest guess is the one that counts.\n\nSee the shadows: ${link}\nGet your ticket: ${buy}\n\nNOCTRA. Act 1, Sat 17 April 2027, Nairobi. Discipline in the dark.`;
   return send({ to, subject: `Locked in: your NOCTRA guess for ${label}`, text, html });
 }
+
+// "Tickets are open": to the people who asked on the ticket page while sales were closed.
+export function sendOpenNotice({ to, ev = {} }) {
+  const red = "#E5484D", ink = "#E7E2D9", dim = "#8C95A6", body = "#c9c4bb", page = "#14161C", card = "#1D2028", line = "#3a3f4b";
+  const name = ev.name || "Act 1", when = ev.date || "", buy = `${SITE()}/act1/#buy`;
+  const heavy = "font-family:'Arial Black',Arial,Helvetica,sans-serif;font-weight:900;text-transform:uppercase";
+  const html = `<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><meta name="supported-color-schemes" content="dark"></head><body style="margin:0;padding:0;background:${page}">
+<div style="display:none;max-height:0;overflow:hidden">Tickets for ${esc(name)} are on sale now.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${page}" style="background:${page}"><tr><td align="center" style="padding:28px 12px">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${card}" style="max-width:480px;background:${card};border:1px solid ${line};border-radius:18px;font-family:Arial,Helvetica,sans-serif;color:${ink}">
+    <tr><td bgcolor="#20232d" style="background:#20232d;background-image:radial-gradient(70% 90% at 90% 0%, rgba(229,72,77,.32), transparent 70%);padding:26px 26px 22px;border-bottom:1px solid ${line};border-radius:18px 18px 0 0">
+      <div style="font-size:11px;letter-spacing:4px;color:${red}">&#10022; NOCTRA &middot; ${esc(name.toUpperCase())}</div>
+      <div style="${heavy};font-size:30px;line-height:1.05;letter-spacing:.5px;margin-top:16px;color:${ink}">Tickets are open</div>
+      <table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:14px"><tr><td width="34" height="2" bgcolor="${red}" style="background:${red};font-size:0;line-height:0">&nbsp;</td></tr></table>
+    </td></tr>
+    <tr><td style="padding:20px 26px 0;font-size:15px;line-height:1.6;color:${body}">You asked us to tell you when tickets for <b style="color:${ink}">${esc(name)}</b>${when ? ` (${esc(when)})` : ""} go on sale. They&rsquo;re on sale now. Early Bird goes first, so don&rsquo;t wait too long.</td></tr>
+    <tr><td style="padding:22px 26px 6px"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td bgcolor="${red}" style="border-radius:12px;background:${red}">
+      <a href="${esc(buy)}" style="display:inline-block;padding:14px 28px;font-size:14px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:#ffffff;text-decoration:none;border-radius:12px">Get tickets</a></td></tr></table></td></tr>
+    <tr><td style="padding:14px 26px 26px;font-size:12px;line-height:1.6;color:${dim}">You got this once because you asked on the NOCTRA ticket page. We won&rsquo;t email you again about it.</td></tr>
+  </table></td></tr></table></body></html>`;
+  const text = `Tickets are open.\n\nYou asked us to tell you when tickets for ${name}${when ? ` (${when})` : ""} go on sale. They're on sale now. Early Bird goes first.\n\nGet tickets: ${buy}\n\nYou got this once because you asked on the NOCTRA ticket page.`;
+  return send({ to, subject: `Tickets for ${name} are open`, text, html });
+}

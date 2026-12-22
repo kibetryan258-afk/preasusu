@@ -13,6 +13,7 @@ import { mailConfigured, mailProviders, sendCrew, sendTest, sendStaffLink, sendT
 import { dbConfigured, PERMS, ALL_PERMS, cleanPerms, listStaff, getStaff, addStaff, setPerms, setDisabled, setPassword, removeStaff, newToken, INVITED, listRequests, getRequest, deleteRequest } from "./_db.js";
 import { loadSite, saveSite, savePoster, venueOf } from "./_site.js";
 import { loadMarketers, marketerAction, marketerStats } from "./_market.js";
+import { listNotify, sendNotify } from "./_notify.js";
 
 const codeOf = pathname => pathname.split("/").pop().replace(/\.json$/, "");
 const iso = d => (d ? new Date(d).toISOString() : null);
@@ -33,7 +34,7 @@ const NEEDS = {
   settings: "settings", type_add: "settings", type_delete: "settings",
   crew_add: "crew", crew_revoke: "crew", crew_restore: "crew", crew_email: "crew", crew_email_many: "crew",
   mail_test: "settings",
-  site: "site", site_poster: "site",
+  site: "site", site_poster: "site", notify_send: "site",
   mk_add: "settings", mk_edit: "settings", mk_remove: "settings", mk_reward: "settings", mk_newkey: "settings",
   lineup_save: "site", lineup_img: "site", lineup_guesses: "site", lineup_draw: "site", lineup_clear: "site",
 };
@@ -92,13 +93,17 @@ export async function GET(req) {
     let requests = [];
     if (dbConfigured() && can(me, "staff")) { try { staff = await listStaff(); requests = await listRequests(); } catch (e) { console.error("staff list failed:", e && e.code, String((e && e.message) || e).slice(0, 200)); staff = null; } }
     const seesOrders = can(me, "find", "edit", "guests");
-    return json({ me: meView(me), perms: PERMS, logins: dbConfigured(), staff: can(me, "staff") ? staff : null, requests: can(me, "staff") ? requests : [], site: can(me, "site") ? await loadSite() : null, lineup: can(me, "site") ? await lineupView() : null, marketers: can(me, "settings") ? await marketersView() : null, summary: { tiers: s.tiers, total: s.total, milestones: cfg.milestones || [], customers: await countDocsSafe("act1/seq/"), totalSold: s.totalSold, revenue, tickets, inside, comps, test, crew: crew.filter(c => !c.revokedAt).length, crewIn, payments: paymentsMode(), mail: mailConfigured(), mailVia: mailProviders(), now: new Date().toISOString() }, orders: seesOrders ? orders : [], crew: can(me, "crew") ? crew : [] });
+    return json({ me: meView(me), perms: PERMS, logins: dbConfigured(), staff: can(me, "staff") ? staff : null, requests: can(me, "staff") ? requests : [], site: can(me, "site") ? await loadSite() : null, lineup: can(me, "site") ? await lineupView() : null, notify: can(me, "site") ? await notifyView() : null, marketers: can(me, "settings") ? await marketersView() : null, summary: { tiers: s.tiers, total: s.total, milestones: cfg.milestones || [], customers: await countDocsSafe("act1/seq/"), totalSold: s.totalSold, revenue, tickets, inside, comps, test, crew: crew.filter(c => !c.revokedAt).length, crewIn, payments: paymentsMode(), mail: mailConfigured(), mailVia: mailProviders(), now: new Date().toISOString() }, orders: seesOrders ? orders : [], crew: can(me, "crew") ? crew : [] });
   } catch {
     return json({ error: "Couldn't load the orders. Try again in a minute." }, 503);
   }
 }
 
 // The marketers and their sales, for the Marketers tab
+async function notifyView() {
+  try { const l = await listNotify(); return { list: l.map(x => ({ email: x.email, at: x.at, sentAt: x.sentAt || null })) }; }
+  catch (e) { console.error("notify list failed:", String((e && e.message) || e).slice(0, 160)); return { list: [], error: true }; }
+}
 async function marketersView() {
   try { const m = await loadMarketers(); return { reward: m.reward, list: await marketerStats(m) }; }
   catch (e) { console.error("marketers failed:", e && e.code, String((e && e.message) || e).slice(0, 200)); return { reward: "", list: [], error: true }; }
@@ -130,6 +135,14 @@ export async function POST(req) {
       if (r.error) return json({ error: r.error }, 400);
       const m = await loadMarketers();
       return json({ ok: true, code: r.code, marketers: { reward: m.reward, list: await marketerStats(m) } });
+    }
+    // Email everyone who asked to hear when tickets open. Only once sales are open, so the link works.
+    if (b.action === "notify_send") {
+      const st = await loadSite();
+      if (st.ticketsClosed) return json({ error: "Ticket sales are closed. Open them first (Ticket sales, above), then send." }, 400);
+      if (!mailConfigured()) return json({ error: "No email service is set up, so nothing can be sent." }, 503);
+      const r = await sendNotify({ name: st.eventName, date: st.eventDate });
+      return json({ ok: true, ...r, notify: await notifyView() });
     }
     if (b.action === "site_poster") {
       const r = await savePoster(b.data, me.name || me.email);

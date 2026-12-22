@@ -208,6 +208,8 @@
   .srow .xtra > * { min-width:0; }
   .srow .tag { display:inline-block; font-size:10px; letter-spacing:.12em; padding:2px 6px; border-radius:5px; background:var(--night); color:var(--blue); margin-left:6px; vertical-align:2px; }
   .srow.off .nm b { color:var(--steel); }
+  .nfy { margin-top:16px; padding:14px; border:1px dashed var(--line); border-radius:12px; }
+  .nfy-row { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; } .nfy-row button { flex:1 1 auto; }
   .mkrow { display:flex; gap:8px; align-items:center; flex-wrap:wrap; } .mkrow input { flex:1; min-width:200px; } .mkrow .count { flex:1; }
   .mkgrid { display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:10px; margin-top:10px; }
   a.btnlink.sm { font-size:11px; padding:7px 10px; border-radius:7px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--bone); }
@@ -490,6 +492,12 @@
         <label class="sw-row danger"><input type="checkbox" id="st-closed"> <span>Close ticket sales</span></label>
         <p class="hint">Closing stops new payments straight away. People already paying still get their tickets, and the door scanner and “find my tickets” keep working.</p>
         <div class="grid2"><div class="full"><label for="st-closedmsg">Message on the ticket page while sales are closed</label><input id="st-closedmsg" maxlength="200"></div></div>
+        <div class="nfy" id="nfy">
+          <b id="nfy-n">Nobody has asked yet</b>
+          <p class="hint" style="margin-top:4px">While sales are closed, the ticket page has a “Tell me when tickets open” box. Once you open sales, email everyone on this list in one go. Each person gets it once.</p>
+          <div class="nfy-row"><button type="button" id="nfy-send">Email them: tickets are open</button><button type="button" class="ghost" id="nfy-copy">Copy emails</button></div>
+          <p class="hint" id="nfy-msg" role="status"></p>
+        </div>
         <a class="sg-view" href="/act1/" target="_blank" rel="noopener">See the ticket page ↗</a>
         </div>
       </details>
@@ -1675,7 +1683,7 @@
   }
   // ---------- login ----------
   function render() {
-    renderSummary(); renderSettings(); renderCrew(); renderOrders(); renderOverview(); renderStaff(); renderSite(); renderLineup(); renderMarketers(); badges();
+    renderSummary(); renderSettings(); renderCrew(); renderOrders(); renderOverview(); renderStaff(); renderSite(); renderLineup(); renderMarketers(); renderNotify(); badges();
     // Only the tabs and buttons this login may use.
     const show = { overview: can("find", "edit", "guests"), orders: can("find", "edit", "guests"), crew: can("crew"), settings: can("settings"), site: can("site"), lineup: can("site"), marketers: can("settings"), staff: can("staff") };
     document.querySelectorAll("#tabs [data-tab]").forEach(b => b.hidden = !show[b.dataset.tab]);
@@ -1833,6 +1841,30 @@
     data.site.posterImage = ""; $("sf-posterImage").value = ""; posterShow(); siteState(); sitePreview();
     $("pst-msg").textContent = "The poster is hidden on the home page."; toast("The poster is hidden on the home page.");
   }
+
+  // ---------- "tell me when tickets open" list (Site tab, Ticket sales) ----------
+  function renderNotify() {
+    const n = data.notify; if (!n) return;
+    const all = n.list, wait = all.filter(x => !x.sentAt);
+    $("nfy-n").textContent = n.error ? "Couldn't load the list" : !all.length ? "Nobody has asked yet"
+      : !wait.length ? "All " + all.length + " on the list have been emailed"
+      : wait.length + (wait.length === 1 ? " person is" : " people are") + " waiting to hear when tickets open" + (all.length > wait.length ? " · " + (all.length - wait.length) + " already emailed" : "");
+    $("nfy-send").disabled = !wait.length; $("nfy-copy").disabled = !all.length;
+  }
+  $("nfy-copy").onclick = () => copy(data.notify.list.map(x => x.email).join(", "));
+  $("nfy-send").onclick = async () => {
+    const wait = data.notify.list.filter(x => !x.sentAt).length;
+    if (!confirm("Email " + wait + (wait === 1 ? " person" : " people") + " that tickets are open?")) return;
+    const b = $("nfy-send"); b.disabled = true; let total = 0, bad = 0;
+    for (;;) {
+      $("nfy-msg").textContent = "Sending… " + total + " sent";
+      const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify({ action: "notify_send" }) });
+      if (!r.ok) { $("nfy-msg").textContent = d.error || "Didn't send."; break; }
+      total += d.sent; bad += d.failed; data.notify = d.notify; renderNotify();
+      if (!d.left || !d.sent) { $("nfy-msg").textContent = "Sent to " + total + (total === 1 ? " person." : " people.") + (bad ? " " + bad + " failed: press the button again to retry them." : ""); break; }
+    }
+    renderNotify();
+  };
 
   // ---------- marketers ----------
   let mkRewardDirty = false;
