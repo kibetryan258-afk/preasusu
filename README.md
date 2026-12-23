@@ -2,7 +2,7 @@
 
 Home page for the next event, Act 1 (`index.html`), Act 1 ticket site (`act1/`), staff pages (`act1/admin/`, `act1/door/`, `staff/`) and the API (`api/`), deployed on Vercel.
 
-The lookbook photos, logo and icons (`lookbook/`, `img/`, `icon-*.png`, `og.jpg`) are not in this repo yet; they are only in the Vercel deployment.
+The logo and icons are in `img/` and `icon-*.png`. An older share image, `og.jpg`, is only in the Vercel deployment; no page uses it.
 
 ## Vercel environment variables
 
