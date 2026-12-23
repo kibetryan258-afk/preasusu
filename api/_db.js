@@ -278,6 +278,30 @@ export async function putDoc(path, data, overwrite = false) {
     ? { sql: "INSERT INTO kv (path, data, created_at, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(path) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at", args: [path, body, now, now] }
     : { sql: "INSERT INTO kv (path, data, created_at, updated_at) VALUES (?, ?, ?, ?)", args: [path, body, now, now] });
 }
+// Adds all of these documents ([{ path, data }]) or none of them, and only while there is room. Checked and saved in
+// one statement, so two orders can't both take the last place. Each limit is { made, gone, per, add, max }: the documents
+// under "made" minus those under "gone", counted in groups of "per", plus "add", may not pass max. Returns false when there's no
+// room; throws when a path is already taken.
+export async function putDocsWithin(docs, limits) {
+  const now = new Date().toISOString(), args = [], checks = [];
+  const count = "(SELECT COUNT(*) FROM kv WHERE substr(path, 1, ?) = ?)";
+  for (const d of docs) args.push(d.path, JSON.stringify(d.data), now, now);
+  for (const l of limits) {
+    // CAST: numbers arrive as decimals, and this division has to be a whole one.
+    checks.push(`(MAX(0, ${count} - ${count}) + CAST(? AS INTEGER) - 1) / CAST(? AS INTEGER) + ? <= ?`);
+    args.push(...prefixArgs(l.made), ...prefixArgs(l.gone), l.per, l.per, l.add, l.max);
+  }
+  const r = await (await sql()).execute({ sql: `INSERT INTO kv (path, data, created_at, updated_at)
+    SELECT * FROM (VALUES ${docs.map(() => "(?, ?, ?, ?)").join(", ")}) WHERE ${checks.join(" AND ") || "1"}`, args });
+  return r.rowsAffected > 0;
+}
+// Saves a document once, and only while another path doesn't exist, in one statement. False when either is there already.
+export async function putDocUnless(path, data, blocker) {
+  const now = new Date().toISOString();
+  const r = await (await sql()).execute({ sql: `INSERT INTO kv (path, data, created_at, updated_at)
+    SELECT ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM kv WHERE path = ?) ON CONFLICT(path) DO NOTHING`, args: [path, JSON.stringify(data), now, now, blocker] });
+  return r.rowsAffected > 0;
+}
 export async function delDoc(path) {
   await (await sql()).execute({ sql: "DELETE FROM kv WHERE path = ?", args: [path] });
 }
