@@ -19,6 +19,10 @@ Every email tries the services that are set up, in order, and moves on to the ne
 
 Paystack webhook URL: `https://noctra-nbo.vercel.app/api/paystack-webhook`.
 
+## Promo codes
+
+Made on the admin page, **Settings** tab, by anyone with **Ticket settings** access. A code takes a percent or an amount in shillings off each ticket, and can have an end date and a limit on how many orders use it. The lowest price is KSh 10 a ticket; free tickets are made with **+ Guest ticket**. The server works out the discount (`api/_promo.js`) and checks it against what was paid. A code that ends, runs out or is switched off still counts for payments made in the next 15 minutes, so nobody mid-payment is charged without getting tickets; a limited code can go slightly over its limit that way.
+
 ## Tests
 
 `npm ci`, then `npm test`. The tests cover payments, ticket transfers and door check-in (`test/`). They use a throwaway database file and fake Paystack and email services, so they never touch the live ones.

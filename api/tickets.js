@@ -6,6 +6,7 @@ import { MAX_QTY, json, readJson, tierOfCode, isCrewCode, readCrew, crewScan, cl
 import { limited, hit, dbConfigured } from "./_db.js";
 import { mailConfigured } from "./_mail.js";
 import { addNotify, addNews } from "./_notify.js";
+import { checkPromo, promoLabel, promoPrice } from "./_promo.js";
 import { transferStart, transferConfirm, ticketStates } from "./_transfer.js";
 import { eventIcs } from "./_ics.js";
 import { SITE } from "./_mail.js";
@@ -143,6 +144,18 @@ export async function POST(req) {
         return json({ ok: false, already: true, usedAt: prev.at, name: t.name, tierName: seatName(cfg, tier, t) }, 409);
       }
       return json({ ok: true, code: c, name: t.name, tierName: seatName(cfg, tier, t), verified: !!t.verified, test: !!t.test, comp: !!t.comp, usedAt: at });
+    }
+
+    // A promo code typed at checkout: what it does and each type's price with it. Only wrong codes count towards
+    // the limit, which stops guessing; many buyers can share one connection on mobile data.
+    if (body.action === "promo") {
+      const ip = String(req.headers.get("x-forwarded-for") || "local").split(",")[0].trim().slice(0, 64);
+      if (await limited("promoip:" + ip, 60, 3600e3)) return json({ error: "Too many wrong promo codes. Try again in an hour." }, 429);
+      const { error, promo } = await checkPromo(body.code);
+      if (error) { await hit("promoip:" + ip, 3600e3); return json({ error }, 404); }
+      const cfg = await loadSettings();
+      const prices = Object.fromEntries(Object.entries(cfg.tiers).filter(([, t]) => !t.custom || t.on).map(([id, t]) => [id, promoPrice(t.price, t.people, promo)]));
+      return json({ ok: true, code: promo.code, label: promoLabel(promo), prices });
     }
 
     // M-Pesa: send the prompt to the buyer's phone. Limited per phone and per connection, so nobody can flood a number with prompts.

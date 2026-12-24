@@ -24,7 +24,7 @@ export const codesIn = async prefix => (await listDocs(prefix)).map(d => d.pathn
 export const START = Date.parse("2027-01-15T12:00:00+03:00"); // Early Bird is on sale
 export const MINUTE = 60e3;
 // Emails "sent" ({ to, subject, text }) and what the fake Paystack says about each reference.
-export const emails = [], payments = new Map();
+export const emails = [], payments = new Map(), charges = []; // charges: M-Pesa prompts the site asked Paystack to send
 
 const reply = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 globalThis.fetch = async (url, opts = {}) => {
@@ -38,6 +38,10 @@ globalThis.fetch = async (url, opts = {}) => {
   if (verify) {
     const data = payments.get(decodeURIComponent(verify[1]));
     return data ? reply({ status: true, message: "Verification successful", data }) : reply({ status: false, message: "Transaction reference not found." }, 404);
+  }
+  if (url === "https://api.paystack.co/charge") {
+    charges.push(JSON.parse(opts.body));
+    return reply({ status: true, message: "Charge attempted", data: { status: "pay_offline" } });
   }
   throw new Error("Tests must not call " + url);
 };
@@ -53,6 +57,7 @@ export async function reset() {
   process.env.BREVO_API_KEY = "made-up-for-tests";
   emails.length = 0;
   payments.clear();
+  charges.length = 0;
   const c = await sql();
   for (const t of ["kv", "users", "sessions", "attempts", "requests", "tokens"]) await c.execute("DELETE FROM " + t);
 }

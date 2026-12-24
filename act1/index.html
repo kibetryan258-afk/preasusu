@@ -103,6 +103,13 @@
   .qty { display:flex; align-items:center; gap:10px; }
   .qty button { width:44px; height:44px; border-radius:10px; border:1px solid var(--line); background:var(--night); color:var(--bone); font-size:20px; cursor:pointer; }
   .qty output { min-width:30px; text-align:center; font-size:20px; font-weight:700; }
+  .promo { display:flex; gap:10px; }
+  form.buy .promo input { flex:1; min-width:0; text-transform:uppercase; }
+  form.buy .promo input::placeholder { text-transform:none; }
+  .promo button { font:inherit; font-weight:700; background:transparent; color:var(--bone); border:1px solid var(--line); border-radius:10px; padding:0 18px; min-height:46px; cursor:pointer; }
+  .promo button:hover:not(:disabled) { border-color:var(--red); } .promo button:disabled { opacity:.5; cursor:not-allowed; }
+  .promomsg { font-size:13px; color:var(--steel); margin:8px 0 0; } .promomsg:empty { display:none; } .promomsg.err { color:#ff8f92; } .promomsg.ok { color:var(--bone); }
+  .saved { display:flex; justify-content:space-between; color:var(--steel); font-size:14px; margin-bottom:-4px; } .saved[hidden] { display:none; }
   .total { display:flex; justify-content:space-between; align-items:baseline; border-top:1px solid var(--line); padding-top:14px; }
   .total b { font-size:26px; font-weight:800; }
   .pay { width:100%; font:inherit; font-weight:800; letter-spacing:.14em; text-transform:uppercase; background:var(--red); color:#fff; border:0; border-radius:12px; padding:16px; cursor:pointer; font-size:15px; }
@@ -434,6 +441,8 @@
       <div><label for="name">Full name</label><input id="name" name="name" autocomplete="name" required maxlength="80"></div>
       <div><label for="phone">Phone</label><input id="phone" name="phone" type="tel" autocomplete="tel" placeholder="0712 345 678" required maxlength="16"></div>
       <div class="full"><label for="email">Email (your tickets are sent here)</label><input id="email" name="email" type="email" autocomplete="email" required maxlength="120"></div>
+      <div class="full"><label for="promo">Promo code (optional)</label><div class="promo"><input id="promo" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="24" placeholder="Have a code? Type it here" aria-describedby="promomsg"><button type="button" id="promobtn">Apply</button></div><p class="promomsg" id="promomsg" role="status"></p></div>
+      <div class="saved full" id="saved" hidden><span id="savedlab"></span><span id="savedamt"></span></div>
       <div class="total full"><span>Total</span><b id="total">KSh 0</b></div>
       <p class="viamk full" id="viamk" hidden></p>
       <div class="full"><button class="pay" id="paybtn" type="submit" disabled>Pick a ticket</button><button class="pay card" id="cardbtn" type="submit" hidden disabled>Pay by card instead</button></div>
@@ -583,7 +592,11 @@
   const form = $("buyform");
   const picked = () => Object.keys(cart).filter(id => cart[id] > 0);
   const count = () => picked().reduce((a, id) => a + cart[id], 0);
-  const totalOf = () => picked().reduce((a, id) => a + (PRICES[id] || 0) * cart[id], 0);
+  // A promo code that was applied: { code, label, prices } with each type's price from the server.
+  let promo = null;
+  const priceOf = id => promo && promo.prices[id] != null ? promo.prices[id] : PRICES[id] || 0;
+  const fullOf = () => picked().reduce((a, id) => a + (PRICES[id] || 0) * cart[id], 0);
+  const totalOf = () => picked().reduce((a, id) => a + priceOf(id) * cart[id], 0);
   let closedNow = false;
   function render() {
     document.querySelectorAll(".tier").forEach(b => {
@@ -679,7 +692,7 @@
     const n = (cart[id] || 0) + by;
     if (n <= 0) delete cart[id];
     else if (n <= maxFor(id) && count() + by <= MAXQ) cart[id] = n;
-    paint();
+    msg(""); paint();
   }
   function paint() {
     document.querySelectorAll(".tier").forEach(b => b.setAttribute("aria-pressed", String(!!cart[b.dataset.tier])));
@@ -706,7 +719,9 @@
     update();
   }
   function update() {
-    const total = totalOf(), n = count();
+    const total = totalOf(), n = count(), saved = fullOf() - total;
+    $("saved").hidden = !(promo && saved > 0);
+    if (promo) { $("savedlab").textContent = "Promo code " + promo.code; $("savedamt").textContent = "− " + money(saved); }
     $("total").textContent = money(total);
     $("paybtn").disabled = paying || !n || !salesOpen;
     // With live payments the main button sends the M-Pesa prompt straight to the buyer's phone; card is the second option.
@@ -784,6 +799,38 @@
     } catch {}
   })();
 
+  // Promo code: the server says whether it works and what each ticket costs with it.
+  const promoMsg = (t, cls) => { $("promomsg").textContent = t || ""; $("promomsg").className = "promomsg" + (cls ? " " + cls : ""); };
+  function setPromo(p) {
+    promo = p;
+    $("promo").readOnly = !!p; $("promobtn").textContent = p ? "Remove" : "Apply";
+    if (p) { $("promo").value = p.code; promoMsg(p.code + " applied: " + p.label + ".", "ok"); }
+    update();
+  }
+  async function askPromo(code) {
+    const r = await fetch("/api/tickets", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "promo", code }) }).catch(() => null);
+    const d = r ? await r.json().catch(() => ({})) : {};
+    if (!r || !r.ok) { const e = new Error(d.error || (r ? "Couldn't check that code. Try again." : "No connection. Try again.")); e.refused = !!r && r.status === 404; throw e; }
+    return d;
+  }
+  // True when the code works.
+  async function applyPromo() {
+    const code = $("promo").value.trim();
+    if (!code) { promoMsg("Type your promo code first.", "err"); return false; }
+    $("promobtn").disabled = true; promoMsg("Checking…");
+    try { setPromo(await askPromo(code)); return true; }
+    catch (err) { promoMsg(err.message, "err"); return false; }
+    finally { $("promobtn").disabled = paying; }
+  }
+  $("promobtn").addEventListener("click", () => {
+    if (paying) return;
+    msg("");
+    if (!promo) return applyPromo();
+    setPromo(null); $("promo").value = ""; promoMsg(""); $("promo").focus();
+  });
+  // Enter in this box applies the code; it must not start the payment.
+  $("promo").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); if (!promo && !paying) applyPromo(); } });
+
   // Payment (Paystack InlineJS v2)
   function loadPaystack() {
     return new Promise((res, rej) => {
@@ -801,7 +848,7 @@
       const [firstName, ...rest] = o.name.split(/\s+/);
       new PaystackPop().newTransaction({ key: PAYSTACK_PUBLIC_KEY, email: o.email, amount: o.amount * 100, currency: "KES", reference: o.ref,
         phone: intlPhone(o.phone), firstName, lastName: rest.join(" ") || undefined,
-        metadata: { act1: { items: o.items, tier: o.items[0].tier, qty: o.qty, name: o.name, phone: o.phone, email: o.email, ...(o.by ? { by: o.by } : {}) }, custom_fields: [cf("Event", "Act 1 · 17 Apr 2027"), cf("Ticket", o.items.map(i => (NAMES[i.tier] || i.tier) + " x" + i.qty).join(", ")), cf("Name", o.name), cf("Phone", o.phone)] },
+        metadata: { act1: { items: o.items, tier: o.items[0].tier, qty: o.qty, name: o.name, phone: o.phone, email: o.email, ...(o.by ? { by: o.by } : {}), ...(o.promo ? { promo: o.promo } : {}) }, custom_fields: [cf("Event", "Act 1 · 17 Apr 2027"), cf("Ticket", o.items.map(i => (NAMES[i.tier] || i.tier) + " x" + i.qty).join(", ")), ...(o.promo ? [cf("Promo code", o.promo)] : []), cf("Name", o.name), cf("Phone", o.phone)] },
         onSuccess: r => res(r), onCancel: () => rej(new Error("closed")), onError: e => rej(new Error((e && e.message) || "The payment window had a problem. Try again.")) });
     }));
   }
@@ -848,14 +895,14 @@
 
   // Codes typed by hand: "eb svck xq9v" or "EBSVCKXQ9V" become EB-SVCK-XQ9V.
   const tidyCode = v => { const s = String(v || "").toUpperCase().replace(/[^A-Z0-9]/g, ""); return /^[A-Z]{2}[A-Z0-9]{8}$/.test(s) ? s.slice(0, 2) + "-" + s.slice(2, 6) + "-" + s.slice(6) : String(v || "").trim().toUpperCase(); };
-  const busy = on => { paying = on; update(); };
+  const busy = on => { paying = on; $("promobtn").disabled = on; update(); };
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   // M-Pesa: the server asks Paystack to send the prompt to the typed number; then we wait for the PIN.
   async function payMpesa(o, body) {
     msg("Sending the M-Pesa prompt…");
     const r = await fetch("/api/tickets", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(Object.assign({}, body, { action: "mpesa" })) }).catch(() => null);
     const s = r ? await r.json().catch(() => ({})) : { error: "No connection. Try again.", card: true };
-    if (!r || !r.ok) { const e = new Error(s.error || "M-Pesa didn't start. Try again or pay by card."); e.card = s.card; throw e; }
+    if (!r || !r.ok) { if (s.promo) { setPromo(null); promoMsg(s.error, "err"); } const e = new Error(s.promo ? s.error + " Nothing was charged. The total has changed." : s.error || "M-Pesa didn't start. Try again or pay by card."); e.card = s.card; throw e; }
     const wait = t => { $("msg").textContent = t; $("msg").className = "msg full wait"; };
     wait("Check your phone (" + s.phone + "): enter your M-Pesa PIN to pay " + money(s.total) + ". Keep this page open.");
     const start = Date.now();
@@ -882,6 +929,11 @@
     if (name.length < 2) return msg("Please enter your name.", true);
     if (!/^(\+?254|0)[17]\d{8}$/.test(phone)) return msg("Please enter a valid Kenyan phone number, e.g. 0712 345 678.", true);
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return msg("Please enter a valid email address.", true);
+    // A code typed but not applied: apply it and let them see the new total before they pay.
+    if (!promo && $("promo").value.trim()) {
+      busy(true); const ok = await applyPromo(); busy(false);
+      return msg(ok ? "Promo code applied. Your total is now " + money(totalOf()) + ". Press pay again to continue." : "Check your promo code, or clear it to pay the full price.", !ok);
+    }
     const items = Object.keys(tiers).filter(id => cart[id] > 0).map(id => ({ tier: id, qty: cart[id] }));
     const by = marketer();
     const o = { items, qty: count(), name, email, phone, amount: totalOf(), ref: newRef(), ...(by ? { by } : {}) };
@@ -891,7 +943,17 @@
     await loadTiers();
     const off = items.find(i => !tiers[i.tier] || !tiers[i.tier].open);
     if (!salesOpen || off) { busy(false); paint(); return msg("Sorry, " + (off ? (NAMES[off.tier] || "this ticket") + " isn't" : "tickets aren't") + " on sale right now.", true); }
-    o.amount = items.reduce((a, i) => a + PRICES[i.tier] * i.qty, 0);
+    if (promo) {
+      const before = totalOf();
+      try { setPromo(await askPromo(promo.code)); }
+      catch (err) {
+        if (err.refused) { setPromo(null); promoMsg(err.message, "err"); }
+        busy(false); return msg(err.message + " Nothing was charged." + (err.refused ? " Your total is now " + money(totalOf()) + "." : ""), true);
+      }
+      if (totalOf() > before) { busy(false); return msg("Prices changed. Your total is now " + money(totalOf()) + ". Press pay again to continue.", true); }
+      o.promo = body.promo = promo.code;
+    }
+    o.amount = items.reduce((a, i) => a + priceOf(i.tier) * i.qty, 0);
     let d;
     if (!byCard) {
       try { d = await payMpesa(o, body); }
@@ -921,7 +983,7 @@
       msg("Done. Your " + (d.qty > 1 ? d.qty + " tickets are" : "ticket is") + " below and on the way to " + o.email + ".");
       if (gift.length) { $("msg").textContent = "✦ You're our customer no. " + Number(d.gift.n).toLocaleString("en-KE") + "! You get a free " + (NAMES[d.gift.tier] || "") + " ticket on us. It's below with your others and on the way to " + o.email + "."; $("msg").className = "msg full wait"; }
       if (!d.emailed) emailTickets(o, d); // the server emails them when it can; this is the fallback
-      form.reset(); cart = {}; firstLoad = true; loadTiers();
+      setPromo(null); promoMsg(""); form.reset(); cart = {}; firstLoad = true; loadTiers();
       $("mine").scrollIntoView({ behavior: "smooth" });
     } catch (err) {
       msg(err.message + " Your payment reference is " + o.ref + ". Keep it and email noctranbo@gmail.com.", true);
