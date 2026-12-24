@@ -1,8 +1,9 @@
 // Scanning tickets and crew passes at the door (the "checkin" action in api/tickets.js).
-import { test, describe, beforeEach } from "node:test";
+import { test, describe, beforeEach, mock } from "node:test";
 import assert from "node:assert/strict";
 import { reset, wait, beforeWrite, post, loginAs, codesIn, getDoc, putDoc, emails, MINUTE, START } from "./helpers.js";
 import { POST as tickets } from "../api/tickets.js";
+import { sql } from "../api/_db.js";
 import { POST as admin } from "../api/act1-admin.js";
 
 const CODE = "EB-ABCD-2345", PATH = `act1/tickets/early/${CODE}.json`, USED = `act1/used/${CODE}.json`, VOID = `act1/void/early/${CODE}.json`;
@@ -113,20 +114,37 @@ describe("crew passes", () => {
   });
 });
 
-// Known problems. Each test says what should happen and fails today; "todo" keeps the run green until it's fixed.
-describe("known problems", () => {
-  test("a ticket transferred while it's being scanned lets in one person, not two", { todo: "the old and the new code both get in" }, async () => {
+describe("something else happening during a scan", () => {
+  const transfer = async () => {
     await post(tickets, { action: "transfer", code: CODE, name: "Brian Kamau", email: "brian@example.com" });
     const pin = /(?<!\d)\d{6}(?!\d)/.exec(emails[0].subject + " " + emails[0].text)[0];
-    await beforeWrite(p => p === USED, () => post(tickets, { action: "transfer_confirm", code: CODE, pin }));
-    const old = await scan(), next = (await codesIn("act1/tickets/")).find(c => c !== CODE);
-    const passed = [old, next ? await scan(next) : null].filter(r => r && r.body.ok);
-    assert.equal(passed.length, 1);
-  });
+    return () => post(tickets, { action: "transfer_confirm", code: CODE, pin });
+  };
+  const newCode = async () => (await codesIn("act1/tickets/")).find(c => c !== CODE);
 
-  test("a database fault during a scan isn't reported as already used", { todo: "the guest is told their unused ticket was already used" }, async () => {
+  test("a transfer finishing first: only the new code gets in", async () => {
+    await beforeWrite(p => p === USED, await transfer());
+    const old = await scan();
+    assert.equal(old.status, 409);
+    assert.equal(old.body.void, true);
+    assert.equal((await scan(await newCode())).body.ok, true);
+  });
+  test("the scan finishing first: only the old code gets in", async () => {
+    const confirm = await transfer();
+    // The scan lands between the transfer's checks and its save.
+    const c = await sql(), batch = c.batch.bind(c);
+    let first;
+    mock.method(c, "batch", async (...a) => { if (!first) { first = true; first = await scan(); } return batch(...a); });
+    assert.equal((await confirm()).status, 409);
+    assert.equal(first.body.ok, true);
+    assert.equal((await scan(await newCode())).body.ok, false);
+  });
+  test("a database fault asks for another scan, which then works", async () => {
     await beforeWrite(p => p === USED, () => { throw new Error("database down"); });
     const r = await scan();
+    assert.equal(r.status, 503);
+    assert.equal(r.body.retry, true);
     assert.notEqual(r.body.already, true);
+    assert.equal((await scan()).body.ok, true);
   });
 });

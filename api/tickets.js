@@ -2,7 +2,7 @@
 // Prices and caps live on the server; the browser never decides what a ticket costs.
 import { loadSite, venueOf, fillPrice, fromPrice } from "./_site.js";
 import { marketerPage, marketerName } from "./_market.js";
-import { MAX_QTY, json, readJson, save, tierOfCode, isCrewCode, readCrew, crewScan, stats, loadSettings, countUsed, paymentsMode, checkOrder, issue, findByRef, resendByEmail, staffOf, can, chargeMpesa, payStatus } from "./_act1.js";
+import { MAX_QTY, json, readJson, tierOfCode, isCrewCode, readCrew, crewScan, claimEntry, stats, loadSettings, countUsed, paymentsMode, checkOrder, issue, findByRef, resendByEmail, staffOf, can, chargeMpesa, payStatus } from "./_act1.js";
 import { limited, hit, dbConfigured } from "./_db.js";
 import { mailConfigured } from "./_mail.js";
 import { addNotify, addNews } from "./_notify.js";
@@ -133,13 +133,15 @@ export async function POST(req) {
       const c = String(body.code).toUpperCase().trim();
       const t = await readJson(`act1/tickets/${tier}/${c}.json`);
       if (!t) return json({ ok: false, error: "Ticket not found." }, 404);
-      const gone = await readJson(`act1/void/${tier}/${c}.json`);
-      if (gone) return json({ ok: false, void: true, error: gone.passed ? "This ticket was transferred to someone else. They have a new QR code." : "This ticket was cancelled.", name: t.name, tierName: seatName(cfg, tier, t) }, 409);
-      const prev = await readJson(`act1/used/${c}.json`);
-      if (prev) return json({ ok: false, already: true, usedAt: prev.at, name: t.name, tierName: seatName(cfg, tier, t) }, 409);
+      // Checked and marked used in one step, so a second scanner or a transfer at the same moment can't let in two people.
       const at = new Date().toISOString();
-      try { await save(`act1/used/${c}.json`, { at }); }
-      catch { return json({ ok: false, already: true, name: t.name, tierName: seatName(cfg, tier, t) }, 409); }
+      if (!(await claimEntry(tier, c, at))) {
+        const gone = await readJson(`act1/void/${tier}/${c}.json`);
+        if (gone) return json({ ok: false, void: true, error: gone.passed ? "This ticket was transferred to someone else. They have a new QR code." : "This ticket was cancelled.", name: t.name, tierName: seatName(cfg, tier, t) }, 409);
+        const prev = await readJson(`act1/used/${c}.json`);
+        if (!prev) throw new Error("check-in changed during the scan");
+        return json({ ok: false, already: true, usedAt: prev.at, name: t.name, tierName: seatName(cfg, tier, t) }, 409);
+      }
       return json({ ok: true, code: c, name: t.name, tierName: seatName(cfg, tier, t), verified: !!t.verified, test: !!t.test, comp: !!t.comp, usedAt: at });
     }
 
@@ -164,6 +166,7 @@ export async function POST(req) {
     return json(r.body, r.status);
   } catch (e) {
     console.error("tickets " + String(body && body.action).slice(0, 20) + " failed:", e && e.code, String((e && e.message) || e).slice(0, 200));
+    if (body && body.action === "checkin") return json({ ok: false, retry: true, error: "The scan didn't save. Scan it again." }, 503);
     return json({ error: "Something went wrong on our side. If you were charged, email noctranbo@gmail.com with your payment reference." }, 500);
   }
 }

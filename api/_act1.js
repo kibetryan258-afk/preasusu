@@ -16,7 +16,7 @@
 //   site/settings.json               the main site's words, countdown and ticket sales open/closed (see _site.js)
 // Tickets used to live in Vercel Blob; that store was suspended, so nothing could be saved after a payment.
 import crypto from "node:crypto";
-import { currentUser, getDoc, putDoc, delDoc, listDocs, countDocs } from "./_db.js";
+import { currentUser, getDoc, putDoc, delDoc, listDocs, countDocs, putDocsWithin, putDocUnless } from "./_db.js";
 import { mailConfigured, sendTickets } from "./_mail.js";
 import { loadSite, venueOf } from "./_site.js";
 
@@ -62,6 +62,8 @@ export const tierOfCode = (code, cfg) => {
 export const listAll = (prefix, withData = false) => listDocs(prefix, withData);
 const countPrefix = prefix => countDocs(prefix);
 export const remove = p => delDoc(p);
+// Marks a ticket used at the door. False when it was already used, or was cancelled or transferred a moment ago.
+export const claimEntry = (tier, code, at) => putDocUnless(`act1/used/${code}.json`, { at }, `act1/void/${tier}/${code}.json`);
 
 // Who is asking (a staff login), with what they may do ({ perms }), or null. There is no master key:
 // everyone logs in at /staff/. Logins only count on GETs and JSON posts, so a form on another site can't use them.
@@ -435,12 +437,18 @@ export async function issue(o, { paid = null, testMode = true } = {}) {
     const sum = rec.tickets.reduce((a, c) => a + priceIn(rec, types[c].tier, cfg), 0);
     return { status: 200, body: { ok: true, tier: its[0].tier, tierName: itemsLabel(rec, cfg), price: its.length === 1 ? priceIn(rec, its[0].tier, cfg) : undefined, qty: rec.tickets.length, total: sum, name: rec.name, tickets: rec.tickets, types, verified: !!rec.verified, test: !!rec.test, emailed: !!rec.emailedAt, gift: rec.gift || null } };
   };
+  // Makes the tickets, emails them and answers; or, when someone else took the last places first, says so.
+  const complete = async rec => {
+    const done = await finishOrder(o.ref, rec, cfg);
+    if (!done) return refuse(o.ref, rec, "the last tickets just went to someone else");
+    return answer(await luckyCheck(o.ref, await mailOrder(o.ref, done, cfg), cfg));
+  };
 
   const prev = await readJson(refPath);
   if (prev) {
     if (prev.status === "done" && emailOk(prev, o.email)) return answer(prev);
     // A claim left half-way (the function stopped mid-order) is finished here instead of blocking the buyer for good.
-    if (prev.status === "issuing" && Date.now() - Date.parse(prev.at) > STUCK_MS && emailOk(prev, o.email)) return answer(await luckyCheck(o.ref, await mailOrder(o.ref, await finishOrder(o.ref, prev, cfg), cfg), cfg));
+    if (prev.status === "issuing" && Date.now() - Date.parse(prev.at) > STUCK_MS && emailOk(prev, o.email)) return complete(prev);
     if (prev.status === "issuing") return { status: 503, body: { error: "Finishing your tickets…" } };
     if (prev.status === "problem") return { status: 409, body: { error: prev.message } };
     return { status: 409, body: { error: "This payment has already been used." } };
@@ -452,14 +460,23 @@ export async function issue(o, { paid = null, testMode = true } = {}) {
     try { tx = await verifyPaystack(o.ref); }
     catch (e) { return { status: 402, body: { error: e.message + ` Reference: ${o.ref}.` } }; }
   }
-  const verified = !!tx;
-  if (tx && (tx.currency !== "KES" || Number(tx.amount) < total * 100)) {
-    return { status: 402, body: { error: `Payment amount does not match. Reference: ${o.ref}.` } };
+  const verified = !!tx, mode = paymentsMode();
+  // Without a working secret key no payment can be checked, so only a page in test mode gets tickets (marked TEST).
+  if (!verified && (mode !== "off" || testMode === false)) {
+    return { status: 503, body: { error: `We can't check payments right now. If you paid, email noctranbo@gmail.com with reference ${o.ref}.` } };
   }
-  const mode = paymentsMode();
-  const test = mode === "off" ? testMode !== false : mode === "test";
+  const test = mode === "off" || mode === "test";
   const at = new Date().toISOString();
   const base = { tier: items[0].tier, qty, items, ...(one ? { each: items[0].each } : {}), total, name: o.name, email: o.email, phone: o.phone, ...(o.by ? { by: o.by } : {}), at, verified, test };
+  if (tx && (tx.currency !== "KES" || Number(tx.amount) < total * 100)) {
+    // Paystack's webhook carries the order as it was paid, so keep it for a refund (the price may have changed since).
+    // The page's own request isn't saved: wrong details there mustn't block the real order.
+    if (paid) {
+      const message = `Paid ${tx.currency} ${(Number(tx.amount) / 100).toLocaleString("en-KE")}, but this order costs KSh ${total.toLocaleString("en-KE")} now. You were not given tickets; email noctranbo@gmail.com with reference ${o.ref} for a refund.`;
+      await save(refPath, { status: "problem", message, ...base });
+    }
+    return { status: 402, body: { error: `Payment amount does not match. Reference: ${o.ref}.` } };
+  }
 
   // Claim the payment reference first, so the same payment can't make tickets twice.
   try { await save(refPath, { status: "issuing", ...base }); }
@@ -474,14 +491,14 @@ export async function issue(o, { paid = null, testMode = true } = {}) {
     if (st.left < i.qty) { why = `${nm} doesn't have ${i.qty} ticket${i.qty > 1 ? "s" : ""} left`; break; }
   }
   if (!why && places > room) why = `there aren't ${places} places left`;
-  if (why) {
-    // Paid but sold out or closed: keep it on record so it can be refunded or honoured.
-    const message = `Sorry, ${why}. You were not given tickets; email noctranbo@gmail.com with reference ${o.ref} for a refund.`;
-    await save(refPath, { status: "problem", message, ...base }, true).catch(() => {});
-    return { status: 409, body: { error: message } };
-  }
-
-  return answer(await luckyCheck(o.ref, await mailOrder(o.ref, await finishOrder(o.ref, { status: "issuing", ...base }, cfg), cfg), cfg));
+  if (why) return refuse(o.ref, base, why);
+  return complete({ status: "issuing", ...base });
+}
+// Paid but sold out or closed: keep it on record so it can be refunded or honoured.
+async function refuse(ref, rec, why) {
+  const message = `Sorry, ${why}. You were not given tickets; email noctranbo@gmail.com with reference ${ref} for a refund.`;
+  await save(`act1/refs/${ref}.json`, { ...rec, status: "problem", message }, true).catch(() => {});
+  return { status: 409, body: { error: message } };
 }
 
 // Emails an order's live tickets from the server and notes when, so it is sent once.
@@ -555,27 +572,37 @@ async function luckyCheck(ref, rec, cfg) {
 
 const STUCK_MS = 90e3;
 // Makes the tickets an order still lacks (all of them, or the rest after a stop half-way) and marks it done.
+// Returns null, with no tickets made, when there's no longer room for the whole order.
 async function finishOrder(ref, rec, cfg) {
-  const tickets = [];
+  const parts = [];
   for (const it of itemsOf(rec)) {
-    const T = cfg.tiers[it.tier], ppl = Number(it.people) || 1, need = it.qty * ppl;
-    const made = (await listAll(`act1/tickets/${it.tier}/`, true)).filter(b => b.data && b.data.ref === ref).map(b => b.data.code).slice(0, need);
-    while (made.length < need) {
-      let code, tries = 0;
-      // Group tickets: one code per person, numbered within their group ("2 of 5").
-      const seat = ppl > 1 ? { group: { n: (made.length % ppl) + 1, of: ppl, g: Math.floor(made.length / ppl) + 1 } } : {};
-      for (;;) {
-        code = newCode(T.prefix);
-        try { await save(`act1/tickets/${it.tier}/${code}.json`, { code, tier: it.tier, each: it.each || rec.each, ...seat, name: rec.name, email: rec.email, phone: rec.phone, ref, at: rec.at, verified: rec.verified, test: rec.test }); break; }
-        catch (e) { if (++tries > 4) throw e; }
-      }
-      made.push(code);
-    }
-    tickets.push(...made);
+    const need = it.qty * (Number(it.people) || 1);
+    parts.push({ it, need, made: (await listAll(`act1/tickets/${it.tier}/`, true)).filter(b => b.data && b.data.ref === ref).map(b => b.data.code).slice(0, need) });
   }
-  const done = { ...rec, status: "done", tickets };
-  await save(`act1/refs/${ref}.json`, done, true);
-  return done;
+  // Places are taken in one go. An order that already has some of its tickets keeps its place.
+  const limits = parts.some(p => p.made.length) ? [] : [
+    ...parts.map(({ it }) => ({ made: `act1/tickets/${it.tier}/`, gone: `act1/void/${it.tier}/`, per: cfg.tiers[it.tier].people || 1, add: it.qty, max: cfg.tiers[it.tier].cap })),
+    { made: "act1/tickets/", gone: "act1/void/", per: 1, add: parts.reduce((n, p) => n + p.need, 0), max: cfg.total },
+  ];
+  for (let tries = 0; ; tries++) {
+    const docs = [], codes = parts.map(({ it, need, made }) => {
+      const ppl = Number(it.people) || 1, all = made.slice();
+      while (all.length < need) {
+        const code = newCode(cfg.tiers[it.tier].prefix);
+        // Group tickets: one code per person, numbered within their group ("2 of 5").
+        const seat = ppl > 1 ? { group: { n: (all.length % ppl) + 1, of: ppl, g: Math.floor(all.length / ppl) + 1 } } : {};
+        docs.push({ path: `act1/tickets/${it.tier}/${code}.json`, data: { code, tier: it.tier, each: it.each || rec.each, ...seat, name: rec.name, email: rec.email, phone: rec.phone, ref, at: rec.at, verified: rec.verified, test: rec.test } });
+        all.push(code);
+      }
+      return all;
+    });
+    try {
+      if (docs.length && !(await putDocsWithin(docs, limits))) return null;
+    } catch (e) { if (tries >= 4) throw e; continue; } // a code was already taken: try with new ones
+    const done = { ...rec, status: "done", tickets: codes.flat() };
+    await save(`act1/refs/${ref}.json`, done, true);
+    return done;
+  }
 }
 
 // Finds the tickets of a payment, for a buyer who lost them (needs the email used to pay).

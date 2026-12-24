@@ -21,7 +21,7 @@ Paystack webhook URL: `https://noctra-nbo.vercel.app/api/paystack-webhook`.
 
 ## Tests
 
-`npm ci`, then `npm test`. The tests cover payments, ticket transfers and door check-in (`test/`). They use a throwaway database file and fake Paystack and email services, so they never touch the live ones. Tests marked `todo` describe known problems that aren't fixed yet; they show in the list but don't fail the run.
+`npm ci`, then `npm test`. The tests cover payments, ticket transfers and door check-in (`test/`). They use a throwaway database file and fake Paystack and email services, so they never touch the live ones.
 
 ## Staff logins
 

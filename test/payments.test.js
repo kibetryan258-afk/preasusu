@@ -85,10 +85,10 @@ describe("the same payment reported more than once", () => {
     assert.equal((await allTickets()).length, 1);
   });
 
-  test("a ticket that fails to save once is saved again, so the order is complete", async () => {
+  test("tickets that fail to save once are saved again, so the order is complete", async () => {
     const tx = payment({ kes: 3000, items: [{ tier: "early", qty: 3 }] });
     let writes = 0;
-    await beforeWrite(p => p.startsWith("act1/tickets/") && ++writes === 2, () => { throw new Error("database down"); });
+    await beforeWrite(p => p.startsWith("act1/tickets/") && ++writes === 1, () => { throw new Error("database down"); });
     assert.equal((await send(tx)).status, 200);
     assert.equal((await allTickets()).length, 3);
   });
@@ -182,30 +182,77 @@ test("paying for 2 when only 1 is left makes no tickets and is kept on record", 
   assert.equal((await order(tx.reference)).status, "problem");
 });
 
-// Known problems. Each test says what should happen and fails today; "todo" keeps the run green until it's fixed.
-describe("known problems", () => {
-  test("two people paying for the last ticket together: only one gets it", { todo: "both get one, so the type is oversold" }, async () => {
-    await putDoc("act1/settings.json", { tiers: { early: { cap: 1 } } });
-    await Promise.all([send(payment()), send(payment({ email: "second@example.com" }))]);
-    assert.equal((await allTickets()).length, 1);
-  });
+describe("two orders at the same moment", () => {
+  const second = { email: "second@example.com" };
+  const together = async (a, b) => { await Promise.all([send(a), send(b)]); return [(await order(a.reference)).status, (await order(b.reference)).status].sort(); };
 
-  test("a payment that no longer matches the price is kept on record", { todo: "nothing is saved, so staff can't see that the buyer paid" }, async () => {
+  test("for the last ticket: one gets it, the other is kept on record for a refund", async () => {
+    await putDoc("act1/settings.json", { tiers: { early: { cap: 1 } } });
+    assert.deepEqual(await together(payment(), payment(second)), ["done", "problem"]);
+    assert.equal((await allTickets()).length, 1);
+    assert.equal(emails.length, 1);
+  });
+  test("for the event's last places, across ticket types", async () => {
+    await putDoc("act1/settings.json", { total: 3 });
+    const vip = payment({ ...second, kes: 6000, items: [{ tier: "vip", qty: 2 }] });
+    assert.deepEqual(await together(payment({ kes: 2000, items: [{ tier: "early", qty: 2 }] }), vip), ["done", "problem"]);
+    assert.equal((await allTickets()).length, 2);
+  });
+  test("for group tickets, which are counted per group", async () => {
+    const duo = x => payment({ kes: 1500, items: [{ tier: "duo", qty: 1 }], ...x }), forSale = cap => putDoc("act1/settings.json", { tiers: { duo: { custom: true, prefix: "DU", name: "Duo", people: 2, price: 1500, cap } } }, true);
+    await forSale(1);
+    assert.deepEqual(await together(duo(), duo(second)), ["done", "problem"]);
+    assert.equal((await allTickets()).length, 2); // one group: two people
+    await forSale(3);
+    assert.deepEqual(await together(duo(), duo(second)), ["done", "done"]);
+    assert.equal((await allTickets()).length, 6);
+  });
+  test("both get tickets when there's room for both", async () => {
+    await putDoc("act1/settings.json", { tiers: { early: { cap: 2 } } });
+    assert.deepEqual(await together(payment(), payment(second)), ["done", "done"]);
+  });
+  test("a cancelled ticket's place can be sold again", async () => {
+    await putDoc("act1/settings.json", { tiers: { early: { cap: 1 } } });
+    await send(payment());
+    const [code] = await allTickets();
+    await putDoc(`act1/void/early/${code}.json`, { at: new Date().toISOString(), reason: "Refunded" });
+    const next = payment(second);
+    await send(next);
+    assert.equal((await order(next.reference)).status, "done");
+  });
+});
+
+describe("a payment that no longer matches the price", () => {
+  test("is kept on record for a refund, with what was paid", async () => {
     const tx = payment({ kes: 1000 });
     await putDoc("act1/settings.json", { tiers: { early: { price: 1200 } } }); // staff raise the price before the webhook arrives
     await send(tx);
-    assert.ok(await order(tx.reference));
+    const rec = await order(tx.reference);
+    assert.equal(rec.status, "problem");
+    assert.match(rec.message, /1,000.*1,200/);
+    assert.deepEqual(await allTickets(), []);
   });
-
-  test("a wrong payment key never gives out real tickets", { todo: "anyone gets real tickets without paying" }, async () => {
-    process.env.PAYSTACK_SECRET_KEY = "pk_live_pastedByMistake";
-    const r = await post(tickets, { action: "buy", ref: newRef(), ...payment().metadata.act1 });
-    assert.ok(r.status !== 200 || r.body.test === true, "a real ticket was given for free");
+  test("wrong details from the page don't block the real order", async () => {
+    const tx = payment({ kes: 1000 });
+    assert.equal((await buy(tx, { items: [{ tier: "vip", qty: 1 }] })).status, 402);
+    await send(tx);
+    assert.equal((await order(tx.reference)).status, "done");
   });
+});
 
-  test("with no payment key, the browser can't ask for real tickets", { todo: "testMode: false gives real tickets without paying" }, async () => {
-    process.env.PAYSTACK_SECRET_KEY = "";
-    const r = await post(tickets, { action: "buy", testMode: false, ref: newRef(), ...payment().metadata.act1 });
-    assert.ok(r.status !== 200 || r.body.test === true, "a real ticket was given for free");
+describe("without a working payment key", () => {
+  const ask = (key, extra) => { process.env.PAYSTACK_SECRET_KEY = key; return post(tickets, { action: "buy", ref: newRef(), ...payment().metadata.act1, ...extra }); };
+  test("a wrong kind of key gives out no tickets", async () => {
+    for (const key of ["pk_live_pastedByMistake", "whsec_pastedByMistake", "nonsense"]) assert.equal((await ask(key)).status, 503);
+    assert.deepEqual(await allTickets(), []);
+  });
+  test("a missing key gives a live page no tickets", async () => {
+    assert.equal((await ask("", { testMode: false })).status, 503);
+    assert.deepEqual(await allTickets(), []);
+  });
+  test("a missing key gives a page in test mode only test tickets", async () => {
+    const r = await ask("", { testMode: true });
+    assert.equal(r.status, 200);
+    assert.equal(r.body.test, true);
   });
 });

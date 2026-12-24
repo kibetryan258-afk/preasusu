@@ -145,6 +145,7 @@
     else if (d.ok) show(d.test ? "warn" : "ok", d.test ? "TEST TICKET" : "LET IN", [d.tierName + " · " + d.name, d.test ? "Bought in test mode. Not a paid ticket." : d.comp ? "Guest list" : (!d.verified ? "Payment not checked by the server." : ""), code]);
     else if (d.void) show("bad", "CANCELLED", [d.tierName + " · " + d.name, "This ticket was cancelled or refunded.", code]);
     else if (d.already) show("bad", "ALREADY USED", [d.tierName + " · " + d.name, d.usedAt ? "Scanned " + when(d.usedAt) : "", code]);
+    else if (d.retry) show("warn", "TRY AGAIN", [d.error, code]);
     else if (!r.status) show("warn", "NO CONNECTION", ["Nothing was recorded. Try again.", code]);
     else show("bad", "NOT VALID", [d.error || "Ticket not found.", code]);
     $("code").value = ""; $("code").focus(); loadStats();
@@ -259,6 +260,10 @@
     } else if (d.void) {
       beep(false);
       await flash("bad", "CANCELLED", [d.tierName + " · " + d.name, "This ticket was cancelled or refunded.", code], 2600);
+    } else if (d.retry) {
+      // The server couldn't save the scan: let the same ticket be scanned again straight away.
+      last = { code: "", at: 0 }; beep(false);
+      await flash("warn", "TRY AGAIN", [d.error, code], 2000);
     } else if (!r.status) {
       // No connection: nothing was recorded, so the same ticket can be scanned again straight away.
       last = { code: "", at: 0 }; beep(false);
