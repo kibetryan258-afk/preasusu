@@ -19,6 +19,10 @@ Every email tries the services that are set up, in order, and moves on to the ne
 
 Paystack webhook URL: `https://noctra-nbo.vercel.app/api/paystack-webhook`.
 
+## Tests
+
+`npm ci`, then `npm test`. The tests cover payments, ticket transfers and door check-in (`test/`). They use a throwaway database file and fake Paystack and email services, so they never touch the live ones. Tests marked `todo` describe known problems that aren't fixed yet; they show in the list but don't fail the run.
+
 ## Staff logins
 
 There is no master key: everyone logs in at `/staff/`. On a new database, `/staff/` shows **Create the first admin** until one login exists; do that straight after deploying. That admin then adds the rest of the crew in the admin page's Staff tab, ticking what each person can do. Adding someone sends them an invite email with a link to pick their own password (the link also shows on screen to send by WhatsApp; it works for 7 days, once). Anyone who forgets their password presses **Forgot password?** on `/staff/` and gets a reset link by email (works for 1 hour), or an admin presses **Send reset link** on their card. New people can also press **New? Ask to join** on `/staff/`: the request shows under **Asked to join** in the Staff tab (and people with Staff logins access get an email). **Approve** sends them the invite email; **Decline** removes the request. Nobody can log in until someone approves them. Every word on the home page, the countdown and which sections show are edited in the admin page's **Site** tab (needs **Main website** ticked). The old `ADMIN_KEY` variable is no longer used and can be deleted in Vercel.
