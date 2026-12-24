@@ -739,8 +739,6 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" integrity="sha512-7eHRwcbYkK4d9g/6tD/mhkf++eoTHwpNM9woBxtPUBWm67zeAfFC+HrdoE2GanKeocly/VxeLvIqwvCdk7qScg==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js" integrity="sha512-onMTRKJBKz8M1TnqqDuGBlowlH0ohFzMXYRNebz+yOcc5TQr/zAKsthzhuv0hiyUKEiQEQXEynnXCvNTOk50dg==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <script>
-  // Images are embedded so the page works as a single file.
-  const IMG = {"logo-white.png":"img/logo-white.5e64db40.png"};
   // ---- Countdown to Act 1: doors open 17 April 2027 11:00 Nairobi time (UTC+3) unless staff set another time on the admin page ----
   (function () {
     const el = document.getElementById("countdown"); if (!el) return;
@@ -1111,7 +1109,6 @@
     const kick = () => { if (!raf) raf = requestAnimationFrame(frame); };
     addEventListener("scroll", kick, { passive: true }); addEventListener("resize", kick); kick();
   })();
-  try { const ic = document.createElement("link"); ic.rel = "icon"; ic.type = "image/png"; ic.href = IMG["logo-white.png"]; document.head.appendChild(ic); } catch (x) {}
 </script>
 <script>
 // A post for every artist revealed in "Who's in the dark?" (admin Lineup tab), newest first.
