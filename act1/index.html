@@ -1,0 +1,1251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>NOCTRA · Act 1 · 17 April 2027 · Tickets</title>
+<meta name="description" content="NOCTRA Act 1. One night in Nairobi, 17 April 2027.">
+<meta property="og:title" content="NOCTRA · Act 1 · 17.04.2027">
+<meta property="og:description" content="One night in Nairobi, Saturday 17 April 2027. Get your ticket.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://noctra-nbo.vercel.app/act1/">
+<meta property="og:site_name" content="NOCTRA">
+<meta property="og:image" content="https://noctra-nbo.vercel.app/og-act1.jpg?v=2">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="NOCTRA Act 1 — one night in Nairobi, Saturday 17 April 2027.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://noctra-nbo.vercel.app/og-act1.jpg?v=2">
+<meta name="theme-color" content="#14161C">
+<link rel="icon" type="image/png" href="/icon-256.png">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..900&display=swap" rel="stylesheet">
+<style>
+  :root { --night:#14161C; --coal:#1D2028; --bone:#E7E2D9; --steel:#8C95A6; --red:#E5484D; --line:#3a3f4b; --font:"Archivo","Helvetica Neue",Arial,sans-serif; }
+  * { box-sizing:border-box; margin:0; }
+  html { background:var(--night); color:var(--bone); font-family:var(--font); -webkit-text-size-adjust:100%; }
+  body { min-height:100vh; background:radial-gradient(120% 70% at 50% 0%, #1f2330 0%, var(--night) 60%); }
+  a { color:inherit; }
+  .wrap { width:min(1080px, 100% - 40px); margin:0 auto; }
+  header { display:flex; align-items:center; justify-content:space-between; padding:18px 0; }
+  .brand { font-weight:900; font-stretch:125%; letter-spacing:.18em; text-decoration:none; font-size:15px; }
+  header nav a { font-size:13px; color:var(--steel); text-decoration:none; letter-spacing:.06em; }
+  header nav a:hover { color:var(--bone); }
+
+  .hero { text-align:center; padding:40px 0 30px; position:relative; }
+  .act { display:inline-block; font-size:12px; letter-spacing:.32em; text-transform:uppercase; color:var(--red); border:1px solid color-mix(in srgb, var(--red) 55%, transparent); padding:7px 14px; border-radius:99px; }
+  h1 { font-weight:900; font-stretch:125%; font-size:clamp(54px, 13vw, 150px); line-height:.86; letter-spacing:-.01em; margin:22px 0 10px; text-transform:uppercase; }
+  h1 span { display:block; font-size:.38em; letter-spacing:.2em; font-weight:500; color:var(--steel); margin-top:12px; }
+  .when { font-size:clamp(16px, 2.4vw, 20px); color:var(--bone); letter-spacing:.04em; }
+  .when b { color:#fff; }
+  .soon { color:var(--steel); font-size:14px; margin-top:8px; }
+  .viamk { font-size:13px; color:var(--steel); margin:-4px 0 0; } .viamk::before { content:"✦ "; color:var(--red); }
+  .venue { margin:18px 0 6px; padding:16px 18px; border:1px solid var(--red); border-radius:14px; background:rgba(229,72,77,.06); text-align:left; max-width:440px; }
+  .hero .venue { margin-left:auto; margin-right:auto; }
+  .venue .vk { font-size:10px; letter-spacing:.3em; color:var(--red); text-transform:uppercase; }
+  .venue .vn { font-weight:900; font-size:20px; text-transform:uppercase; letter-spacing:.02em; margin-top:4px; color:var(--bone); }
+  .venue .va, .venue .vo { color:var(--steel); font-size:14px; margin-top:2px; }
+  .venue .vt { color:var(--bone); font-weight:700; font-size:14px; margin-top:4px; }
+  .venue a { display:inline-block; margin-top:8px; color:var(--red); font-weight:700; font-size:13px; text-decoration:none; }
+  .star { width:min(150px, 34vw); margin:26px auto 6px; display:block; filter:drop-shadow(0 0 18px rgba(229,72,77,.35)); }
+  .star .ln { fill:none; stroke-width:1.2; stroke-linecap:round; stroke-dasharray:1; stroke-dashoffset:1; animation:draw 3.4s ease forwards; }
+  .star .ln.b { animation-delay:1.1s; }
+  .star .sp { fill:#fff; opacity:0; animation:pop .8s 2.6s ease forwards; transform-origin:120px 88px; }
+  @keyframes draw { to { stroke-dashoffset:0; } }
+  @keyframes pop { from { opacity:0; transform:scale(.3); } to { opacity:1; transform:scale(1); } }
+
+  .cd { display:flex; justify-content:center; gap:clamp(10px, 3vw, 28px); margin:26px 0 4px; }
+  .cd div { min-width:64px; }
+  .cd.last div:last-child b { color:var(--red); animation:lastsec 1s ease-out infinite; }
+  @keyframes lastsec { 0% { transform:scale(1.2); } 100% { transform:scale(1); } }
+  .cdnow { display:flex; flex-direction:column; align-items:center; gap:10px; margin:26px auto 4px; max-width:460px; text-align:center; }
+  .cdnow[hidden] { display:none; }
+  .cdnow .pill { display:inline-flex; align-items:center; gap:8px; padding:6px 13px; border:1px solid var(--red); border-radius:99px; font-size:11px; font-weight:700; letter-spacing:.24em; text-transform:uppercase; background:rgba(229,72,77,.16); box-shadow:0 0 24px -6px var(--red); }
+  .cdnow .pill i { width:7px; height:7px; border-radius:50%; background:var(--red); box-shadow:0 0 8px var(--red); animation:nowpulse 1.2s ease-in-out infinite; }
+  @keyframes nowpulse { 50% { opacity:.3; } }
+  .cdnow b { font-size:clamp(30px, 7vw, 52px); font-weight:900; font-stretch:115%; line-height:1; text-transform:uppercase; text-shadow:0 0 40px rgba(229,72,77,.45); }
+  .cdnow span:not(.pill) { color:var(--steel); font-size:15px; line-height:1.5; }
+  .cdnow.after .pill { display:none; }
+  @media (prefers-reduced-motion: reduce) { .cd.last div:last-child b, .cdnow .pill i { animation:none; } }
+  .cd b { display:block; font-size:clamp(30px, 6vw, 52px); font-weight:800; font-stretch:110%; font-variant-numeric:tabular-nums; }
+  .cd small { font-size:11px; letter-spacing:.24em; text-transform:uppercase; color:var(--steel); }
+
+  .testnote { margin:22px auto 0; max-width:620px; border:1px dashed #d9a441; color:#f1cf86; background:rgba(217,164,65,.08); padding:12px 16px; border-radius:10px; font-size:14px; line-height:1.45; }
+
+  section { padding:40px 0; }
+  h2 { font-weight:800; font-stretch:115%; font-size:clamp(24px, 4vw, 34px); text-transform:uppercase; letter-spacing:.02em; margin-bottom:6px; }
+  .sub { color:var(--steel); font-size:15px; margin-bottom:24px; }
+
+  .tiers { display:grid; grid-template-columns:repeat(3, 1fr); gap:16px; }
+  .tier { position:relative; text-align:left; font:inherit; color:inherit; background:var(--coal); border:1px solid var(--line); border-radius:16px; padding:22px 20px 20px; cursor:pointer; transition:border-color .2s, transform .2s, box-shadow .2s; display:flex; flex-direction:column; gap:10px; }
+  .tier:hover:not(:disabled) { transform:translateY(-2px); border-color:var(--steel); }
+  .tier[aria-pressed="true"] { border-color:var(--red); box-shadow:0 0 0 1px var(--red), 0 12px 40px -12px rgba(229,72,77,.5); }
+  .tier:disabled { cursor:not-allowed; opacity:.5; }
+  .tier .nm { font-size:13px; letter-spacing:.22em; text-transform:uppercase; color:var(--steel); }
+  .tier .pr { font-size:34px; font-weight:800; font-stretch:110%; }
+  .tier .pr small { font-size:14px; font-weight:500; color:var(--steel); margin-right:4px; }
+  .tier .pr small.per { margin:0 0 0 4px; font-size:13px; letter-spacing:.04em; }
+  .tier .gp { display:inline-flex; align-self:flex-start; font-size:11px; font-weight:800; letter-spacing:.16em; text-transform:uppercase; color:var(--red); border:1px solid rgba(229,72,77,.5); border-radius:999px; padding:5px 10px; margin-top:-2px; }
+  .tier ul { list-style:none; padding:0; font-size:14px; line-height:1.6; color:#c9c4bb; }
+  .tier ul li::before { content:"✦ "; color:var(--red); font-size:10px; vertical-align:2px; }
+  .tier .left { margin-top:auto; font-size:13px; color:var(--bone); }
+  .tier .bar { display:none; }
+  .tier .bar i { display:block; height:100%; background:var(--red); width:0; transition:width .8s ease; }
+  .badge { position:absolute; top:-10px; right:16px; background:var(--red); color:#fff; font-size:11px; font-weight:700; letter-spacing:.14em; text-transform:uppercase; padding:5px 10px; border-radius:99px; }
+
+  form.buy { margin-top:28px; background:var(--coal); border:1px solid var(--line); border-radius:16px; padding:22px; display:grid; grid-template-columns:1fr 1fr; gap:14px 16px; }
+  form.buy .full { grid-column:1 / -1; }
+  label { display:block; font-size:12px; letter-spacing:.14em; text-transform:uppercase; color:var(--steel); margin-bottom:6px; }
+  input, select { width:100%; font:inherit; font-size:16px; color:var(--bone); background:var(--night); border:1px solid var(--line); border-radius:10px; padding:12px 14px; }
+  input:focus, select:focus { outline:none; border-color:var(--red); }
+  .qty { display:flex; align-items:center; gap:10px; }
+  .qty button { width:44px; height:44px; border-radius:10px; border:1px solid var(--line); background:var(--night); color:var(--bone); font-size:20px; cursor:pointer; }
+  .qty output { min-width:30px; text-align:center; font-size:20px; font-weight:700; }
+  .total { display:flex; justify-content:space-between; align-items:baseline; border-top:1px solid var(--line); padding-top:14px; }
+  .total b { font-size:26px; font-weight:800; }
+  .pay { width:100%; font:inherit; font-weight:800; letter-spacing:.14em; text-transform:uppercase; background:var(--red); color:#fff; border:0; border-radius:12px; padding:16px; cursor:pointer; font-size:15px; }
+  .pay:disabled { opacity:.5; cursor:not-allowed; }
+  .pay.card { margin-top:10px; background:transparent; color:var(--bone); border:1px solid var(--line); font-size:12px; padding:13px; box-shadow:none !important; }
+  .pay.card:not(:disabled):hover { border-color:var(--red); }
+  .pay.card::before { content:"" !important; }
+  .mpnote { margin:0; color:var(--steel); font-size:13px; text-align:center; }
+  .msg.wait { border:1px solid rgba(229,72,77,.45); background:rgba(229,72,77,.08); border-radius:12px; padding:14px 16px; color:var(--bone); }
+  .msg { font-size:14px; min-height:1.2em; }
+  .msg.err { color:#ff8f92; }
+  .msg.ok { color:#7ee2a0; }
+  /* Guess the lineup */
+  .lineup { margin-top:24px; }
+  /* Sales closed: a card with "tell me when tickets open", then the ticket types greyed out as a preview */
+  .closed { position:relative; margin:22px 0 18px; padding:24px 22px; border:1px solid color-mix(in srgb, var(--red) 40%, var(--line)); border-radius:18px; background:radial-gradient(90% 120% at 100% 0%, rgba(229,72,77,.16), transparent 60%), var(--coal); }
+  .cl-pill { display:inline-flex; align-items:center; gap:8px; font-size:10px; font-weight:800; letter-spacing:.24em; text-transform:uppercase; color:var(--bone); border:1px solid var(--line); border-radius:99px; padding:6px 12px; }
+  .cl-pill i { width:7px; height:7px; border-radius:50%; background:var(--red); box-shadow:0 0 8px var(--red); }
+  .cl-h { display:block; margin-top:14px; font-size:clamp(20px, 5vw, 26px); font-weight:900; font-stretch:115%; text-transform:uppercase; line-height:1.1; }
+  .cl-t { margin-top:8px; color:var(--steel); font-size:15px; line-height:1.55; }
+  .cl-f { margin-top:18px; }
+  .cl-f label { display:block; font-size:11px; letter-spacing:.2em; text-transform:uppercase; color:var(--steel); margin-bottom:8px; }
+  .cl-row { display:flex; gap:8px; }
+  .cl-row input { flex:1; min-width:0; }
+  .cl-row button { font:inherit; font-weight:800; font-size:13px; letter-spacing:.12em; text-transform:uppercase; border:0; border-radius:10px; padding:0 18px; background:var(--red); color:#fff; cursor:pointer; white-space:nowrap; }
+  .cl-row button:disabled { opacity:.6; cursor:default; }
+  .cl-f .msg { margin-top:8px; } .cl-f .msg:empty { display:none; }
+  .cl-small { margin-top:12px; font-size:12px; color:var(--steel); }
+  .tiers.preview .tier:disabled { opacity:.62; }
+  .tiers.preview .ck, .tiers.preview .badge { display:none; }
+  .lineup .kick { font-size:11px; letter-spacing:.32em; text-transform:uppercase; color:var(--red); margin-bottom:8px; }
+  .lineup .kick::before { content:"✦ "; font-size:9px; vertical-align:2px; }
+  .lsteps { display:grid; grid-template-columns:repeat(3, 1fr); border-top:1px solid var(--line); border-bottom:1px solid var(--line); margin:18px 0 22px; }
+  .lsteps div { display:flex; gap:12px; align-items:baseline; padding:16px 14px; font-weight:600; font-size:15px; line-height:1.3; }
+  .lsteps div + div { border-left:1px solid var(--line); }
+  .lsteps b { color:var(--red); font-weight:900; font-stretch:125%; font-size:24px; flex:0 0 2.2em; }
+  .lcards { display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:14px; }
+  .lcard { position:relative; aspect-ratio:3/4; border-radius:16px; overflow:hidden; border:1px solid var(--line); background:var(--coal); cursor:pointer; padding:0; font:inherit; color:var(--bone); text-align:left; transition:transform .2s, border-color .2s, box-shadow .2s; }
+  .lcard.hid:hover, .lcard.hid:focus-visible { transform:translateY(-3px); border-color:var(--red); box-shadow:0 0 0 1px var(--red), 0 14px 40px -14px rgba(229,72,77,.55); outline:none; }
+  .lcard img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; filter:saturate(.9) contrast(1.05); }
+  .lcard .shade { position:absolute; inset:0; background:linear-gradient(180deg, transparent 42%, rgba(20,22,28,.94)); }
+  .lcard.hid { background:
+      radial-gradient(1px 1px at 18% 14%, rgba(231,226,217,.7), transparent 60%),
+      radial-gradient(1px 1px at 72% 9%, rgba(231,226,217,.55), transparent 60%),
+      radial-gradient(1.5px 1.5px at 86% 30%, rgba(231,226,217,.45), transparent 60%),
+      radial-gradient(1px 1px at 9% 42%, rgba(231,226,217,.4), transparent 60%),
+      radial-gradient(1px 1px at 60% 38%, rgba(231,226,217,.35), transparent 60%),
+      radial-gradient(80% 55% at 50% 24%, rgba(229,72,77,.32), transparent 70%),
+      linear-gradient(180deg, #1f222c, var(--night)); }
+  .lcard.hid::before { content:""; position:absolute; left:50%; top:15%; width:44%; aspect-ratio:1; transform:translateX(-50%); border-radius:50%; background:#0f1116; box-shadow:0 0 0 2px rgba(229,72,77,.55), 0 0 26px rgba(229,72,77,.45); filter:blur(2.5px); }
+  .lcard.hid::after { content:""; position:absolute; left:50%; top:50%; width:82%; height:52%; transform:translateX(-50%); border-radius:48% 48% 0 0; background:#0f1116; box-shadow:0 0 0 2px rgba(229,72,77,.45), 0 0 30px rgba(229,72,77,.35); filter:blur(3.5px); }
+  .lcard .q { position:absolute; left:0; right:0; top:24%; text-align:center; font-size:clamp(54px, 9vw, 78px); font-weight:900; font-stretch:125%; color:transparent; -webkit-text-stroke:2px var(--red); z-index:1; text-shadow:0 0 24px rgba(229,72,77,.65); transition:transform .3s, color .3s; }
+  .lcard.hid:hover .q, .lcard.hid:focus-visible .q { color:var(--red); }
+  .lcard.hid:hover .q { transform:scale(1.08); }
+  .lcard .spark { position:absolute; top:12px; right:13px; z-index:2; color:var(--red); font-size:12px; }
+  .lcard .cap { position:absolute; left:14px; right:14px; bottom:12px; z-index:2; }
+  .lcard .cap b { display:block; font-weight:900; font-stretch:125%; text-transform:uppercase; letter-spacing:.02em; font-size:clamp(17px, 2.3vw, 22px); line-height:1.05; text-shadow:0 2px 10px rgba(0,0,0,.6); }
+  .lcard .cap small { display:block; margin-top:6px; font-size:11px; letter-spacing:.16em; text-transform:uppercase; color:var(--steel); }
+  .lcard:not(.hid) .cap small { color:var(--bone); }
+  .lcard .mine { display:inline-block; margin-top:7px; font-size:11px; padding:3px 8px; border-radius:99px; border:1px solid color-mix(in srgb, var(--red) 55%, transparent); background:rgba(20,22,28,.7); color:var(--bone); }
+  .lcard.out { grid-column:span 2; aspect-ratio:3/2; }
+  .lcard.out img { object-position:50% 22%; }
+  .lcard.out .cap { right:auto; max-width:calc(100% - 28px); }
+  .lcard.out .shade { background:linear-gradient(180deg, transparent 28%, rgba(20,22,28,.72) 55%, rgba(20,22,28,.96)); }
+  .lcard.out .cap b { font-size:clamp(20px, 2.8vw, 27px); letter-spacing:.01em; line-height:1; overflow-wrap:anywhere; }
+  .lcard .outtag { display:flex; width:max-content; white-space:nowrap; align-items:center; gap:5px; margin-bottom:7px; padding:3px 8px; border-radius:99px; background:var(--red); color:#fff; font-size:9.5px; font-weight:800; letter-spacing:.16em; text-transform:uppercase; box-shadow:0 0 16px rgba(229,72,77,.55); }
+  .lcard .outtag.dark { background:rgba(20,22,28,.75); color:var(--bone); border:1px solid var(--red); box-shadow:0 0 12px rgba(229,72,77,.35); padding:2px 8px; }
+  .lcard .outtag::before { content:"✦"; font-size:9px; }
+  .lcard .rule { display:block; width:28px; height:2px; margin-top:8px; background:var(--red); box-shadow:0 0 8px rgba(229,72,77,.8); }
+  .lcard.out .cap small { margin-top:7px; color:var(--steel); }
+  .lcard .win { display:block; margin-top:8px; padding-top:7px; border-top:1px solid rgba(229,72,77,.45); font-size:10.5px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:var(--red); text-shadow:0 0 10px rgba(229,72,77,.5); }
+  .lcard .win::before { content:"✦ "; }
+  .lcard.hid .cap small { margin-top:7px; }
+  .lcard.hid .cap { background:linear-gradient(180deg, transparent, rgba(20,22,28,.9) 40%); margin:0 -14px -12px; padding:26px 14px 12px; }
+  .lfine { color:var(--steel); font-size:13px; margin-top:16px; }
+  @media (max-width:640px) {
+    .lsteps { grid-template-columns:1fr; }
+    .lsteps div + div { border-left:0; border-top:1px solid var(--line); }
+    .lsteps div { padding:11px 4px; }
+    .lcards { display:flex; overflow-x:auto; scroll-snap-type:x mandatory; padding-bottom:8px; margin:0 -20px; padding-left:20px; padding-right:20px; scrollbar-width:none; }
+    .lcards::-webkit-scrollbar { display:none; }
+    .lcard { flex:0 0 44%; scroll-snap-align:start; }
+    .lcard .cap small { font-size:10px; letter-spacing:.1em; }
+    .lcard .win { font-size:9.5px; letter-spacing:.08em; }
+    .lcard .outtag { font-size:8.5px; letter-spacing:.12em; }
+    .lcard .outtag.dark { font-size:7.5px; letter-spacing:.07em; gap:4px; padding:2px 6px; max-width:100%; }
+    .lcard.hid .q { top:14%; }
+    .lcard.out { flex:0 0 86%; aspect-ratio:4/3; }
+  }
+  dialog.gdlg { margin:auto; background:var(--coal); color:var(--bone); border:1px solid color-mix(in srgb, var(--red) 45%, var(--line)); border-radius:18px; padding:0; width:min(440px, 100% - 28px); max-height:calc(100% - 28px); overflow:auto; box-shadow:0 0 0 1px rgba(229,72,77,.12), 0 0 60px -10px rgba(229,72,77,.35), 0 30px 80px -20px rgba(0,0,0,.85); }
+  dialog.gdlg[open] { animation:gin .22s ease-out; }
+  @keyframes gin { from { opacity:0; transform:translateY(10px) scale(.98); } }
+  dialog.gdlg::backdrop { background:radial-gradient(60% 50% at 50% 45%, rgba(229,72,77,.12), rgba(10,11,15,.85) 70%); backdrop-filter:blur(4px); }
+  .gdlg form { padding:0 24px 22px; }
+  .gdlg .ghead { position:relative; margin:0 -24px 4px; padding:24px 24px 18px; border-bottom:1px solid var(--line); overflow:hidden; background:
+      radial-gradient(1px 1px at 14% 22%, rgba(231,226,217,.7), transparent 60%),
+      radial-gradient(1px 1px at 82% 18%, rgba(231,226,217,.55), transparent 60%),
+      radial-gradient(1.5px 1.5px at 66% 70%, rgba(231,226,217,.4), transparent 60%),
+      radial-gradient(1px 1px at 38% 12%, rgba(231,226,217,.45), transparent 60%),
+      radial-gradient(70% 90% at 88% 0%, rgba(229,72,77,.3), transparent 70%),
+      linear-gradient(180deg, #20232d, var(--coal)); }
+  .gdlg .ghead::after { content:"✦"; position:absolute; top:16px; right:20px; color:var(--red); font-size:14px; text-shadow:0 0 10px rgba(229,72,77,.8); }
+  .gdlg .gbadge { display:inline-flex; align-items:center; gap:5px; padding:2px 9px; border-radius:99px; border:1px solid var(--red); background:rgba(20,22,28,.7); color:var(--bone); font-size:10px; font-weight:800; letter-spacing:.16em; text-transform:uppercase; box-shadow:0 0 12px rgba(229,72,77,.35); }
+  .gdlg .gbadge::before { content:"✦"; color:var(--red); font-size:9px; }
+  .gdlg h3 { margin-top:12px; font-weight:900; font-stretch:125%; text-transform:uppercase; font-size:clamp(21px, 5.6vw, 26px); line-height:1.05; text-shadow:0 2px 14px rgba(0,0,0,.5); }
+  .gdlg .grule { display:block; width:30px; height:2px; margin-top:12px; background:var(--red); box-shadow:0 0 8px rgba(229,72,77,.8); }
+  .gdlg .hintline { color:var(--steel); font-size:11px; letter-spacing:.14em; text-transform:uppercase; margin-top:10px; }
+  .gdlg label { display:block; font-size:11px; letter-spacing:.16em; text-transform:uppercase; color:var(--steel); margin:16px 0 7px; }
+  .gdlg input[type=text], .gdlg input[type=email] { width:100%; font:inherit; font-size:16px; color:var(--bone); background:var(--night); border:1px solid var(--line); border-radius:10px; padding:12px 13px; transition:border-color .15s, box-shadow .15s; }
+  .gdlg input::placeholder { color:#5b6272; }
+  .gdlg input:focus { outline:none; border-color:var(--red); box-shadow:0 0 0 3px rgba(229,72,77,.18), 0 0 18px -4px rgba(229,72,77,.5); }
+  .gdlg #g-guess { font-weight:800; font-stretch:115%; text-transform:uppercase; letter-spacing:.04em; font-size:18px; }
+  .gdlg .msg.err { color:#ff8a8d; }
+  .gdlg .msg.ok { color:var(--bone); background:rgba(229,72,77,.08); border:1px solid rgba(229,72,77,.35); border-left:3px solid var(--red); border-radius:10px; padding:11px 13px; line-height:1.45; }
+  .gdlg .msg.ok::before { content:"✦ "; color:var(--red); }
+  .gdlg .row { display:flex; gap:10px; margin-top:20px; justify-content:flex-end; }
+  .gdlg button { font:inherit; font-weight:800; letter-spacing:.14em; text-transform:uppercase; font-size:14px; border-radius:12px; padding:13px 18px; cursor:pointer; border:0; background:var(--red); color:#fff; box-shadow:0 0 22px -4px rgba(229,72,77,.65); transition:transform .15s, box-shadow .15s; }
+  .gdlg button[type=submit]::before { content:"✦ "; }
+  .gdlg button:hover:not(:disabled) { transform:translateY(-1px); box-shadow:0 0 28px -2px rgba(229,72,77,.8); }
+  .gdlg button.ghost { background:transparent; color:var(--bone); border:1px solid var(--line); box-shadow:none; }
+  .gdlg button.ghost:hover { border-color:var(--steel); box-shadow:none; }
+  .gdlg button:disabled { opacity:.6; }
+
+  .fine { font-size:12px; color:var(--steel); line-height:1.5; }
+
+  .nextup { margin:18px 0 26px; min-height:48px; padding:12px 16px; display:flex; align-items:center; justify-content:center; border-radius:12px; border:1px solid var(--line); background:var(--coal); color:var(--bone); font-weight:700; font-size:15px; text-decoration:none; }
+  .nextup[hidden] { display:none; }
+  .nextup:hover { border-color:var(--steel); } .nextup:focus-visible { outline:2px solid var(--bone); outline-offset:3px; }
+  .ticket { position:relative; margin:18px 0; display:grid; grid-template-columns:1fr auto; background:linear-gradient(135deg, #22252f, #191b22); border:1px solid var(--line); border-radius:18px; overflow:hidden; }
+  .ticket .l { padding:20px 22px; }
+  .ticket .r { padding:20px 22px; border-left:2px dashed var(--line); display:flex; flex-direction:column; justify-content:center; align-items:center; gap:6px; min-width:150px; }
+  .ticket .k { font-size:11px; letter-spacing:.22em; text-transform:uppercase; color:var(--steel); }
+  .ticket .t { font-weight:900; font-stretch:125%; font-size:22px; letter-spacing:.06em; }
+  .ticket .upg { display:inline-block; margin-top:8px; padding:4px 10px; border:1px solid rgba(229,72,77,.6); border-radius:999px; color:var(--red); font-size:11px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; }
+  .ticket .code { font-family:ui-monospace, Menlo, Consolas, monospace; font-size:20px; font-weight:700; letter-spacing:.08em; color:#fff; }
+  .ticket .tst { color:#f1cf86; font-weight:700; font-size:12px; letter-spacing:.2em; }
+  .ticket .used { color:#ff8f92; font-weight:700; }
+  .ticket .qr { width:132px; height:132px; background:#fff; border-radius:10px; padding:6px; display:block; image-rendering:pixelated; cursor:zoom-in; }
+  .ticket.is-used .qr { opacity:.25; filter:grayscale(1); cursor:default; }
+  .ticket .tap { font-size:11px; color:var(--steel); letter-spacing:.06em; }
+  .qrfull { position:fixed; inset:0; z-index:50; background:#fff; color:#111; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; padding:24px; text-align:center; }
+  .qrfull img { width:min(82vw, 62vh); height:auto; image-rendering:pixelated; }
+  .qrfull .c { font:700 26px ui-monospace, Menlo, Consolas, monospace; letter-spacing:.1em; }
+  .qrfull .n { font-size:15px; letter-spacing:.12em; text-transform:uppercase; }
+  .qrfull .h { font-size:13px; color:#555; }
+  .qrfull button { margin-top:6px; background:#111; color:#fff; }
+  .mine h2 { margin-bottom:4px; }
+  .lookup { display:flex; gap:10px; margin-top:12px; max-width:460px; }
+  .lookup button { font:inherit; font-weight:700; background:transparent; color:var(--bone); border:1px solid var(--line); border-radius:10px; padding:0 18px; cursor:pointer; }
+
+  .faq details, .faq .fq { border-bottom:1px solid var(--line); }
+  .faq summary { display:flex; align-items:center; justify-content:space-between; gap:16px; min-height:54px; padding:14px 2px; cursor:pointer; list-style:none; font-weight:700; font-size:16px; line-height:1.35; }
+  .faq summary::-webkit-details-marker { display:none; }
+  .faq summary::after { content:"+"; flex:none; font-size:22px; font-weight:400; line-height:1; color:var(--red); transition:transform .2s; }
+  .faq details[open] summary::after { transform:rotate(45deg); }
+  .faq summary:focus-visible { outline:2px solid var(--bone); outline-offset:2px; }
+  .faq details p, .faq .fq { padding:0 40px 18px 2px; color:var(--steel); font-size:15px; line-height:1.55; max-width:680px; } .faq .fq { padding-top:16px; }
+  @media (prefers-reduced-motion:reduce) { .faq summary::after { transition:none; } }
+  .lost { margin-top:26px; }
+  .lost summary { cursor:pointer; color:var(--steel); font-size:14px; }
+  .lost .fine { margin-top:10px; }
+  #x-msg:not(:empty) { margin-top:12px; line-height:1.5; }
+  .xf { display:grid; gap:14px; max-width:460px; margin-top:6px; } .xf[hidden] { display:none; }
+  .xf-f label { display:block; margin-bottom:6px; font-size:12px; letter-spacing:.14em; text-transform:uppercase; color:var(--steel); }
+  .xf-f input { width:100%; min-height:48px; padding:12px 14px; font:inherit; font-size:16px; color:var(--bone); background:var(--night); border:1px solid var(--line); border-radius:12px; }
+  .xf-f input:focus { outline:none; border-color:var(--red); } #x-pin { letter-spacing:.3em; font-weight:700; }
+  .xf button { min-height:48px; padding:12px 16px; font:inherit; font-weight:700; font-size:15px; color:#fff; background:var(--red); border:1px solid var(--red); border-radius:12px; cursor:pointer; } .xf button.ghost { background:none; border-color:var(--line); color:var(--bone); } .xf button:disabled { opacity:.6; }
+  .ticket .pass { margin-top:14px; padding:8px 0; background:none; border:0; font:inherit; font-size:13px; color:var(--bone); text-decoration:underline; text-underline-offset:3px; cursor:pointer; }
+  .lookup.recover { max-width:620px; flex-wrap:wrap; }
+  .lookup.recover input { flex:1 1 200px; min-width:0; }
+  .lookup.recover button { min-height:46px; }
+  #recover { flex-wrap:wrap; max-width:640px; }
+  #recover input { flex:1 1 200px; }
+  .info { display:grid; grid-template-columns:repeat(3, 1fr); gap:16px; }
+  .info div { border-top:1px solid var(--line); padding-top:14px; font-size:15px; line-height:1.55; color:#c9c4bb; }
+  .info b { display:block; color:var(--bone); font-size:13px; letter-spacing:.18em; text-transform:uppercase; margin-bottom:6px; }
+  footer { padding:40px 0 60px; color:var(--steel); font-size:13px; text-align:center; }
+
+  @media (max-width:860px) {
+    .tiers, .info { grid-template-columns:1fr; }
+    form.buy { grid-template-columns:1fr; padding:18px; }
+    .ticket { grid-template-columns:1fr; }
+    .ticket .r { border-left:0; border-top:2px dashed var(--line); align-items:center; }
+    .ticket .qr { width:180px; height:180px; }
+  }
+  @media (prefers-reduced-motion:reduce) { .star .ln, .star .sp { animation:none; stroke-dashoffset:0; opacity:1; } }
+  /* NOCTRA polish */
+  header nav { display:flex; gap:clamp(12px, 3vw, 26px); }
+  .hero { isolation:isolate; }
+  .hero::before { content:""; position:absolute; inset:-40px -20px 0; z-index:-1; pointer-events:none; background:
+      radial-gradient(1px 1px at 12% 18%, rgba(231,226,217,.7), transparent 60%),
+      radial-gradient(1px 1px at 26% 62%, rgba(231,226,217,.45), transparent 60%),
+      radial-gradient(1.5px 1.5px at 78% 22%, rgba(231,226,217,.6), transparent 60%),
+      radial-gradient(1px 1px at 88% 58%, rgba(231,226,217,.45), transparent 60%),
+      radial-gradient(1px 1px at 64% 8%, rgba(231,226,217,.5), transparent 60%),
+      radial-gradient(1px 1px at 40% 30%, rgba(231,226,217,.35), transparent 60%),
+      radial-gradient(1.5px 1.5px at 6% 80%, rgba(231,226,217,.4), transparent 60%),
+      radial-gradient(1px 1px at 95% 86%, rgba(231,226,217,.4), transparent 60%),
+      radial-gradient(45% 40% at 50% 38%, rgba(229,72,77,.16), transparent 70%); }
+  .act::before { content:"✦ "; }
+  .cta { display:flex; gap:12px; justify-content:center; flex-wrap:wrap; margin-top:24px; }
+  .btn { display:inline-flex; align-items:center; gap:6px; font-weight:800; letter-spacing:.14em; text-transform:uppercase; font-size:13px; text-decoration:none; padding:14px 22px; border-radius:12px; background:var(--red); color:#fff; box-shadow:0 0 24px -4px rgba(229,72,77,.65); transition:transform .15s, box-shadow .15s; }
+  .btn::before { content:"✦"; font-size:11px; }
+  .btn:hover { transform:translateY(-1px); box-shadow:0 0 30px -2px rgba(229,72,77,.8); }
+  .btn.ghost { background:transparent; color:var(--bone); border:1px solid var(--line); box-shadow:none; }
+  .btn.ghost::before { color:var(--red); }
+  .btn.ghost:hover { border-color:var(--red); }
+  .kick { font-size:11px; letter-spacing:.32em; text-transform:uppercase; color:var(--red); margin-bottom:8px; }
+  .kick::before { content:"✦ "; font-size:9px; vertical-align:2px; }
+  .hrule { display:block; width:34px; height:2px; margin:10px 0 14px; background:var(--red); box-shadow:0 0 8px rgba(229,72,77,.8); }
+  section[id] { scroll-margin-top:16px; }
+  .tier .ck { position:absolute; top:18px; right:16px; width:24px; height:24px; border-radius:50%; border:1.5px solid var(--line); display:grid; place-items:center; font-size:13px; font-weight:900; color:#fff; transition:background .15s, border-color .15s, box-shadow .15s; }
+  .tier:hover:not(:disabled) .ck { border-color:var(--red); }
+  .tier[aria-pressed="true"] .ck { background:var(--red); border-color:var(--red); box-shadow:0 0 14px rgba(229,72,77,.6); }
+  .tier[aria-pressed="true"] .ck::before { content:"✓"; }
+  .lines .line { display:grid; grid-template-columns:1fr auto auto; align-items:center; gap:14px; padding:12px 0; border-bottom:1px solid var(--line); }
+  .lines .line:first-child { border-top:1px solid var(--line); }
+  .lines .ln b { display:block; font-weight:800; font-stretch:110%; text-transform:uppercase; letter-spacing:.04em; font-size:16px; }
+  .lines .ln b::before { content:"✦ "; color:var(--red); font-size:11px; vertical-align:2px; }
+  .lines .ln small { color:var(--steel); font-size:13px; }
+  .lines .lt { min-width:96px; text-align:right; font-weight:800; font-variant-numeric:tabular-nums; }
+  .lines .qty button:disabled { opacity:.35; cursor:not-allowed; }
+  .lines .qty button { width:40px; height:40px; }
+  .lines:empty::before { content:"Tick a ticket type above."; color:var(--steel); font-size:15px; }
+  .lhint { color:var(--steel); font-size:13px; margin-top:10px; }
+  @media (max-width:520px) { .lines .line { grid-template-columns:1fr auto; } .lines .lt { grid-column:1 / -1; text-align:left; min-width:0; color:var(--steel); font-weight:600; font-size:13px; margin-top:-6px; } }
+  .tier[aria-pressed="true"] { background:linear-gradient(180deg, rgba(229,72,77,.09), transparent 55%), var(--coal); }
+  .pay:not(:disabled) { box-shadow:0 0 26px -4px rgba(229,72,77,.65); }
+  .pay:not(:disabled)::before { content:"✦ "; }
+  footer .fstar { display:block; color:var(--red); font-size:14px; margin-bottom:10px; text-shadow:0 0 10px rgba(229,72,77,.7); }
+  footer b { color:var(--bone); letter-spacing:.14em; }
+  .stick { display:none; }
+  @media (min-width:641px) { .lcards { grid-template-columns:repeat(4, 1fr); } }
+  @media (max-width:640px) {
+    header nav a#navlineup { display:none; }
+    header { padding:8px 0; }
+    .brand, header nav a { display:inline-flex; align-items:center; min-height:44px; }
+    header nav { gap:4px; margin-right:-10px; }
+    header nav a { padding:0 10px; font-size:14px; }
+    .lcards { scroll-padding-inline:20px; }
+    #lcode::placeholder { font-size:14px; }
+    a[href^="mailto:"], footer a { display:inline-block; padding:12px 0; margin:-12px 0; }
+    footer { padding-bottom:110px; }
+    .lineup { margin-top:8px; }
+    section { padding:32px 0; }
+    .cl-row { flex-direction:column; } .cl-row button { padding:14px; }
+    .stick { position:fixed; left:12px; right:12px; bottom:calc(12px + env(safe-area-inset-bottom)); z-index:50; display:flex; align-items:center; justify-content:space-between; gap:10px; padding:12px 12px 12px 16px; border-radius:14px; text-decoration:none; color:var(--bone); background:rgba(29,32,40,.92); backdrop-filter:blur(10px); border:1px solid color-mix(in srgb, var(--red) 45%, var(--line)); box-shadow:0 0 30px -8px rgba(229,72,77,.5), 0 14px 30px -10px rgba(0,0,0,.8); transition:transform .25s, opacity .25s; }
+    .stick span { font-size:11px; letter-spacing:.16em; text-transform:uppercase; color:var(--steel); }
+    .stick b { font-weight:800; letter-spacing:.12em; text-transform:uppercase; font-size:13px; background:var(--red); color:#fff; padding:10px 14px; border-radius:10px; }
+    .stick b::before { content:"✦ "; font-size:10px; }
+    .stick.off { transform:translateY(140%); opacity:0; pointer-events:none; }
+  }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a class="brand" href="/">NOCTRA</a>
+    <nav><a href="#buy">Tickets</a><a href="#lineup" id="navlineup" hidden>Who's in the dark</a><a href="#mine">My tickets</a></nav>
+  </header>
+
+  <div class="hero">
+    <span class="act">Act 1</span>
+    <h1>One night<span>in Nairobi</span></h1>
+    <p class="when"><b>Saturday 17 April 2027</b> · Nairobi</p>
+    <p class="soon" id="soon">Venue and time are announced to ticket holders first.</p>
+    <div class="venue" id="venuetop" hidden></div>
+    <div class="cta"><a class="btn" href="#buy">Get tickets</a><a class="btn ghost" href="#lineup" id="heroguess" hidden>Guess who's in the dark</a></div>
+    <svg class="star" viewBox="40 60 160 140" aria-hidden="true">
+      <defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="58" y1="0" x2="182" y2="0"><stop offset="0" stop-color="#dfe8ff"/><stop offset=".5" stop-color="#fff"/><stop offset="1" stop-color="#ff8f92"/></linearGradient></defs>
+      <g stroke="url(#g)">
+        <path class="ln" pathLength="1" d="M62 69 C55 97 60 116 76 128 C87 137 97 143 106 152"/>
+        <path class="ln" pathLength="1" d="M178 69 C185 97 180 116 164 128 C153 137 143 143 134 152"/>
+        <path class="ln b" pathLength="1" d="M86 140 C98 146 106 156 111 168 C115 178 118 184 120 189"/>
+        <path class="ln b" pathLength="1" d="M154 140 C142 146 134 156 129 168 C125 178 122 184 120 189"/>
+      </g>
+      <path class="sp" d="M120 76 C121 85 123 87 132 88 C123 89 121 91 120 100 C119 91 117 89 108 88 C117 87 119 85 120 76Z"/>
+    </svg>
+    <div class="cdnow" id="cdnow" hidden aria-live="polite"><span class="pill"><i></i>Live now</span><b id="cdnowbig"></b><span id="cdnowtxt"></span><a class="btn" href="#mine" id="cdnowbtn">Show my tickets</a></div>
+    <div class="cd" id="cd" aria-label="Time until the doors open">
+      <div><b data-u="d">--</b><small>Days</small></div>
+      <div><b data-u="h">--</b><small>Hours</small></div>
+      <div><b data-u="m">--</b><small>Min</small></div>
+      <div><b data-u="s">--</b><small>Sec</small></div>
+    </div>
+    <p class="testnote" id="testnote" hidden>Test mode: card payments here are not real yet, and tickets bought now are marked TEST and won't get you in. Real tickets open as soon as live payments are switched on.</p>
+  </div>
+
+  <section id="buy">
+    <p class="kick">Get in</p>
+    <h2>Tickets</h2><i class="hrule" aria-hidden="true"></i>
+    <p class="sub" id="buysub">Early Bird first. When it sells out or ends<span id="ebends"> on 28 February</span>, Regular opens. Tick one or more ticket types; up to 5 tickets per order.</p>
+    <div class="closed" id="closed" hidden>
+      <span class="cl-pill"><i></i>Sales closed</span>
+      <b class="cl-h">Tickets aren't on sale right now</b>
+      <p class="cl-t" id="closedtxt"></p>
+      <form class="cl-f" id="nfyform" novalidate>
+        <label for="nfyemail">Tell me when tickets open</label>
+        <div class="cl-row"><input id="nfyemail" type="email" autocomplete="email" placeholder="Your email" maxlength="120" required><button type="submit" id="nfybtn">Notify me</button></div>
+        <p class="msg" id="nfymsg" role="status"></p>
+      </form>
+      <p class="cl-small">The prices below are what's coming. One email when sales open, nothing else.</p>
+    </div>
+    <div class="tiers" id="tiers">
+      <button type="button" class="tier" data-tier="early" aria-pressed="false">
+        <span class="badge">Early Bird</span><span class="ck" aria-hidden="true"></span>
+        <span class="nm">Early Bird</span>
+        <span class="pr"><small>KSh</small>&hellip;</span>
+        <ul><li>Entry to Act 1</li><li id="ebuntil">Limited, until 28 Feb 2027</li></ul>
+        <span class="bar"><i></i></span><span class="left">&nbsp;</span>
+      </button>
+      <button type="button" class="tier" data-tier="regular" aria-pressed="false"><span class="ck" aria-hidden="true"></span>
+        <span class="nm">Regular</span>
+        <span class="pr"><small>KSh</small>1,500</span>
+        <ul><li>Entry to Act 1</li><li>Opens after Early Bird</li></ul>
+        <span class="bar"><i></i></span><span class="left">&nbsp;</span>
+      </button>
+      <button type="button" class="tier" data-tier="vip" aria-pressed="false"><span class="ck" aria-hidden="true"></span>
+        <span class="nm">VIP</span>
+        <span class="pr"><small>KSh</small>3,000</span>
+        <ul><li>Fast-lane entry</li><li>VIP area</li><li>Limited NOCTRA Act 1 piece</li></ul>
+        <span class="bar"><i></i></span><span class="left">&nbsp;</span>
+      </button>
+    </div>
+
+    <form class="buy" id="buyform" novalidate hidden>
+      <div class="full"><label>Your tickets</label><div class="lines" id="lines"></div><p class="lhint" id="lhint">Tick more ticket types above to add them to this order.</p></div>
+      <div><label for="name">Full name</label><input id="name" name="name" autocomplete="name" required maxlength="80"></div>
+      <div><label for="phone">Phone</label><input id="phone" name="phone" type="tel" autocomplete="tel" placeholder="0712 345 678" required maxlength="16"></div>
+      <div class="full"><label for="email">Email (your tickets are sent here)</label><input id="email" name="email" type="email" autocomplete="email" required maxlength="120"></div>
+      <div class="total full"><span>Total</span><b id="total">KSh 0</b></div>
+      <p class="viamk full" id="viamk" hidden></p>
+      <div class="full"><button class="pay" id="paybtn" type="submit" disabled>Pick a ticket</button><button class="pay card" id="cardbtn" type="submit" hidden disabled>Pay by card instead</button></div>
+      <p class="mpnote full" id="mpnote" hidden>The M-Pesa prompt goes straight to the phone number above. Just enter your PIN.</p>
+      <p class="msg full" id="paused" hidden>Ticket sales open shortly. Check back soon.</p>
+      <p class="msg full" id="msg" role="status"></p>
+      <p class="fine full">Pay by M-Pesa or card through Paystack. Each ticket has its own code and lets one person in once. You can transfer a ticket to a friend further down this page.</p>
+    </form>
+  </section>
+
+  <section id="faq" class="faq" hidden>
+    <p class="kick">Before you buy</p>
+    <h2>Common questions</h2><i class="hrule" aria-hidden="true"></i>
+    <div id="faqlist"></div>
+  </section>
+
+  <section id="lineup" class="lineup" hidden>
+    <p class="kick">Win your way in</p>
+    <h2 id="l-title">Who's in the dark?</h2>
+    <div class="lsteps"><div><b>01</b>Pick a shadow</div><div><b>02</b>Name who's behind it</div><div><b>03</b>Get it right and you could walk into Act 1 free</div></div>
+    <div class="lcards" id="lcards"></div>
+    <p class="lfine" id="l-text"></p>
+  </section>
+
+  <dialog class="gdlg" id="gdlg">
+    <form id="gform" method="dialog" novalidate>
+      <div class="ghead">
+        <span class="gbadge">Still in the dark</span>
+        <h3 id="g-title">Who's in the dark?</h3>
+        <i class="grule" aria-hidden="true"></i>
+        <p class="hintline" id="g-hint" hidden></p>
+      </div>
+      <label for="g-guess">Your guess</label><input type="text" id="g-guess" maxlength="60" autocomplete="off" placeholder="Artist name" required>
+      <label for="g-name">Your name</label><input type="text" id="g-name" maxlength="60" autocomplete="name" required>
+      <label for="g-email">Your email (your free ticket lands here if you win)</label><input type="email" id="g-email" maxlength="120" autocomplete="email" required>
+      <div style="position:absolute;left:-5000px" aria-hidden="true"><input type="text" id="g-web" tabindex="-1" autocomplete="off"></div>
+      <p class="msg" id="g-msg" role="status" style="margin-top:12px"></p>
+      <div class="row"><button type="button" class="ghost" id="g-close">Not yet</button><button type="submit" id="g-go">Lock it in</button></div>
+    </form>
+  </dialog>
+
+  <section id="mine" class="mine">
+    <p class="kick">At the door</p>
+    <h2>My tickets</h2><i class="hrule" aria-hidden="true"></i>
+    <p class="sub" id="minesub">Tickets you buy on this phone show up here, each with a QR code for the door.</p>
+    <div class="venue" id="venuemine" hidden></div>
+    <div id="mylist"></div>
+    <a class="nextup" id="nextup" href="/api/tickets?ics=1" hidden>Add to calendar</a>
+    <form class="lookup" id="lookup">
+      <input id="lcode" placeholder="Ticket code, e.g. EB-ABCD-2345" autocapitalize="characters" maxlength="14" aria-label="Ticket code">
+      <button type="submit">Check</button>
+    </form>
+    <p class="msg" id="lmsg" role="status"></p>
+    <details class="lost" id="xfer">
+      <summary>Transfer a ticket to someone else</summary>
+      <form id="xform" class="xf" novalidate>
+        <p class="fine">They get their own new QR code by email, and yours stops working. We email you a code first, to check the ticket is yours. A ticket can be transferred 2 times at most.</p>
+        <div class="xf-f"><label for="x-code">Your ticket code</label><input id="x-code" placeholder="EB-ABCD-2345" autocapitalize="characters" autocomplete="off" maxlength="14"></div>
+        <div class="xf-f"><label for="x-name">Their full name</label><input id="x-name" maxlength="80" autocomplete="off"></div>
+        <div class="xf-f"><label for="x-email">Their email</label><input id="x-email" type="email" maxlength="120" autocomplete="off"></div>
+        <button type="submit" id="x-go">Send me the code</button>
+      </form>
+      <form id="xpin" class="xf" novalidate hidden>
+        <p class="fine" id="x-info"></p>
+        <div class="xf-f"><label for="x-pin">6-digit code from your email</label><input id="x-pin" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="123456"></div>
+        <button type="submit" id="x-ok">Transfer ticket</button><button type="button" class="ghost" id="x-back">Go back</button>
+      </form>
+      <p class="msg" id="x-msg" role="status"></p>
+    </details>
+    <details class="lost">
+      <summary>Paid but lost your tickets?</summary>
+      <p class="fine">Type the email you paid with and we'll email your tickets to it again. Have the reference from your Paystack receipt (e.g. ACT1-LZ4K2P-8F3QX)? Add it to see them here straight away.</p>
+      <form class="lookup recover" id="recover">
+        <input id="remail" type="email" placeholder="Email you paid with" aria-label="Email" maxlength="120" autocomplete="email">
+        <input id="rref" placeholder="Reference (optional)" aria-label="Payment reference, optional" maxlength="64" autocapitalize="characters">
+        <button type="submit" id="rgo">Find</button>
+      </form>
+      <p class="msg" id="rmsg" role="status"></p>
+    </details>
+  </section>
+
+  <section>
+    <div class="info">
+      <div><b>Who</b>NOCTRA, a Nairobi brand started by a teenager living with sickle cell. Part of every ticket goes to the reason.</div>
+      <div><b>Where</b>Nairobi. The exact place and time go to ticket holders by email before anyone else.</div>
+      <div><b>Questions</b><a href="mailto:noctranbo@gmail.com">noctranbo@gmail.com</a></div>
+    </div>
+  </section>
+
+  <footer><span class="fstar" aria-hidden="true">✦</span><b>NOCTRA®</b> · Discipline in the Dark · <a href="/">Back to the site</a></footer>
+  <a class="stick" id="stick" href="#buy" hidden><span>Act 1 · Sat 17 Apr</span><b>Get tickets</b></a>
+</div>
+
+<script src="/act1/lib/qrcode.min.js"></script>
+<script src="/act1/lib/ticket-mail.js"></script>
+<script src="/act1/lib/mailfix.js"></script>
+<script>
+  // offer the fix for likely email slips (gmial.com) before anyone pays
+  if (window.mailfix) ["email", "nfyemail", "g-email", "remail", "x-email"].forEach(id => { const i = document.getElementById(id); mailfix(i, i && i.closest(".cl-row, form.recover, .xf-f")); });
+</script>
+<script>
+(() => {
+  const PAYSTACK_PUBLIC_KEY = "pk_live_b2ddd012d87ec887dc2918b10543ff64462d42d8";
+  const PAYSTACK_TEST = PAYSTACK_PUBLIC_KEY.indexOf("pk_test_") === 0;
+  const EMAILJS = { service_id: "service_mpqcaof", template_id: "template_3bs7mzr", user_id: "OqswkUe3C76QUq_Ks" };
+  let EVENT = Date.parse("2027-04-17T11:00:00+03:00");   // doors open; staff change it on the admin page
+  const PRICES = { early: 1000, regular: 1500, vip: 3000 }; // replaced by the server's prices on load
+  const NAMES = { early: "Early Bird", regular: "Regular", vip: "VIP" };
+  const STORE = "noctra-act1-tickets";
+  const $ = id => document.getElementById(id);
+  const money = n => "KSh " + Number(n).toLocaleString("en-KE");
+
+  if (PAYSTACK_TEST) $("testnote").hidden = false;
+
+  // Countdown
+  const cdEls = {}; document.querySelectorAll("#cd b").forEach(b => cdEls[b.dataset.u] = b);
+  // At zero the countdown makes way for "doors are open"; after the event (if staff set an end time), a thank you.
+  // The times and words come from the admin page (Site tab) with the ticket types. ?cd=live / ?cd=after previews them.
+  const CDF = new URLSearchParams(location.search).get("cd");
+  let EVENT_END = 0, cdText = { name: "Act 1", done: "Act 1 is here", doneText: "Doors are open. Show your QR code at the door.", after: "That was Act 1", afterText: "Thank you for coming out of the dark with us." }, cdState = "";
+  function cdDraw(st) {
+    const live = st === "live";
+    $("cd").hidden = st !== "count"; $("cdnow").hidden = st === "count"; $("cdnow").classList.toggle("after", st === "after");
+    if (st === "count") return;
+    $("cdnowbig").textContent = live ? cdText.done : cdText.after;
+    $("cdnowtxt").textContent = live ? cdText.doneText : cdText.afterText;
+    $("cdnowbtn").hidden = !live;
+  }
+  function tick() {
+    const now = Date.now(), st = CDF === "live" || CDF === "after" ? CDF : now < EVENT ? "count" : EVENT_END && now >= EVENT_END ? "after" : "live";
+    if (st !== cdState) { cdState = st; cdDraw(st); }
+    $("cd").classList.toggle("last", st === "count" && EVENT - now <= 60e3);
+    let s = Math.max(0, Math.floor((EVENT - now) / 1000));
+    const d = Math.floor(s / 86400); s -= d * 86400;
+    const h = Math.floor(s / 3600); s -= h * 3600;
+    const m = Math.floor(s / 60); s -= m * 60;
+    cdEls.d.textContent = d; cdEls.h.textContent = String(h).padStart(2, "0");
+    cdEls.m.textContent = String(m).padStart(2, "0"); cdEls.s.textContent = String(s).padStart(2, "0");
+  }
+  tick(); setInterval(tick, 1000);
+
+  // Tiers: buyers tick one or more ticket types; each ticked type has its own quantity. One payment for all.
+  const MAXQ = 5;
+  let cart = {}, tiers = {};
+  // A live card key must be matched by a live key on the server, or a paid order could not be checked.
+  let salesOpen = false, liveKey = false, paying = false;
+  const form = $("buyform");
+  const picked = () => Object.keys(cart).filter(id => cart[id] > 0);
+  const count = () => picked().reduce((a, id) => a + cart[id], 0);
+  const totalOf = () => picked().reduce((a, id) => a + (PRICES[id] || 0) * cart[id], 0);
+  let closedNow = false;
+  function render() {
+    document.querySelectorAll(".tier").forEach(b => {
+      const t = tiers[b.dataset.tier];
+      if (!t) return;
+      b.disabled = !t.open || closedNow;
+      PRICES[t.id] = t.price;
+      const pr = b.querySelector(".pr"); pr.textContent = ""; const sm = document.createElement("small"); sm.textContent = "KSh"; pr.append(sm, Number(t.price).toLocaleString("en-KE"));
+      // Group tickets: one price lets in several people, each with their own QR code.
+      if (t.people > 1) { const g = document.createElement("small"); g.className = "per"; g.textContent = " / " + t.people + " people"; pr.appendChild(g); }
+      let gp = b.querySelector(".gp");
+      if (t.people > 1 && !gp) { gp = document.createElement("span"); gp.className = "gp"; b.querySelector(".nm").after(gp); }
+      if (gp) { gp.hidden = !(t.people > 1); gp.textContent = "✦ Admits " + t.people + " · " + money(Math.round(t.price / t.people)) + " each"; }
+      // How many are left stays private: the page only says whether a type can be bought.
+      const left = b.querySelector(".left");
+      left.textContent = t.soldOut ? "Sold out"
+        : closedNow ? (t.waiting ? "Opens after Early Bird" : "Coming soon")
+        : t.waiting ? "Opens after Early Bird"
+        : !t.open ? "Not on sale"
+        : t.until && t.id !== "early" ? "On sale until " + day(t.until) : "On sale";
+      // Don't say the same thing twice: a perk that repeats the status line is hidden.
+      b.querySelectorAll("ul li").forEach(li => li.hidden = li.textContent.trim().toLowerCase() === left.textContent.trim().toLowerCase());
+      if ((!t.open || closedNow) && cart[b.dataset.tier]) delete cart[b.dataset.tier];
+    });
+    paint();
+  }
+  // The built-in cards take the name and "what it includes" staff set on the admin page (empty keeps the wording above).
+  function mainCard(t) {
+    const b = document.querySelector('.tier[data-tier="' + CSS.escape(t.id) + '"]');
+    if (!b) return;
+    b.querySelector(".nm").textContent = t.name;
+    const badge = b.querySelector(".badge"); if (badge) badge.textContent = t.name;
+    const perks = String(t.perks || "").split(/\s*[,;·\n]\s*/).filter(Boolean).slice(0, 4);
+    if (!perks.length) return;
+    const ul = b.querySelector("ul"), keep = ul.querySelector("#ebuntil");
+    ul.textContent = "";
+    perks.forEach(x => { const li = document.createElement("li"); li.textContent = x; ul.appendChild(li); });
+    if (keep) ul.appendChild(keep);
+  }
+  // Ticket types staff added on the admin page get a card like the built-in ones.
+  function cardFor(t) {
+    let b = document.querySelector('.tier[data-tier="' + CSS.escape(t.id) + '"]');
+    if (!b) {
+      b = document.createElement("button"); b.type = "button"; b.className = "tier"; b.dataset.tier = t.id; b.setAttribute("aria-pressed", "false");
+      b.innerHTML = '<span class="ck" aria-hidden="true"></span><span class="nm"></span><span class="pr"></span><ul></ul><span class="bar"><i></i></span><span class="left">&nbsp;</span>';
+      b.addEventListener("click", () => toggle(t.id));
+      $("tiers").appendChild(b);
+    }
+    b.querySelector(".nm").textContent = t.name;
+    const ul = b.querySelector("ul"); ul.textContent = "";
+    const perks = String(t.perks || "").split(/\s*[,;·\n]\s*/).filter(Boolean).slice(0, 4);
+    (perks.length ? perks : ["Entry to Act 1"]).forEach(x => { const li = document.createElement("li"); li.textContent = x; ul.appendChild(li); });
+    return b;
+  }
+  const day = d => new Date(d).toLocaleDateString("en-KE", { timeZone: "Africa/Nairobi", day: "numeric", month: "short", year: "numeric" });
+  let firstLoad = true;
+  async function loadTiers() {
+    try {
+      const r = await fetch("/api/tickets", { cache: "no-store" });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || "x");
+      d.tiers.forEach(t => { tiers[t.id] = t; NAMES[t.id] = t.name; if (t.custom) cardFor(t); else mainCard(t); });
+      const eb = tiers.early;
+      if (eb) {
+        $("ebuntil").textContent = eb.until ? "Limited, until " + day(eb.until) : "Limited numbers";
+        $("ebends").textContent = eb.until ? " on " + new Date(eb.until).toLocaleDateString("en-KE", { timeZone: "Africa/Nairobi", day: "numeric", month: "long" }) : "";
+      }
+      liveKey = d.payments === "live";
+      salesOpen = (PAYSTACK_TEST || liveKey) && !d.closed;
+      showClosed(d.closed, d.closedMessage);
+      drawFaq(d.faq);
+      if (Number.isFinite(Date.parse(d.countdownTo))) EVENT = Date.parse(d.countdownTo);
+      EVENT_END = Date.parse(d.eventEndsAt) || 0;
+      cdText = { name: d.eventName || cdText.name, done: d.doneLabel || cdText.done, doneText: d.doneText || cdText.doneText, after: d.afterLabel || cdText.after, afterText: d.afterText || cdText.afterText };
+      publicVenue = d.venue; cdState = ""; tick(); nextUp();
+      drawVenue($("venuetop"), d.venue, "The venue"); $("soon").hidden = !!d.venue;
+      $("paused").hidden = salesOpen;
+      render();
+      if (firstLoad && !picked().length && !closedNow) { const first = d.tiers.find(t => t.open); if (first) { cart[first.id] = 1; paint(); } }
+      firstLoad = false;
+    } catch (e) {
+      document.querySelectorAll(".tier .left").forEach(el => el.textContent = "Couldn't load. Refresh to try again.");
+    }
+  }
+  const maxFor = id => Math.max(0, Math.min(MAXQ, tiers[id] ? tiers[id].max : MAXQ));
+  function toggle(id) {
+    if (cart[id]) delete cart[id];
+    else if (count() >= MAXQ) { msg("You can buy up to " + MAXQ + " tickets in one order. Lower one first.", true); return; }
+    else cart[id] = 1;
+    msg(""); paint();
+  }
+  function step(id, by) {
+    const n = (cart[id] || 0) + by;
+    if (n <= 0) delete cart[id];
+    else if (n <= maxFor(id) && count() + by <= MAXQ) cart[id] = n;
+    paint();
+  }
+  function paint() {
+    document.querySelectorAll(".tier").forEach(b => b.setAttribute("aria-pressed", String(!!cart[b.dataset.tier])));
+    form.hidden = !$("closed").hidden;
+    const box = $("lines"); box.textContent = "";
+    const ids = Object.keys(tiers).filter(id => cart[id] > 0); // same order as the cards
+    ids.forEach(id => {
+      const row = document.createElement("div"); row.className = "line";
+      const ln = document.createElement("div"); ln.className = "ln";
+      const b = document.createElement("b"); b.textContent = NAMES[id] || id;
+      const ppl = (tiers[id] && tiers[id].people) || 1;
+      const sm = document.createElement("small"); sm.textContent = ppl > 1 ? money(PRICES[id]) + " per group of " + ppl : money(PRICES[id]) + " each";
+      ln.append(b, sm);
+      const q = document.createElement("div"); q.className = "qty";
+      const minus = document.createElement("button"); minus.type = "button"; minus.textContent = "−"; minus.setAttribute("aria-label", "One less " + (NAMES[id] || id)); minus.onclick = () => step(id, -1);
+      const out = document.createElement("output"); out.textContent = cart[id];
+      const plus = document.createElement("button"); plus.type = "button"; plus.textContent = "+"; plus.setAttribute("aria-label", "One more " + (NAMES[id] || id)); plus.onclick = () => step(id, 1);
+      plus.disabled = cart[id] >= maxFor(id) || count() >= MAXQ;
+      q.append(minus, out, plus);
+      const lt = document.createElement("div"); lt.className = "lt"; lt.textContent = money((PRICES[id] || 0) * cart[id]);
+      row.append(ln, q, lt); box.appendChild(row);
+    });
+    $("lhint").textContent = count() >= MAXQ ? "That's the most for one order (" + MAXQ + " tickets)." : ids.length ? "Tick more ticket types above to add them to this order." : "";
+    update();
+  }
+  function update() {
+    const total = totalOf(), n = count();
+    $("total").textContent = money(total);
+    $("paybtn").disabled = paying || !n || !salesOpen;
+    // With live payments the main button sends the M-Pesa prompt straight to the buyer's phone; card is the second option.
+    const mp = salesOpen && liveKey;
+    $("paybtn").textContent = !salesOpen ? "Sales open shortly" : n ? "Pay " + money(total) + (mp ? " with M\u2011Pesa" : " · " + n + " ticket" + (n > 1 ? "s" : "")) : "Pick a ticket";
+    $("cardbtn").hidden = !mp; $("mpnote").hidden = !mp;
+    $("cardbtn").disabled = $("paybtn").disabled;
+    stickText(n, total);
+  }
+  // The phone bar at the bottom: your order and Checkout once something is ticked; "Get notified" while sales are closed.
+  function stickText(n, total) {
+    const st = $("stick"); if (!st) return;
+    const [sp, b] = st.children;
+    if (closedNow) { sp.textContent = "Sales closed"; b.textContent = "Get notified"; st.setAttribute("href", "#buy"); }
+    else if (salesOpen && n) { sp.textContent = n + (n === 1 ? " ticket · " : " tickets · ") + money(total); b.textContent = "Checkout"; st.setAttribute("href", "#buyform"); }
+    else { sp.textContent = STICK0; b.textContent = "Get tickets"; st.setAttribute("href", "#buy"); }
+  }
+  const STICK0 = $("stick") ? $("stick").children[0].textContent : "";
+  document.querySelectorAll(".tier").forEach(b => b.addEventListener("click", () => toggle(b.dataset.tier)));
+
+  // Staff can close ticket sales on the admin page: the buy form goes and their message shows.
+  // Common questions from the admin Site tab, one per line: "Question? Answer".
+  let faqShown = null;
+  function drawFaq(text) {
+    text = String(text || ""); if (text === faqShown) return; // leave opened answers open when the page refreshes itself
+    faqShown = text;
+    const box = $("faqlist"), lines = text.split("\n").map(l => l.trim()).filter(Boolean); box.textContent = "";
+    lines.forEach(l => {
+      const i = l.indexOf("?"), a = i < 0 ? "" : l.slice(i + 1).trim(), e = document.createElement(a ? "details" : "p");
+      if (a) { const q = document.createElement("summary"), p = document.createElement("p"); q.textContent = l.slice(0, i + 1); p.textContent = a; e.append(q, p); }
+      else { e.className = "fq"; e.textContent = l; }
+      box.appendChild(e);
+    });
+    $("faq").hidden = !lines.length;
+  }
+  function showClosed(closed, text) {
+    const box = $("closed");
+    if (!box) return;
+    box.hidden = !closed; closedNow = !!closed;
+    $("tiers").classList.toggle("preview", !!closed);
+    $("buysub").hidden = !!closed;
+    if (closed) { $("closedtxt").textContent = text || "Leave your email and we'll tell you the moment they open."; $("paused").hidden = true; form.hidden = true; }
+  }
+
+  // "Tell me when tickets open": one email when sales open.
+  $("nfyform").addEventListener("submit", async e => {
+    e.preventDefault();
+    const em = $("nfyemail").value.trim(), m = $("nfymsg"), btn = $("nfybtn");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) { m.className = "msg err"; m.textContent = "Enter a valid email."; return; }
+    btn.disabled = true; m.className = "msg"; m.textContent = "Saving…";
+    try {
+      const r = await fetch("/api/tickets", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "notify", email: em }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || "Couldn't save that. Try again.");
+      m.className = "msg ok"; m.textContent = "Done. We'll email " + em + " the moment tickets open.";
+      $("nfyemail").value = "";
+    } catch (err) { m.className = "msg err"; m.textContent = err.message; }
+    btn.disabled = false;
+  });
+
+  // Marketers: a link like /act1/?m=KIBET credits the sale to that marketer. Kept on this phone for 30 days,
+  // so a buyer who comes back later still counts for them. A newer link replaces an older one.
+  const MK = "noctra_by";
+  function marketer() { try { const v = JSON.parse(localStorage.getItem(MK) || "null"); return v && Date.now() - v.at < 30 * 864e5 ? v.code : ""; } catch { return ""; } }
+  (async () => {
+    const u = new URL(location.href), raw = u.searchParams.get("m");
+    if (raw !== null) { u.searchParams.delete("m"); history.replaceState(null, "", u.pathname + u.search + u.hash); }
+    const code = String(raw || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 16) || marketer();
+    if (!code) return;
+    try {
+      const d = await (await fetch("/api/tickets?by=" + encodeURIComponent(code), { cache: "no-store" })).json();
+      if (!d.name) { if (code === marketer()) localStorage.removeItem(MK); return; }
+      if (raw !== null) localStorage.setItem(MK, JSON.stringify({ code, at: Date.now() }));
+      $("viamk").textContent = "You're buying through " + d.name + "'s link."; $("viamk").hidden = false;
+    } catch {}
+  })();
+
+  // Payment (Paystack InlineJS v2)
+  function loadPaystack() {
+    return new Promise((res, rej) => {
+      if (window.PaystackPop && PaystackPop.prototype && PaystackPop.prototype.newTransaction) return res();
+      const sc = document.createElement("script"); sc.src = "https://js.paystack.co/v2/inline.js";
+      sc.onload = () => res(); sc.onerror = () => rej(new Error("Couldn't load the payment window. Check your connection."));
+      document.head.appendChild(sc);
+    });
+  }
+  // 0712 345 678 / 254712345678 / +254712345678 -> +254712345678, the form Paystack fills into its M-Pesa box.
+  const intlPhone = p => "+254" + String(p).replace(/[^\d]/g, "").replace(/^(254|0)/, "");
+  function payWithPaystack(o) {
+    return loadPaystack().then(() => new Promise((res, rej) => {
+      const cf = (n, v) => ({ display_name: n, variable_name: n.toLowerCase().replace(/\W+/g, "_"), value: String(v) });
+      const [firstName, ...rest] = o.name.split(/\s+/);
+      new PaystackPop().newTransaction({ key: PAYSTACK_PUBLIC_KEY, email: o.email, amount: o.amount * 100, currency: "KES", reference: o.ref,
+        phone: intlPhone(o.phone), firstName, lastName: rest.join(" ") || undefined,
+        metadata: { act1: { items: o.items, tier: o.items[0].tier, qty: o.qty, name: o.name, phone: o.phone, email: o.email, ...(o.by ? { by: o.by } : {}) }, custom_fields: [cf("Event", "Act 1 · 17 Apr 2027"), cf("Ticket", o.items.map(i => (NAMES[i.tier] || i.tier) + " x" + i.qty).join(", ")), cf("Name", o.name), cf("Phone", o.phone)] },
+        onSuccess: r => res(r), onCancel: () => rej(new Error("closed")), onError: e => rej(new Error((e && e.message) || "The payment window had a problem. Try again.")) });
+    }));
+  }
+  // After Paystack says it's paid, its check can lag a few seconds behind: try again on "not paid yet".
+  async function claimPaid(body) {
+    for (const wait of [0, 3000, 6000, 10000]) {
+      if (wait) await new Promise(r => setTimeout(r, wait));
+      try { return await claim(body); }
+      catch (err) { if (err.status !== 402 || wait === 10000) throw err; }
+    }
+  }
+  // The buyer closed the window. With M-Pesa they may have approved on the phone first, so ask the server
+  // (which checks with Paystack) before saying nothing was charged. Returns the tickets, or null if unpaid.
+  async function paidAfterAll(body) {
+    if (!liveKey) return null; // without a live key the server can't check, and would make test tickets
+    for (const wait of [0, 4000, 8000, 12000]) {
+      if (wait) await new Promise(r => setTimeout(r, wait));
+      try { return await claim(body, 1); }
+      catch (err) { if (err.status !== 402) throw err; } // 402: Paystack has no successful payment (yet)
+    }
+    return null;
+  }
+  function newRef() {
+    const a = new Uint8Array(6); crypto.getRandomValues(a);
+    return "ACT1-" + Date.now().toString(36).toUpperCase() + "-" + Array.from(a, x => (x % 36).toString(36)).join("").toUpperCase();
+  }
+  const msg = (t, err) => { $("msg").textContent = t || ""; $("msg").className = "msg full" + (err ? " err" : ""); };
+
+  // Retry only when the request never got an answer or the server failed; a clear "no" is shown as is.
+  async function claim(body, tries = 3) {
+    let last;
+    for (let i = 0; i < tries; i++) {
+      if (i) await new Promise(r => setTimeout(r, 1500 * i));
+      let r;
+      try { r = await fetch("/api/tickets", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }); }
+      catch (e) { last = new Error("No connection."); continue; }
+      const d = await r.json().catch(() => ({}));
+      if (r.ok) return d;
+      last = new Error(d.error || "Something went wrong."); last.status = r.status;
+      if (r.status < 500) break;
+    }
+    throw last;
+  }
+
+  // Codes typed by hand: "eb svck xq9v" or "EBSVCKXQ9V" become EB-SVCK-XQ9V.
+  const tidyCode = v => { const s = String(v || "").toUpperCase().replace(/[^A-Z0-9]/g, ""); return /^[A-Z]{2}[A-Z0-9]{8}$/.test(s) ? s.slice(0, 2) + "-" + s.slice(2, 6) + "-" + s.slice(6) : String(v || "").trim().toUpperCase(); };
+  const busy = on => { paying = on; update(); };
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  // M-Pesa: the server asks Paystack to send the prompt to the typed number; then we wait for the PIN.
+  async function payMpesa(o, body) {
+    msg("Sending the M-Pesa prompt…");
+    const r = await fetch("/api/tickets", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(Object.assign({}, body, { action: "mpesa" })) }).catch(() => null);
+    const s = r ? await r.json().catch(() => ({})) : { error: "No connection. Try again.", card: true };
+    if (!r || !r.ok) { const e = new Error(s.error || "M-Pesa didn't start. Try again or pay by card."); e.card = s.card; throw e; }
+    const wait = t => { $("msg").textContent = t; $("msg").className = "msg full wait"; };
+    wait("Check your phone (" + s.phone + "): enter your M-Pesa PIN to pay " + money(s.total) + ". Keep this page open.");
+    const start = Date.now();
+    while (Date.now() - start < 150000) {
+      await sleep(4000);
+      try { return await claim(body, 1); }
+      catch (err) { if (err.status !== 402) throw err; }
+      try {
+        const st = await (await fetch("/api/tickets", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "paystatus", ref: o.ref }) })).json();
+        if (st.status === "failed" || (st.status === "abandoned" && Date.now() - start > 100000)) { const e = new Error("M-Pesa didn't go through" + (st.why ? " (" + st.why + ")" : "") + ". Nothing was charged. Try again or pay by card."); e.card = true; throw e; }
+      } catch (err) { if (err.card) throw err; }
+      if (Date.now() - start > 45000) wait("Still waiting for your M-Pesa PIN on " + s.phone + "… If no prompt came, try again or pay by card.");
+    }
+    return null;
+  }
+
+  form.addEventListener("submit", async e => {
+    e.preventDefault();
+    if (paying) return; // a second click or Enter while one payment is already going
+    const byCard = !liveKey || (e.submitter && e.submitter.id === "cardbtn");
+    if (!count() || !salesOpen) return;
+    const name = $("name").value.trim(), email = $("email").value.trim();
+    const phone = $("phone").value.replace(/[\s-]/g, "");
+    if (name.length < 2) return msg("Please enter your name.", true);
+    if (!/^(\+?254|0)[17]\d{8}$/.test(phone)) return msg("Please enter a valid Kenyan phone number, e.g. 0712 345 678.", true);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return msg("Please enter a valid email address.", true);
+    const items = Object.keys(tiers).filter(id => cart[id] > 0).map(id => ({ tier: id, qty: cart[id] }));
+    const by = marketer();
+    const o = { items, qty: count(), name, email, phone, amount: totalOf(), ref: newRef(), ...(by ? { by } : {}) };
+    const body = { action: "buy", items, name: o.name, email: o.email, phone: o.phone, ref: o.ref, ...(by ? { by } : {}), testMode: PAYSTACK_TEST };
+    busy(true); msg(byCard ? "Opening payment…" : "Getting M-Pesa ready…");
+    // Sales may have been closed (or prices changed) since the page loaded.
+    await loadTiers();
+    const off = items.find(i => !tiers[i.tier] || !tiers[i.tier].open);
+    if (!salesOpen || off) { busy(false); paint(); return msg("Sorry, " + (off ? (NAMES[off.tier] || "this ticket") + " isn't" : "tickets aren't") + " on sale right now.", true); }
+    o.amount = items.reduce((a, i) => a + PRICES[i.tier] * i.qty, 0);
+    let d;
+    if (!byCard) {
+      try { d = await payMpesa(o, body); }
+      catch (err) { busy(false); return msg(err.message, true); }
+      if (!d) { busy(false); return msg("No M-Pesa payment came through yet. If you paid, your tickets are made and emailed to you as soon as it confirms. Otherwise try again or pay by card. Reference: " + o.ref + ".", true); }
+    } else try {
+      await payWithPaystack(o);
+    } catch (err) {
+      if (err.message !== "closed") { busy(false); return msg(err.message, true); }
+      msg("Checking whether your payment went through…");
+      try { d = await paidAfterAll(body); }
+      catch (e2) { busy(false); return msg(e2.message + " Your payment reference is " + o.ref + ". Keep it and email noctranbo@gmail.com.", true); }
+      if (!d) {
+        busy(false);
+        return msg(liveKey ? "No payment came through, so nothing was charged. If M-Pesa still takes money, your tickets are made and emailed to you as soon as it confirms. Reference: " + o.ref + "." : "Payment cancelled. Nothing was charged.");
+      }
+    }
+    if (!d) msg("Payment received. Creating your tickets…");
+    try {
+      if (!d) d = await claimPaid(body);
+      const ty = c => (d.types && d.types[c]) || { tier: d.tier, tierName: d.tierName };
+      const saved = d.tickets.map(code => ({ code, tier: ty(code).tier, tierName: ty(code).tierName, name: d.name, test: d.test, at: Date.now() }));
+      // Lucky customer (the 100th, 1000th…): a free ticket comes with the order.
+      const gift = d.gift && Array.isArray(d.gift.tickets) ? d.gift.tickets.map(code => ({ code, tier: d.gift.tier, tierName: d.gift.tierName, name: d.name, at: Date.now() })) : [];
+      store(gift.concat(saved, stored()));
+      showMine(d.tickets.concat(gift.map(t => t.code)));
+      msg("Done. Your " + (d.qty > 1 ? d.qty + " tickets are" : "ticket is") + " below and on the way to " + o.email + ".");
+      if (gift.length) { $("msg").textContent = "✦ You're our customer no. " + Number(d.gift.n).toLocaleString("en-KE") + "! You get a free " + (NAMES[d.gift.tier] || "") + " ticket on us. It's below with your others and on the way to " + o.email + "."; $("msg").className = "msg full wait"; }
+      if (!d.emailed) emailTickets(o, d); // the server emails them when it can; this is the fallback
+      form.reset(); cart = {}; firstLoad = true; loadTiers();
+      $("mine").scrollIntoView({ behavior: "smooth" });
+    } catch (err) {
+      msg(err.message + " Your payment reference is " + o.ref + ". Keep it and email noctranbo@gmail.com.", true);
+    } finally { busy(false); }
+  });
+
+  // Back-up email from this browser, same pass-style cards as the server email (act1/lib/ticket-mail.js).
+  async function emailTickets(o, d) {
+    try {
+      const m = await ticketMail({ tickets: d.tickets.map(code => ({ code, tierName: (d.types && d.types[code] || {}).tierName || d.tierName })), name: o.name, ref: o.ref, email: o.email, test: d.test, total: d.test ? "" : money(d.total) });
+      await fetch("https://api.emailjs.com/api/v1.0/email/send", { method: "POST", headers: { "Content-Type": "application/json" }, keepalive: true,
+        body: JSON.stringify(Object.assign({}, EMAILJS, { template_params: {
+          email: o.email, to_email: o.email, user_email: o.email, reply_to: "noctranbo@gmail.com",
+          to_name: o.name, name: o.name, subject: m.subject, order_ref: o.ref, order_id: o.ref,
+          total: money(d.total), message: m.text, order_html: m.html } })) });
+    } catch {}
+  }
+
+  // My tickets (kept on this device)
+  function stored() { try { return JSON.parse(localStorage.getItem(STORE) || "[]"); } catch { return []; } }
+  function store(list) { try { localStorage.setItem(STORE, JSON.stringify(list.slice(0, 50))); } catch {} }
+  function ticketEl(t, usedAt) {
+    const el = document.createElement("div"); el.className = "ticket";
+    el.innerHTML = '<div class="l"><div class="k">NOCTRA · Act 1</div><div class="t"></div><div class="k" style="margin-top:8px">Sat 17 April 2027 · Nairobi</div><div class="k nm" style="margin-top:4px"></div></div>' +
+      '<div class="r"><img class="qr" alt="" width="132" height="132"><div class="code"></div><div class="flag"></div><div class="tap"></div></div>';
+    el.querySelector(".t").textContent = NAMES[t.tier] || t.tierName || "";
+    el.querySelector(".nm").textContent = t.name || "";
+    el.querySelector(".code").textContent = t.code;
+    const img = el.querySelector(".qr"), src = qrSrc(t.code);
+    if (src) { img.src = src; img.alt = "QR code for ticket " + t.code; } else img.remove();
+    const f = el.querySelector(".flag");
+    if (t.was) { const w = document.createElement("div"); w.className = "upg"; w.textContent = (t.up ? "✦ Upgraded from " : "✦ Changed from ") + t.was; el.querySelector(".t").after(w); }
+    if (t.off) { el.classList.add("is-used"); f.className = "used"; f.textContent = "Cancelled"; }
+    else if (usedAt) { el.classList.add("is-used"); f.className = "used"; f.textContent = "Used " + new Date(usedAt).toLocaleString("en-KE", { timeZone: "Africa/Nairobi", dateStyle: "medium", timeStyle: "short" }); }
+    else {
+      if (t.test) { f.className = "tst"; f.textContent = "TEST TICKET"; }
+      const b = document.createElement("button"); b.type = "button"; b.className = "pass"; b.hidden = t.left === 0; b.textContent = "Transfer to someone else"; b.onclick = () => openTransfer(t.code); el.querySelector(".l").appendChild(b);
+      if (src) { el.querySelector(".tap").textContent = "Tap to show at the door"; img.addEventListener("click", () => showQr(t)); }
+    }
+    return el;
+  }
+
+  // QR codes hold just the ticket code. The door scans it once; after that it says "already used".
+  function qrSrc(code) {
+    if (typeof qrcode !== "function") return "";
+    try { const q = qrcode(0, "M"); q.addData(code); q.make(); return q.createDataURL(8, 16); } catch { return ""; }
+  }
+  function showQr(t) {
+    const box = document.createElement("div"); box.className = "qrfull"; box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "Ticket QR code");
+    const img = document.createElement("img"); img.src = qrSrc(t.code); img.alt = "QR code for ticket " + t.code;
+    const c = document.createElement("div"); c.className = "c"; c.textContent = t.code;
+    const n = document.createElement("div"); n.className = "n"; n.textContent = (NAMES[t.tier] || t.tierName || "") + (t.name ? " · " + t.name : "");
+    const h = document.createElement("div"); h.className = "h"; h.textContent = "Turn your screen brightness up. One scan lets one person in.";
+    const b = document.createElement("button"); b.type = "button"; b.textContent = "Close";
+    const close = () => { box.remove(); document.removeEventListener("keydown", esc); };
+    const esc = e => { if (e.key === "Escape") close(); };
+    b.onclick = close; box.onclick = e => { if (e.target === box) close(); };
+    document.addEventListener("keydown", esc);
+    box.append(img, c, n, h, b); document.body.appendChild(box); b.focus();
+  }
+  // The venue box: on the top of the page once it's for everyone, in "My tickets" once it's shared with ticket holders.
+  function drawVenue(box, v, kicker) {
+    box.hidden = !v; box.textContent = "";
+    if (!v) return;
+    const add = (cls, text, tag = "div") => { if (!text) return; const e = document.createElement(tag); e.className = cls; e.textContent = text; box.appendChild(e); return e; };
+    add("vk", kicker); add("vn", v.name); add("va", v.address); add("vt", v.time); add("vo", v.note);
+    if (/^https:\/\//.test(v.map || "")) { const a = add("", "Open in Maps →", "a"); a.href = v.map; a.target = "_blank"; a.rel = "noopener"; }
+  }
+  let venueAsked = "";
+  async function holderVenue() {
+    const t = stored().find(x => !x.test);
+    if (!t || venueAsked === t.code) return;
+    venueAsked = t.code;
+    try { const d = await (await fetch("/api/tickets?venue=1&code=" + encodeURIComponent(t.code), { cache: "no-store" })).json(); drawVenue($("venuemine"), d.venue, "The venue · for ticket holders"); } catch {}
+  }
+  // Under a buyer's tickets, until the doors open: put the date in their calendar.
+  // iPhones and iPads open the calendar file straight in their Calendar app. Everything else would just download
+  // it, so there the button opens Google Calendar with the event filled in.
+  const APPLE = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  let publicVenue = null;
+  function nextUp() {
+    const a = $("nextup"); a.hidden = !stored().some(t => !t.test) || Date.now() > EVENT;
+    if (a.hidden || APPLE) return;
+    const z = ms => new Date(ms).toISOString().replace(/[-:]|\.\d{3}/g, ""), v = publicVenue;
+    a.href = "https://calendar.google.com/calendar/render?" + new URLSearchParams({ action: "TEMPLATE", text: "NOCTRA " + cdText.name, dates: z(EVENT) + "/" + z(EVENT_END > EVENT ? EVENT_END : EVENT), ctz: "Africa/Nairobi",
+      location: v ? [v.name, v.address].filter(Boolean).join(", ") : "Nairobi", details: "Bring your ticket QR code. Your tickets: " + location.origin + "/act1/#mine" });
+    a.target = "_blank"; a.rel = "noopener";
+  }
+  function showMine(fresh) {
+    const list = stored(), box = $("mylist");
+    box.textContent = "";
+    list.forEach(t => box.appendChild(ticketEl(t, t.used)));
+    holderVenue(); nextUp();
+    $("minesub").textContent = list.length ? "Show the QR code at the door. Each one lets one person in once. Screenshot it if you like." : "Tickets you buy on this phone show up here, each with a QR code for the door.";
+  }
+  showMine();
+
+  // Keeps "My tickets" true: a ticket staff upgraded swaps to its new QR code by itself, a transferred one goes,
+  // and used or cancelled ones say so. Runs when the page opens and when someone comes back to it.
+  let mineAt = 0;
+  async function refreshMine() {
+    const had = stored(); if (!had.length || Date.now() - mineAt < 15e3) return;
+    mineAt = Date.now();
+    let s;
+    try { const r = await fetch("/api/tickets", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "mine", codes: had.map(t => t.code) }) }); if (!r.ok) return; s = (await r.json()).tickets || {}; } catch { return; } // offline: keep what's here
+    const now = stored(), seen = new Set(), next = []; let swapped = 0;
+    now.forEach(t => {
+      const x = s[t.code]; let n = t;
+      if (x && x.state === "passed") return;
+      if (x) { n = { ...t, used: x.usedAt || undefined, off: x.state === "cancelled" || undefined, left: x.left };
+        if (x.state === "changed") { swapped++; Object.assign(n, { code: x.code, tier: x.tier, tierName: x.tierName, was: t.was || x.from, up: x.up }); } }
+      const twin = next.find(o => o.code === n.code); // the new one may already be here from the email link
+      if (twin) { if (n.was) Object.assign(twin, { was: n.was, up: n.up }); return; }
+      next.push(n);
+    });
+    if (JSON.stringify(next) === JSON.stringify(now)) return;
+    store(next); showMine();
+    if (swapped) document.querySelectorAll(".qrfull").forEach(b => b.querySelector("button").click()); // never leave an old QR open
+  }
+  refreshMine();
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshMine(); });
+
+  $("lookup").addEventListener("submit", async e => {
+    e.preventDefault();
+    const code = tidyCode($("lcode").value);
+    $("lmsg").className = "msg"; $("lmsg").textContent = "Checking…";
+    try {
+      const r = await fetch("/api/tickets?code=" + encodeURIComponent(code), { cache: "no-store" });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || "Not found.");
+      if (d.voidAt) { document.querySelector(".lookup-result")?.remove(); throw new Error(d.passed ? "This code no longer works: the ticket was transferred to someone else." : "This ticket was cancelled. It won't get anyone in."); }
+      $("lmsg").textContent = d.usedAt ? "This ticket has already been used." : d.test ? "Test ticket. It won't get anyone in." : "Valid " + d.tierName + " ticket.";
+      const old = document.querySelector(".lookup-result"); if (old) old.remove();
+      const el = ticketEl({ code: d.code, tier: d.tier, tierName: d.tierName, name: d.name, test: d.test }, d.usedAt); el.classList.add("lookup-result");
+      $("lmsg").after(el);
+    } catch (err) { $("lmsg").className = "msg err"; $("lmsg").textContent = err.message; }
+  });
+
+  // Transfer: who gets it, then the code we emailed to the person who has it now.
+  let xcode = "";
+  const xsay = (t, cls = "") => { $("x-msg").className = "msg " + cls; $("x-msg").textContent = t; };
+  const xpost = async b => { try { const r = await fetch("/api/tickets", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }); return { ok: r.ok, d: await r.json().catch(() => ({})) }; } catch { return { ok: false, d: { error: "No connection. Try again." } }; } };
+  const xstep = pin => { $("xform").hidden = pin; $("xpin").hidden = !pin; };
+  function openTransfer(code) {
+    xstep(false); xsay(""); $("x-code").value = code; $("xfer").open = true;
+    $("xfer").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth", block: "start" }); $("x-name").focus({ preventScroll: true });
+  }
+  $("xform").addEventListener("submit", async e => {
+    e.preventDefault(); if ($("x-go").disabled) return;
+    const code = tidyCode($("x-code").value), name = $("x-name").value.trim(), email = $("x-email").value.trim();
+    const bad = !code ? ["x-code", "Enter your ticket code."] : name.length < 2 ? ["x-name", "Enter their name."] : !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? ["x-email", "Enter their email. Their new ticket is sent there."] : null;
+    if (bad) { xsay(bad[1], "err"); $(bad[0]).focus(); return; }
+    $("x-go").disabled = true; xsay("Sending your code…");
+    const { ok, d } = await xpost({ action: "transfer", code, name, email }); $("x-go").disabled = false;
+    if (!ok) return xsay(d.error || "Something went wrong. Try again.", "err");
+    xcode = code; $("x-info").textContent = "We emailed a 6-digit code to " + d.sentTo + ". Type it here to give " + code + " to " + name + " (" + email + "). This can't be undone.";
+    xsay(""); $("x-pin").value = ""; xstep(true); $("x-pin").focus();
+  });
+  $("x-back").onclick = () => { xstep(false); xsay(""); };
+  $("xpin").addEventListener("submit", async e => {
+    e.preventDefault(); if ($("x-ok").disabled) return;
+    const pin = $("x-pin").value.replace(/\D/g, "");
+    if (pin.length !== 6) { xsay("Type the 6 numbers from the email.", "err"); $("x-pin").focus(); return; }
+    $("x-ok").disabled = true; xsay("Transferring…");
+    const { ok, d } = await xpost({ action: "transfer_confirm", code: xcode, pin }); $("x-ok").disabled = false;
+    if (!ok) { if (d.again) xstep(false); return xsay(d.error || "Something went wrong. Try again.", "err"); }
+    store(stored().filter(t => t.code !== xcode)); showMine(); document.querySelector(".lookup-result")?.remove(); $("lmsg").textContent = "";
+    $("xform").reset(); xstep(false);
+    xsay("Done. The ticket is " + d.name + "'s now. " + (d.emailed ? "Their new QR code is on its way to " + d.email + "." : "The email to them didn't send. Ask them to open “Paid but lost your tickets?” here and type " + d.email + "."), "ok");
+  });
+
+  // A full reference shows the tickets here; with only the email (or half a reference) they're emailed instead.
+  const fullRef = r => /^ACT1-[A-Z0-9]{4,}-[A-Z0-9]{4,}$/.test(r);
+  const tidyRef = r => { r = String(r || "").toUpperCase().replace(/\s+/g, ""); if (r && !r.startsWith("ACT1-") && /^[A-Z0-9]{4,}-[A-Z0-9]{4,}$/.test(r)) r = "ACT1-" + r; return r; };
+  $("recover").addEventListener("submit", async e => {
+    e.preventDefault();
+    const m = $("rmsg"), email = $("remail").value.trim(), ref = tidyRef($("rref").value);
+    m.className = "msg";
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { m.className = "msg err"; m.textContent = "Enter the email you paid with."; $("remail").focus(); return; }
+    if (fullRef(ref)) { $("rref").value = ref; return recover(ref, email); }
+    $("rgo").disabled = true; m.textContent = "Sending…";
+    try {
+      const r = await fetch("/api/tickets", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "recover", email }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || "Couldn't send them. Try again.");
+      m.className = "msg ok";
+      m.textContent = (ref ? "That reference looks incomplete, so we used your email instead. " : "") + "If you bought tickets with " + email + ", we've just emailed them to you. Check Spam too. Nothing after a few minutes? Email noctranbo@gmail.com with your M-Pesa message.";
+    } catch (err) { m.className = "msg err"; m.textContent = err.message; }
+    finally { $("rgo").disabled = false; }
+  });
+  async function recover(ref, email) {
+    const m = $("rmsg"); m.className = "msg"; m.textContent = "Looking…";
+    try {
+      const q = "ref=" + encodeURIComponent(String(ref).trim().toUpperCase()) + "&email=" + encodeURIComponent(String(email).trim());
+      const r = await fetch("/api/tickets?" + q, { cache: "no-store" });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || "Not found.");
+      const have = new Set(stored().map(t => t.code));
+      if (!d.tickets.length) throw new Error("The tickets on this order were cancelled. Email noctranbo@gmail.com if that's wrong.");
+      const ty = c => (d.types && d.types[c]) || { tier: d.tier, tierName: d.tierName };
+      const add = d.tickets.filter(c => !have.has(c)).map(code => ({ code, tier: ty(code).tier, tierName: ty(code).tierName, name: d.name, test: d.test, at: Date.now() }));
+      store(add.concat(stored())); showMine(); mineAt = 0; refreshMine();
+      m.textContent = "Found " + d.tickets.length + " ticket" + (d.tickets.length > 1 ? "s" : "") + ". They're above now.";
+      return true;
+    } catch (err) { m.className = "msg err"; m.textContent = err.message; return false; }
+  }
+
+  // The link in the ticket email opens this page with ?ref=…&email=… and fills in "My tickets".
+  (async () => {
+    const u = new URL(location.href), ref = u.searchParams.get("ref"), email = u.searchParams.get("email");
+    if (!ref || !email) return;
+    history.replaceState(null, "", location.pathname);
+    const ok = await recover(ref, email);
+    if (!ok) { $("rref").value = ref; $("remail").value = email; $("recover").closest("details").open = true; }
+    $("mine").scrollIntoView({ behavior: "smooth", block: "start" });
+  })();
+
+
+  // ---------- Guess the lineup ----------
+  const GUESS = "noctra_guesses";
+  const myGuesses = () => { try { return JSON.parse(localStorage.getItem(GUESS) || "{}"); } catch { return {}; } };
+  let lineupSlot = null;
+  async function loadLineup() {
+    let d;
+    try { const r = await fetch("/api/lineup", { cache: "no-store" }); if (!r.ok) return; d = await r.json(); } catch { return; }
+    if (!d.on || !d.slots || !d.slots.length) { $("lineup").hidden = true; return; }
+    $("lineup").hidden = false; $("navlineup").hidden = false; $("heroguess").hidden = false; $("l-title").textContent = d.title || "Who's in the dark?"; $("l-text").textContent = d.text || "";
+    const box = $("lcards"), mine = myGuesses(); box.textContent = "";
+    d.slots.forEach(sl => {
+      const b = document.createElement("button"); b.type = "button"; b.className = "lcard" + (sl.revealed ? "" : " hid");
+      const sp = document.createElement("span"); sp.className = "spark"; sp.textContent = "✦"; sp.setAttribute("aria-hidden", "true"); b.appendChild(sp);
+      const cap = document.createElement("div"); cap.className = "cap";
+      const t = document.createElement("b"), sm = document.createElement("small");
+      if (sl.revealed) {
+        if (sl.img) { const im = document.createElement("img"); im.src = "/api/lineup?img=" + encodeURIComponent(sl.id) + "&v=" + (sl.v || 1); im.alt = sl.name; im.loading = "lazy"; b.appendChild(im); }
+        const sh = document.createElement("div"); sh.className = "shade"; b.appendChild(sh);
+        t.textContent = sl.name; sm.textContent = sl.label;
+        b.classList.add("out");
+        b.setAttribute("aria-label", sl.label + " is " + sl.name); b.tabIndex = -1; b.style.cursor = "default";
+      } else {
+        const q = document.createElement("div"); q.className = "q"; q.textContent = "?"; q.setAttribute("aria-hidden", "true"); b.appendChild(q);
+        t.textContent = sl.label; sm.textContent = sl.hint ? "Clue: " + sl.hint : "Tap to name them";
+        b.setAttribute("aria-label", sl.label + ": tap to guess who it is");
+        b.onclick = () => openGuess(sl);
+      }
+      if (sl.revealed) {
+        const tag = document.createElement("span"); tag.className = "outtag"; tag.textContent = "Out of the dark";
+        const rule = document.createElement("i"); rule.className = "rule"; rule.setAttribute("aria-hidden", "true");
+        cap.append(tag, t, rule, sm);
+        if (sl.winner) { const w = document.createElement("span"); w.className = "win"; w.textContent = "Walked in free · " + sl.winner; cap.appendChild(w); }
+      } else {
+        const tag = document.createElement("span"); tag.className = "outtag dark"; tag.textContent = "Still in the dark";
+        const rule = document.createElement("i"); rule.className = "rule"; rule.setAttribute("aria-hidden", "true");
+        cap.append(tag, t, rule, sm);
+      }
+      if (!sl.revealed && mine[sl.id]) { const m = document.createElement("span"); m.className = "mine"; m.textContent = "Locked in: " + mine[sl.id]; cap.appendChild(m); }
+      b.appendChild(cap); box.appendChild(b);
+    });
+  }
+  function openGuess(sl) {
+    lineupSlot = sl;
+    $("g-title").textContent = "Who's behind " + sl.label + "?";
+    $("g-hint").hidden = !sl.hint; $("g-hint").textContent = sl.hint ? "Clue: " + sl.hint : "";
+    $("g-guess").value = myGuesses()[sl.id] || "";
+    try { const me = JSON.parse(localStorage.getItem("noctra_guesser") || "{}"); if (me.name && !$("g-name").value) $("g-name").value = me.name; if (me.email && !$("g-email").value) $("g-email").value = me.email; } catch {}
+    $("g-msg").textContent = ""; $("g-msg").className = "msg"; $("g-go").disabled = false; $("g-go").hidden = false; $("g-close").textContent = "Not yet";
+    $("gdlg").showModal(); $("g-guess").focus();
+  }
+  $("g-close").onclick = () => $("gdlg").close();
+  $("gform").addEventListener("submit", async e => {
+    e.preventDefault(); const m = $("g-msg"); m.className = "msg err";
+    const guess = $("g-guess").value.trim(), name = $("g-name").value.trim(), email = $("g-email").value.trim();
+    if (guess.length < 2) { m.textContent = "Type the artist you think it is."; return; }
+    if (name.length < 2) { m.textContent = "Enter your name."; return; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { m.textContent = "Enter a valid email."; return; }
+    $("g-go").disabled = true; m.className = "msg"; m.textContent = "Sending…";
+    try {
+      const r = await fetch("/api/lineup", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "guess", slot: lineupSlot.id, guess, name, email, website: $("g-web").value }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || "Couldn't send it. Try again.");
+      const g = myGuesses(); g[lineupSlot.id] = guess; try { localStorage.setItem(GUESS, JSON.stringify(g)); localStorage.setItem("noctra_guesser", JSON.stringify({ name, email })); } catch {}
+      m.className = "msg ok";
+      m.textContent = (d.changed ? "Changed and locked in. " : "Locked in. If you're right, you're in the draw when this shadow steps out. ") + (d.emailed ? "Check your email for a copy. " : "") + "If you win, your free ticket comes to " + email + ".";
+      $("g-go").hidden = true; $("g-close").textContent = "Done";
+      loadLineup();
+    } catch (err) { m.className = "msg err"; m.textContent = err.message; $("g-go").disabled = false; }
+  });
+  loadLineup();
+  loadTiers();
+})();
+
+  // Phone: a bar at the bottom while the hero, the checkout form (or closed card) and My tickets are all off screen.
+  (() => {
+    const st = document.getElementById("stick"); if (!st || !("IntersectionObserver" in window)) return;
+    const seen = new Map();
+    const io = new IntersectionObserver(es => { es.forEach(e => seen.set(e.target, e.isIntersecting)); st.classList.toggle("off", [...seen.values()].some(Boolean)); });
+    st.classList.add("off"); st.hidden = false;
+    // While you look at the ticket cards the bar shows your order; it hides once the checkout form is on screen.
+    [document.querySelector(".hero"), document.getElementById("buyform"), document.getElementById("closed"), document.getElementById("mine")].forEach(el => el && io.observe(el));
+  })();
+
+  // A reload or refresh always starts at the top. Menu links scroll without putting #… in the address,
+  // and a link from an email (e.g. /act1/#lineup) still lands on its section once, then the #… is dropped.
+  (() => {
+    if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+    const go = el => el.scrollIntoView({ behavior: "smooth", block: "start" });
+    document.addEventListener("click", e => {
+      const a = e.target.closest('a[href^="#"]'); if (!a) return;
+      const el = document.getElementById(a.getAttribute("href").slice(1)); if (!el || el.hidden) return;
+      e.preventDefault(); go(el);
+    });
+    const id = decodeURIComponent(location.hash.slice(1));
+    if (location.hash) history.replaceState(null, "", location.pathname + location.search);
+    if (!id || id === "mine" && new URLSearchParams(location.search).get("ref")) { if (!id) scrollTo(0, 0); return; }
+    scrollTo(0, 0);
+    let tries = 0;
+    const land = () => {
+      const el = document.getElementById(id);
+      if (!el || el.hidden) { if (++tries < 30) setTimeout(land, 150); return; }
+      go(el); // content above can still load and push it down, so check again once it settles
+      setTimeout(() => { if (Math.abs(el.getBoundingClientRect().top - 16) > 40) go(el); }, 1000);
+    };
+    setTimeout(land, 250);
+  })();
+</script>
+</body>
+</html>

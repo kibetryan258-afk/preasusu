@@ -1,1 +1,31 @@
-# preasusu
+# NOCTRA
+
+Home page for the next event, Act 1 (`index.html`), Act 1 ticket site (`act1/`), staff pages (`act1/admin/`, `act1/door/`, `staff/`) and the API (`api/`), deployed on Vercel.
+
+The icons are `icon-*.png`. `img/` holds the old logo, which no page uses now. An older share image, `og.jpg`, is only in the Vercel deployment; no page uses it.
+
+## Vercel environment variables
+
+| Name | What it is |
+| --- | --- |
+| `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` | The Turso database `noctranbo` (`libsql://noctranbo-kibetryan258-afk.aws-eu-west-1.turso.io`) and a token for it. Holds tickets, ticket orders, crew passes, settings, the home page text and staff logins. If these aren't set, the Vercel integration's `NOCTRA_TURSO_DATABASE_URL` / `NOCTRA_TURSO_AUTH_TOKEN` are used. |
+| `PAYSTACK_SECRET_KEY` | Paystack secret key (`sk_live_…`). Checks payments and signs the webhook. |
+| `BREVO_API_KEY` | Brevo (brevo.com) emails tickets and crew passes, free up to 300 a day. Add and confirm the sending address under Brevo > Senders first. No website domain needed. |
+| `RESEND_API_KEY`, `RESEND_FROM` | Resend (resend.com), free up to 100 a day. `RESEND_FROM` like `NOCTRA <tickets@yourdomain>`: needs a domain you own, checked in Resend. |
+| `GMAIL_APP_PASSWORD` | App password for noctranbo@gmail.com, about 500 emails a day. |
+| `MAIL_FROM`, `GMAIL_USER`, `MAIL_ORDER`, `SITE_URL` | Optional: the sending address for Brevo and replies (default noctranbo@gmail.com); another Gmail account; the order services are tried in (default `brevo,resend,gmail`); another site address. |
+
+Every email tries the services that are set up, in order, and moves on to the next if one fails. The admin page shows them at the top (for example "Email: Brevo → Gmail"). With none set up, tickets are emailed from the buyer's browser with EmailJS, which is less reliable.
+
+Paystack webhook URL: `https://noctra-nbo.vercel.app/api/paystack-webhook`.
+
+## Tests
+
+`npm ci`, then `npm test`. The tests cover payments, ticket transfers and door check-in (`test/`). They use a throwaway database file and fake Paystack and email services, so they never touch the live ones.
+
+## Staff logins
+
+There is no master key: everyone logs in at `/staff/`. On a new database, `/staff/` shows **Create the first admin** until one login exists; do that straight after deploying. That admin then adds the rest of the crew in the admin page's Staff tab, ticking what each person can do. Adding someone sends them an invite email with a link to pick their own password (the link also shows on screen to send by WhatsApp; it works for 7 days, once). Anyone who forgets their password presses **Forgot password?** on `/staff/` and gets a reset link by email (works for 1 hour), or an admin presses **Send reset link** on their card. New people can also press **New? Ask to join** on `/staff/`: the request shows under **Asked to join** in the Staff tab (and people with Staff logins access get an email). **Approve** sends them the invite email; **Decline** removes the request. Nobody can log in until someone approves them. Every word on the home page, the countdown and which sections show are edited in the admin page's **Site** tab (needs **Main website** ticked). The old `ADMIN_KEY` variable is no longer used and can be deleted in Vercel.
+
+### Lineup photos on the NOCTRA background
+When you add a photo in Admin > Lineup, the admin page cuts the person out and puts them on the NOCTRA night background (red glow, stars). This runs in your browser; the photo isn't sent anywhere else. If no person is found, the photo gets a dark NOCTRA colour wash instead. Untick "Put new photos on the NOCTRA background" to upload photos as they are. The cut-out uses Google's MediaPipe selfie segmenter (Apache 2.0), kept in `act1/lib/mp/`.

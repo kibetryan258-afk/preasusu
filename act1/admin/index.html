@@ -1,0 +1,2178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>NOCTRA · Act 1 · Ticket admin</title>
+<meta name="theme-color" content="#14161C">
+<link rel="icon" type="image/png" href="/icon-256.png">
+<style>
+  :root { --night:#14161C; --coal:#1D2028; --coal2:#252933; --bone:#E7E2D9; --steel:#8C95A6; --red:#E5484D; --line:#3a3f4b; --green:#34c759; --amber:#d9a441; --blue:#6ea8fe; }
+  * { box-sizing:border-box; margin:0; }
+  html { background:var(--night); color:var(--bone); font-family:"Helvetica Neue", Arial, sans-serif; -webkit-text-size-adjust:100%; font-size:15px; }
+  .wrap { width:min(1100px, 100% - 28px); margin:0 auto; padding:22px 0 70px; }
+  header { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:18px; }
+  h1 { font-size:17px; letter-spacing:.2em; text-transform:uppercase; }
+  h1 span { color:var(--red); }
+  h2 { font-size:12px; letter-spacing:.16em; text-transform:uppercase; color:var(--steel); margin:26px 0 10px; font-weight:600; }
+  a { color:var(--bone); }
+  .links { display:flex; gap:14px; font-size:13px; color:var(--steel); align-items:center; }
+  .links a { color:var(--steel); }
+  .card { background:var(--coal); border:1px solid var(--line); border-radius:14px; padding:16px; }
+  label { display:block; font-size:11px; letter-spacing:.14em; text-transform:uppercase; color:var(--steel); margin-bottom:6px; }
+  input, select, textarea { width:100%; font:inherit; color:var(--bone); background:var(--night); border:1px solid var(--line); border-radius:10px; padding:11px 12px; }
+  input:focus, select:focus, textarea:focus { outline:none; border-color:var(--red); }
+  button { font:inherit; font-weight:700; font-size:13px; letter-spacing:.06em; text-transform:uppercase; border:0; border-radius:9px; padding:11px 14px; cursor:pointer; background:var(--red); color:#fff; white-space:nowrap; }
+  button.ghost { background:transparent; color:var(--bone); border:1px solid var(--line); }
+  button.sm { font-size:11px; padding:7px 10px; border-radius:7px; }
+  button:disabled { opacity:.5; cursor:default; }
+  .msg { font-size:14px; color:#ff8f92; margin-top:8px; min-height:1em; }
+  [hidden] { display:none !important; }
+  #login { max-width:420px; margin:60px auto; }
+  #login .row { margin-top:12px; display:flex; }
+  #login button { flex:1; padding:14px; }
+
+  .tabs { position:sticky; top:0; z-index:5; display:grid; grid-auto-flow:column; grid-auto-columns:1fr; gap:4px; padding:6px; margin:0 0 18px; background:rgba(20,22,28,.92); backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); border:1px solid var(--line); border-radius:13px; }
+  .tabs button { background:transparent; color:var(--steel); padding:11px 6px; border-radius:9px; display:flex; align-items:center; justify-content:center; gap:7px; }
+  .tabs button:hover { color:var(--bone); }
+  .tabs button[aria-selected="true"] { background:var(--coal2); color:var(--bone); box-shadow:inset 0 -2px 0 var(--red); }
+  .tabs i { font-style:normal; font-size:11px; letter-spacing:0; min-width:20px; padding:2px 6px; border-radius:99px; background:var(--night); color:var(--steel); }
+  .tabs i:empty { display:none; }
+  .tabs i.alert { background:var(--red); color:#fff; }
+  .tabs i.dot { min-width:0; width:8px; height:8px; padding:0; background:var(--amber); }
+  .pane > h2:first-child, .pane > .count:first-child { margin-top:0; }
+  .quick { display:flex; gap:10px; flex-wrap:wrap; margin-top:14px; }
+  .ovgrid { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  .ovgrid h2 { display:flex; justify-content:space-between; align-items:baseline; }
+  .ovgrid .more { color:var(--steel); font-size:11px; letter-spacing:.12em; }
+  .ovlist { padding:6px; display:grid; gap:2px; }
+  .ovlist .row { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:10px; border-radius:9px; font-size:14px; text-decoration:none; color:var(--bone); }
+  .ovlist a.row:hover { background:var(--coal2); }
+  .ovlist .row small { color:var(--steel); font-size:12px; display:block; margin-top:2px; }
+  .ovlist .row .r { text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
+  .ovlist .ok { color:var(--steel); font-size:14px; padding:12px 10px; }
+  .ovlist .bad b { color:#ff8f92; }
+  .kpis { display:grid; grid-template-columns:repeat(4, 1fr); gap:12px; }
+  .kpi b { display:block; font-size:26px; letter-spacing:.02em; margin-bottom:2px; font-variant-numeric:tabular-nums; }
+  .kpi span { font-size:12px; color:var(--steel); letter-spacing:.08em; text-transform:uppercase; }
+  .kpi small { display:block; color:var(--steel); font-size:12px; margin-top:4px; }
+  .tiers { display:grid; grid-template-columns:repeat(3, 1fr); gap:12px; margin-top:12px; }
+  .tier .top { display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
+  .tier b { font-size:15px; letter-spacing:.06em; text-transform:uppercase; }
+  .tier .n { font-variant-numeric:tabular-nums; color:var(--steel); font-size:13px; }
+  .bar { height:8px; background:var(--night); border-radius:99px; margin:10px 0 8px; overflow:hidden; }
+  .bar i { display:block; height:100%; background:var(--red); border-radius:99px; }
+  .tier .st { font-size:12px; color:var(--steel); }
+  .pill + .pill { margin-left:5px; }
+  .pill { display:inline-block; font-size:10px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; padding:3px 7px; border-radius:99px; border:1px solid currentColor; }
+  .p-live { color:var(--green); } .p-test { color:var(--amber); } .p-off { color:var(--red); }
+  .p-comp { color:var(--blue); } .p-prob { color:var(--red); } .p-void { color:var(--steel); }
+
+  .tools { display:grid; grid-template-columns:1fr 160px 170px auto auto auto; gap:10px; align-items:end; }
+  .orders { display:grid; gap:10px; }
+  .order { background:var(--coal); border:1px solid var(--line); border-radius:14px; padding:14px 16px; }
+  .order.problem { border-color:var(--red); background:#2a1719; }
+  .order .head { display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+  .order .who b { font-size:16px; }
+  .order .who div, .order .meta div { font-size:13px; color:var(--steel); margin-top:3px; overflow-wrap:anywhere; }
+  .order .meta { text-align:right; }
+  .order .meta b { font-size:16px; font-variant-numeric:tabular-nums; }
+  .order .warn { margin-top:10px; font-size:13px; color:#ffb3b5; }
+  .tix { display:grid; gap:6px; margin-top:12px; }
+  .tk { display:flex; align-items:center; gap:10px; flex-wrap:wrap; background:var(--coal2); border-radius:9px; padding:8px 10px; }
+  .tk code { font:700 14px ui-monospace, Menlo, Consolas, monospace; letter-spacing:.06em; min-width:118px; }
+  .tk .s { font-size:12px; color:var(--steel); flex:1; min-width:120px; }
+  .tk .s.in { color:var(--green); } .tk .s.vd { color:#ff8f92; }
+  .tk.voided code { text-decoration:line-through; color:var(--steel); }
+  .tk .acts { display:flex; gap:6px; }
+  .ofoot { display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; }
+  .empty { color:var(--steel); text-align:center; padding:30px; }
+  .count { font-size:13px; color:var(--steel); margin:12px 2px; }
+
+  dialog { margin:auto; max-height:calc(100% - 24px); overflow:auto; background:var(--coal); color:var(--bone); border:1px solid var(--line); border-radius:16px; padding:20px; width:min(460px, 100% - 24px); }
+  dialog::backdrop { background:rgba(0,0,0,.6); }
+  dialog h3 { font-size:15px; letter-spacing:.14em; text-transform:uppercase; margin-bottom:14px; }
+  /* Site tab: one card per part of the home page */
+  .sintro { background:var(--coal); border:1px solid var(--line); border-radius:14px; padding:14px 16px; margin-bottom:12px; font-size:14px; color:var(--steel); }
+  .sintro b { color:var(--bone); }
+  .sintro ol { margin:8px 0 6px; padding-left:20px; display:flex; flex-wrap:wrap; gap:4px 28px; color:var(--bone); }
+  .sintro p { font-size:13px; }
+  .sjobs { display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin:10px 0 12px; }
+  .sjobs button { text-transform:none; letter-spacing:0; font-size:14px; font-weight:600; text-align:left; padding:12px 14px; white-space:normal; }
+  .sjobs button:hover { border-color:var(--red); }
+  @media (max-width:700px) { .sjobs { grid-template-columns:1fr 1fr; } }
+  @media (max-width:340px) { .sjobs { grid-template-columns:1fr; } }
+  .evprev, .vprev { margin:12px 0 4px; border:1px dashed var(--line); border-radius:12px; padding:12px; background:var(--night); }
+  .ep-tag { font-size:10px; letter-spacing:.16em; text-transform:uppercase; color:var(--steel); margin-bottom:10px; }
+  .ep-in { display:flex; gap:16px; align-items:center; }
+  .ep-poster { width:110px; flex:none; aspect-ratio:4/5; border:1px solid var(--line); overflow:hidden; background:#0e1015; }
+  .ep-poster img { width:100%; height:100%; object-fit:cover; display:block; }
+  .ep-in.np .ep-poster { display:none; }
+  .ep-body { min-width:0; }
+  .ep-k { font-size:10px; letter-spacing:.2em; text-transform:uppercase; color:var(--red); }
+  .ep-n { font-size:26px; font-weight:800; line-height:1.1; margin-top:2px; }
+  .ep-w { font-size:13px; margin-top:4px; } .ep-w i { color:var(--red); font-style:normal; margin:0 6px; }
+  .ep-t { font-size:12px; color:var(--steel); margin-top:6px; line-height:1.45; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+  .ep-note, .ep-v { font-size:11px; color:var(--steel); margin-top:6px; border-left:2px solid var(--red); padding-left:8px; }
+  .ep-v b { color:var(--bone); }
+  .ep-b { display:inline-block; margin-top:8px; background:var(--bone); color:var(--night); font-size:11px; font-weight:700; padding:6px 10px; border-bottom:2px solid var(--red); }
+  .evprev.off { opacity:.4; }
+  .cdprev { font-size:13px; color:var(--steel); margin-top:14px; display:flex; flex-wrap:wrap; gap:6px 14px; }
+  .cdprev a { color:var(--bone); }
+  .smore { margin-top:14px; border-top:1px solid var(--line); padding-top:12px; }
+  .smore summary { cursor:pointer; font-size:13px; color:var(--steel); margin-bottom:10px; }
+  .vshow { display:grid; gap:8px; margin:8px 0; }
+  .vshow label { display:flex; gap:12px; align-items:flex-start; padding:12px 14px; border:1px solid var(--line); border-radius:12px; cursor:pointer; text-transform:none; letter-spacing:0; font-size:14px; color:var(--bone); margin:0; }
+  .vshow label:has(input:checked) { border-color:var(--red); background:rgba(229,72,77,.07); }
+  .vshow input { width:auto; margin-top:3px; accent-color:var(--red); }
+  .vshow small { display:block; color:var(--steel); font-size:12px; margin-top:2px; line-height:1.45; }
+  .vbox { border:1px solid var(--red); border-radius:12px; padding:12px 14px; font-size:13px; color:var(--steel); }
+  .vbox .vn { color:var(--bone); font-weight:800; font-size:17px; text-transform:uppercase; }
+  .vbox .vt { color:var(--bone); font-weight:700; } .vbox .vm { color:var(--red); font-weight:700; margin-top:4px; }
+  .vbox .vk { font-size:10px; letter-spacing:.2em; color:var(--red); text-transform:uppercase; }
+  .sgroup { background:var(--coal); border:1px solid var(--line); border-radius:14px; margin-bottom:10px; }
+  .sgroup[open] { border-color:var(--steel); }
+  .sgroup.changed { border-color:var(--amber); }
+  .sgroup summary { list-style:none; display:flex; align-items:center; gap:14px; padding:14px 16px; cursor:pointer; }
+  .sgroup summary::-webkit-details-marker { display:none; }
+  .sg-n { flex:none; width:30px; height:30px; border-radius:50%; display:grid; place-items:center; background:var(--night); color:var(--steel); font-weight:800; font-size:13px; }
+  .sgroup[open] .sg-n { background:var(--red); color:#fff; }
+  .sg-t { flex:1; min-width:0; }
+  .sg-t b { display:block; font-size:16px; }
+  .sg-t small { display:block; color:var(--steel); font-size:13px; margin-top:2px; }
+  .sg-state { font-size:11px; letter-spacing:.1em; text-transform:uppercase; font-weight:700; white-space:nowrap; }
+  .sg-state.off { color:var(--steel); } .sg-state.on { color:var(--green); } .sg-state.closed { color:#ff8f92; } .sg-state.edit { color:var(--amber); }
+  .sg-chev { width:9px; height:9px; border-right:2px solid var(--steel); border-bottom:2px solid var(--steel); transform:rotate(45deg); margin:0 4px 4px; transition:transform .2s; flex:none; }
+  .sgroup[open] .sg-chev { transform:rotate(225deg); margin-bottom:-4px; }
+  .sg-body { padding:2px 16px 16px 60px; display:grid; gap:14px; }
+  .sg-body .hint { margin-top:6px; }
+  .sg-sub { font-size:12px; letter-spacing:.12em; text-transform:uppercase; color:var(--bone); margin-top:6px; }
+  .sg-view { font-size:13px; color:var(--steel); justify-self:start; }
+  .grid3 { display:grid; grid-template-columns:repeat(3, 1fr); gap:12px; }
+  .sw-row { display:flex; align-items:center; gap:10px; text-transform:none; letter-spacing:0; font-size:15px; color:var(--bone); background:var(--night); border:1px solid var(--line); border-radius:10px; padding:12px 14px; margin:0; cursor:pointer; }
+  .sw-row input { width:20px; height:20px; accent-color:var(--green); flex:none; }
+  .sw-row.danger input { accent-color:var(--red); }
+  .sbar { position:sticky; bottom:10px; z-index:4; display:flex; flex-wrap:wrap; align-items:center; gap:10px 14px; margin-top:14px; padding:12px 14px; background:rgba(29,32,40,.96); border:1px solid var(--line); border-radius:14px; box-shadow:0 10px 30px rgba(0,0,0,.45); }
+  .sbar > div:first-child { flex:1; min-width:180px; font-size:14px; }
+  .sbar .info { font-size:12px; color:var(--steel); margin-top:2px; }
+  .sbar.dirty { border-color:var(--amber); }
+  .sbar.dirty #st-dirty { color:var(--amber); }
+  .sbar .msg { flex-basis:100%; margin:0; min-height:0; }
+  .sbar .msg:empty { display:none; }
+  .ghostlink { font-size:13px; color:var(--steel); }
+  #st-save:disabled { opacity:.45; cursor:default; }
+  @media (max-width:640px) { .sbar { bottom:6px; padding:10px 12px; } .sbar > div:first-child { flex-basis:100%; } .sbar .info { display:none; } .sbar button { flex:1; padding:13px; } .sg-body .grid2 { grid-template-columns:1fr; } .sg-body { padding-left:16px; } .grid3 { grid-template-columns:1fr; } .sgroup summary { flex-wrap:wrap; row-gap:4px; } .sg-state { order:5; flex-basis:100%; padding-left:44px; } .sg-state:empty { display:none; } .ghostlink { display:none; } }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .full { grid-column:1 / -1; }
+  .joinh { font-size:15px; letter-spacing:.06em; text-transform:uppercase; margin:6px 0 4px; }
+  .joinh span { color:var(--amber, #d9a441); }
+  .order.ask { border-color:rgba(217,164,65,.55); }
+  .pickbar { display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin:6px 0 10px; padding:10px 14px; border:1px solid var(--line); border-radius:12px; background:rgba(255,255,255,.02); }
+  .pickbar .pickall { display:flex; align-items:center; gap:8px; margin:0; text-transform:none; letter-spacing:0; font-size:14px; color:var(--bone); cursor:pointer; }
+  .pickbar input, .order .pick input { width:18px; height:18px; accent-color:var(--red); }
+  .pickbar .linkish { background:none; border:0; padding:0; color:var(--bone); font:inherit; font-size:13px; text-decoration:underline; text-underline-offset:3px; cursor:pointer; letter-spacing:0; text-transform:none; font-weight:500; }
+  .pickbar .pk-n { color:var(--steel); font-size:13px; flex:1; }
+  .order .pick { display:inline-flex; align-items:center; margin:0 10px 0 0; vertical-align:-3px; cursor:pointer; }
+  .order.picked { border-color:var(--red); }
+  .sentpill { color:#7ee2a0; }
+  .lu-list { display:grid; gap:12px; margin:14px 0; }
+  .lu-card { display:grid; grid-template-columns:120px 1fr; gap:16px; background:var(--coal); border:1px solid var(--line); border-radius:14px; padding:14px; }
+  .lu-card.rev { border-color:rgba(201,164,92,.6); }
+  .lu-photo { aspect-ratio:3/4; border-radius:12px; overflow:hidden; border:1px solid var(--line); background:radial-gradient(80% 55% at 50% 22%, rgba(229,72,77,.28), transparent 70%), linear-gradient(180deg, #232733, #14161C); display:flex; align-items:center; justify-content:center; font-size:44px; font-weight:900; color:#E7E2D9; text-shadow:0 0 20px rgba(229,72,77,.75); position:relative; }
+  .lu-photo img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+  .lu-pbtns { display:flex; gap:6px; margin-top:6px; flex-wrap:wrap; }
+  .lu-pbtns button, .lu-pbtns label.btn { font-size:11px; padding:6px 8px; }
+  .lu-card .grid2 { margin-top:0; }
+  .lu-card .sw-row { padding:9px 12px; font-size:14px; }
+  .lu-stats { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:10px; font-size:13px; color:var(--steel); }
+  .lu-stats select { width:auto; padding:7px 10px; font-size:13px; }
+  .lu-win { color:#7ee2a0; font-size:13px; margin-top:8px; }
+  .lu-bar { position:sticky; bottom:10px; }
+  .btnlink { display:inline-flex; align-items:center; text-decoration:none; font-size:13px; padding:10px 14px; border:1px solid var(--line); border-radius:10px; }
+  .lu-table { max-height:55vh; overflow:auto; border:1px solid var(--line); border-radius:10px; }
+  .lu-table table { width:100%; border-collapse:collapse; font-size:13px; }
+  .lu-table th, .lu-table td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); }
+  .lu-table td.ok { color:#7ee2a0; font-weight:700; }
+  @media (max-width:640px) { .lu-card { grid-template-columns:90px 1fr; gap:10px; } }
+  .stafftools { display:flex; gap:10px; flex-wrap:wrap; margin-top:14px; }
+  .ta-row { display:grid; grid-template-columns:auto 1fr 150px; gap:4px 12px; align-items:center; padding:10px 2px; border-bottom:1px solid var(--line); }
+  .ta-row > input[type=checkbox] { width:20px; height:20px; margin:0; accent-color:var(--red); }
+  .ta-row label { margin:0; font-size:14px; letter-spacing:0; text-transform:none; color:var(--bone); overflow-wrap:anywhere; } .ta-row label small { display:block; font-size:12px; color:var(--steel); }
+  .ta-row .ta-st { grid-column:2 / -1; font-size:12px; color:var(--steel); } .ta-row .ta-st:empty { display:none; } .ta-st.ok { color:#7ee2a0 !important; } .ta-st.err { color:#ff8f92 !important; }
+  .ck { padding:10px 2px; border-bottom:1px solid var(--line); font-size:14px; } .ck b { display:block; } .ck span { font-size:13px; color:var(--steel); } .ck ul { margin:6px 0 0; padding-left:18px; font-size:13px; overflow-wrap:anywhere; }
+  .ck b::before { content:"✓ "; color:#7ee2a0; } .ck.warn b::before { content:"! "; color:#f1cf86; } .ck.bad b::before { content:"✕ "; color:#ff8f92; }
+  .drow { display:flex; gap:10px; margin-top:16px; justify-content:flex-end; flex-wrap:wrap; }
+  .codes { font:700 16px ui-monospace, Menlo, Consolas, monospace; letter-spacing:.08em; background:var(--night); border-radius:10px; padding:12px; margin-top:10px; white-space:pre-wrap; }
+  #toast { position:fixed; left:50%; bottom:22px; transform:translateX(-50%); background:var(--bone); color:var(--night); font-weight:600; font-size:14px; padding:11px 16px; border-radius:10px; box-shadow:0 8px 30px rgba(0,0,0,.4); z-index:9; max-width:calc(100% - 30px); }
+
+  .sett { display:grid; gap:10px; }
+  .srow { display:grid; grid-template-columns:130px 1fr 1fr 1.4fr auto; gap:10px; align-items:end; background:var(--coal2); border-radius:10px; padding:10px 12px; }
+  .srow > * { min-width:0; }
+  .sethead { display:flex; gap:14px; align-items:flex-start; justify-content:space-between; margin-bottom:12px; }
+  .sethead .count { margin:0; max-width:620px; }
+  .srow .xtra { grid-column:1 / -1; display:grid; grid-template-columns:1fr 2fr auto; gap:10px; align-items:end; border-top:1px solid var(--line); padding-top:10px; }
+  .srow .xtra > * { min-width:0; }
+  .srow .tag { display:inline-block; font-size:10px; letter-spacing:.12em; padding:2px 6px; border-radius:5px; background:var(--night); color:var(--blue); margin-left:6px; vertical-align:2px; }
+  .srow.off .nm b { color:var(--steel); }
+  .nfy { margin-top:16px; padding:14px; border:1px dashed var(--line); border-radius:12px; }
+  .nfy-row { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; } .nfy-row button { flex:1 1 auto; }
+  .mkrow { display:flex; gap:8px; align-items:center; flex-wrap:wrap; } .mkrow input { flex:1; min-width:200px; } .mkrow .count { flex:1; }
+  .mkgrid { display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:10px; margin-top:10px; }
+  a.btnlink.sm { font-size:11px; padding:7px 10px; border-radius:7px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--bone); }
+  .mkbig { font-size:26px; font-weight:900; font-variant-numeric:tabular-nums; color:var(--bone); }
+  .order.mktop { border-color:var(--red); background:linear-gradient(160deg, rgba(229,72,77,.14), var(--coal) 60%); }
+  .mkrank { display:inline-block; min-width:34px; font-weight:900; color:var(--red); }
+  .hint { font-size:12px; color:var(--steel); line-height:1.5; margin-top:12px; }
+  .pst { display:flex; gap:16px; align-items:flex-start; margin-top:6px; }
+  .pst-img { width:150px; flex:none; aspect-ratio:4/5; border:1px solid var(--line); border-radius:10px; overflow:hidden; background:#0e1015; display:grid; place-items:center; }
+  .pst-img img { width:100%; height:100%; object-fit:cover; display:block; }
+  .pst-img span { font-size:11px; color:var(--steel); text-align:center; padding:10px; line-height:1.4; }
+  .pst-side { display:flex; flex-direction:column; align-items:flex-start; gap:8px; min-width:0; }
+  .pst-side .hint { margin-top:2px; }
+  .pst-link { margin-top:12px; } .pst-link summary { cursor:pointer; font-size:12px; color:var(--steel); } .pst-link input { margin-top:8px; }
+  .lbl { display:block; font-size:11px; letter-spacing:.14em; text-transform:uppercase; color:var(--steel); }
+  .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
+  @media (max-width:520px) { .pst-img { width:110px; } }
+  button.danger { color:#ff8f92; border-color:#5a2a2d; }
+  .srow input { min-width:0; }
+  .srow .nm b { display:block; font-size:14px; letter-spacing:.06em; text-transform:uppercase; }
+  .srow .nm small { color:var(--steel); font-size:12px; }
+  .onsw { display:flex; align-items:center; gap:8px; font-size:12px; color:var(--steel); text-transform:uppercase; letter-spacing:.1em; white-space:nowrap; padding-bottom:10px; }
+  .onsw input { width:20px; height:20px; accent-color:var(--red); }
+  .lucky { border:1px solid var(--line, #3a3f4b); border-radius:14px; padding:16px 18px; margin:14px 0; }
+  .lucky > b { letter-spacing:.14em; text-transform:uppercase; font-size:13px; }
+  .lucky .hint { margin:6px 0 12px; }
+  .lrow { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-bottom:10px; }
+  .lrow input { width:120px; }
+  .lrow select { width:auto; min-width:200px; }
+  .lrow span { font-size:13px; color:#8C95A6; }
+  .sfoot { display:flex; gap:12px; align-items:end; flex-wrap:wrap; margin-top:12px; }
+  .sfoot > div { width:170px; }
+  .sfoot .info { flex:1; font-size:13px; color:var(--steel); min-width:180px; padding-bottom:10px; }
+  fieldset.perms { border:1px solid var(--line); border-radius:10px; padding:10px 12px 12px; margin:0; }
+  fieldset.perms legend { font-size:11px; letter-spacing:.14em; text-transform:uppercase; color:var(--steel); padding:0 6px; }
+  #f-perms { display:grid; grid-template-columns:1fr 1fr; gap:6px 12px; }
+  #f-perms label { display:flex; gap:8px; align-items:center; font-size:14px; letter-spacing:0; text-transform:none; color:var(--bone); margin:0; cursor:pointer; }
+  #f-perms input { width:18px; height:18px; accent-color:var(--red); flex:none; }
+  .permpills { display:flex; flex-wrap:wrap; gap:5px; margin-top:6px; }
+  .permpills .pill { color:var(--steel); margin:0 !important; }
+  .crewtools { display:flex; gap:10px; align-items:end; }
+  .crewtools > div { flex:1; }
+  .p-crew { color:var(--blue); }
+  .qrbig { display:block; width:240px; height:240px; margin:6px auto 10px; background:#fff; border-radius:10px; }
+  @media (max-width:820px) {
+    .srow { grid-template-columns:1fr 1fr; }
+    .srow .nm, .srow > div:nth-child(4) { grid-column:1 / -1; }
+    .srow .xtra { grid-template-columns:1fr; }
+    .sethead { flex-direction:column; }
+    .onsw { padding-bottom:0; }
+    .kpis { grid-template-columns:repeat(2, 1fr); }
+    .kpi b { font-size:21px; white-space:nowrap; }
+    .tiers { grid-template-columns:1fr; }
+    .ovgrid { grid-template-columns:1fr; }
+    .tabs button { font-size:10.5px; letter-spacing:.02em; padding:10px 1px; gap:3px; min-width:0; }
+    .tabs i { min-width:16px; padding:1px 5px; font-size:10px; }
+    .tools { grid-template-columns:1fr 1fr; }
+    .tools .q { grid-column:1 / -1; }
+    .order .meta { text-align:left; }
+  }
+  /* Phones: tabs scroll sideways instead of squeezing, order cards stack, buttons wrap, the save bar stays in reach. */
+  @media (max-width:640px) {
+    header { gap:10px; margin-bottom:14px; }
+    header h1 { font-size:15px; letter-spacing:.16em; }
+    .links { flex-wrap:wrap; gap:8px 14px; font-size:12px; width:100%; }
+    .links a { white-space:nowrap; }
+    #mode { flex-basis:100%; display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+    #mode > * { margin-left:0 !important; }
+    #mode button.sm { padding:4px 9px; font-size:10px; }
+    /* Every tab in view at once: a grid of 4 per row, each count as a small badge in the corner. */
+    .tabs { display:grid; grid-auto-flow:row; grid-template-columns:repeat(4, 1fr); gap:6px 3px; padding:8px 4px 4px; margin-left:-4px; margin-right:-4px; }
+    .tabs button { position:relative; font-size:10.5px; letter-spacing:.03em; padding:11px 2px; min-width:0; overflow:visible; }
+    .tabs button[hidden] { display:none; }
+    .tabs i { position:absolute; top:-6px; right:-2px; min-width:15px; padding:1px 4px; font-size:9px; line-height:12px; display:inline-block; border:1px solid var(--line); }
+    .mkrow button { flex:1 1 100%; }
+    .tabs i:empty { display:none; }
+    .order { padding:13px 12px; min-width:0; }
+    .order .head { flex-direction:column; gap:8px; }
+    .order .meta { display:flex; flex-wrap:wrap; gap:2px 12px; align-items:baseline; }
+    .order .meta b { flex-basis:100%; font-size:18px; }
+    .order .meta div { margin-top:0; }
+    .tk { padding:10px; gap:6px 10px; }
+    .tk code { min-width:0; }
+    .tk .acts { flex-wrap:wrap; width:100%; }
+    .tk .acts button { flex:1 1 auto; padding:10px 8px; }
+    .ofoot { display:flex; flex-wrap:wrap; gap:6px; }
+    .ofoot button { flex:1 1 auto; }
+    .lucky { padding:14px 12px; }
+    .lrow { display:grid; grid-template-columns:78px 1fr auto; gap:8px; padding:10px 0; border-top:1px solid var(--line); margin:0; }
+    .lrow span { display:none; }
+    .lrow input, .lrow select { width:100%; min-width:0; }
+    .lrow button { padding:10px; font-size:0; width:42px; }
+    .lrow button::before { content:"✕"; font-size:14px; }
+    #luckyadd { width:100%; margin-top:6px; }
+    .sfoot { position:sticky; bottom:0; z-index:4; gap:8px; margin:12px -14px -14px; padding:10px 14px calc(10px + env(safe-area-inset-bottom)); background:rgba(29,32,40,.97); border-top:1px solid var(--line); border-radius:0 0 14px 14px; }
+    .sfoot > div:first-child { width:100%; display:flex; align-items:center; gap:10px; }
+    .sfoot > div:first-child label { flex:1; margin:0; }
+    .sfoot > div:first-child input { width:96px; padding:9px 12px; }
+    .sfoot .info { display:none; }
+    .sfoot button { flex:1; padding:12px 8px; }
+    dialog { width:calc(100vw - 20px); max-width:none; margin:auto; }
+    dialog .grid2 { grid-template-columns:1fr; }
+    dialog .drow { flex-wrap:wrap; }
+    dialog .drow button { flex:1 1 auto; }
+  }
+  @media (max-width:360px) {
+    .tabs { gap:2px; padding:3px; }
+    .tabs button { font-size:9.5px; letter-spacing:0; padding:10px 1px; }
+    .tabs i:not(.alert):not(.dot) { display:none; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>NOCTRA <span>Act 1</span> · Tickets</h1>
+    <div class="links" id="links" hidden><span id="mode"></span><a href="/">Main site</a><a href="/act1/door/" id="go-door">Door</a><a href="/act1/" target="_blank" rel="noopener">Ticket page</a><a href="#" id="out">Log out</a></div>
+  </header>
+
+  <div class="card" id="login" hidden>
+    <p class="count" style="margin-top:0">Log in with your staff account to use the admin page.</p>
+    <div class="row"><a href="/staff/?next=/act1/admin/" id="golog" style="flex:1;text-align:center;text-decoration:none;font-weight:700;font-size:13px;letter-spacing:.06em;text-transform:uppercase;background:var(--red);color:#fff;border-radius:9px;padding:14px">Log in</a></div>
+    <p class="msg" id="lmsg"></p>
+  </div>
+
+  <nav class="tabs" id="tabs" role="tablist" aria-label="Admin sections" hidden>
+    <button type="button" role="tab" data-tab="overview">Overview</button>
+    <button type="button" role="tab" data-tab="orders">Orders <i id="b-orders"></i></button>
+    <button type="button" role="tab" data-tab="crew">Crew <i id="b-crew"></i></button>
+    <button type="button" role="tab" data-tab="settings">Settings <i id="b-settings"></i></button>
+    <button type="button" role="tab" data-tab="site">Site <i id="b-site"></i></button>
+    <button type="button" role="tab" data-tab="lineup">Lineup <i id="b-lineup"></i></button>
+    <button type="button" role="tab" data-tab="marketers">Marketers <i id="b-mk"></i></button>
+    <button type="button" role="tab" data-tab="staff">Staff <i id="b-staff"></i></button>
+  </nav>
+
+  <main id="app" hidden>
+   <section class="pane" data-pane="overview" role="tabpanel">
+    <div class="kpis">
+      <div class="card kpi"><b id="k-rev">–</b><span>Revenue</span><small id="k-rev2"></small></div>
+      <div class="card kpi"><b id="k-sold">–</b><span>Tickets out</span><small id="k-sold2"></small></div>
+      <div class="card kpi"><b id="k-in">–</b><span>Inside</span><small id="k-in2"></small></div>
+      <div class="card kpi"><b id="k-orders">–</b><span>Orders</span><small id="k-orders2"></small></div>
+    </div>
+    <div class="tiers" id="tiers"></div>
+    <div class="quick">
+      <button type="button" data-do="addcomp">+ Guest ticket</button>
+      <button type="button" class="ghost" data-do="addcrew">+ Crew pass</button>
+      <button type="button" class="ghost" data-do="csv">Export CSV</button>
+      <button type="button" class="ghost" data-do="printtags">Print crew tags</button>
+    </div>
+    <div class="ovgrid">
+      <div>
+        <h2>Needs attention</h2>
+        <div class="card ovlist" id="attn"></div>
+      </div>
+      <div>
+        <h2>Latest orders <a href="#orders" class="more">See all</a></h2>
+        <div class="card ovlist" id="latest"></div>
+      </div>
+    </div>
+   </section>
+
+   <section class="pane" data-pane="settings" role="tabpanel" hidden>
+    <div class="sethead">
+      <p class="count">Prices, how many of each type to sell, when each type stops, and the total for the whole event. Changes apply to the ticket page as soon as you save.</p>
+      <button type="button" id="addtype">+ New ticket type</button>
+    </div>
+    <form class="card" id="setform" novalidate>
+      <div class="sett" id="setrows"></div>
+      <div class="lucky">
+        <b>✦ Lucky customers</b>
+        <p class="hint" id="s-luckyinfo"></p>
+        <div id="luckyrows"></div>
+        <button type="button" class="ghost sm" id="luckyadd">+ Add a lucky number</button>
+      </div>
+      <div class="sfoot">
+        <div><label for="s-total">Event total (all types)</label><input id="s-total" type="number" min="1" max="100000" step="1" required></div>
+        <div class="info" id="s-info"></div>
+        <button type="button" class="ghost" id="s-undo">Undo changes</button>
+        <button type="submit" id="s-save">Save settings</button>
+      </div>
+      <p class="msg" id="smsg"></p>
+    </form>
+   </section>
+
+   <section class="pane" data-pane="site" role="tabpanel" hidden>
+        <form id="siteform" novalidate>
+      <div class="sintro">
+        <b>What do you want to change?</b>
+        <div class="sjobs">
+          <button type="button" class="ghost" data-job="event" data-focus="pst-up">🖼 Change the poster</button>
+          <button type="button" class="ghost" data-job="venue" data-focus="sf-venueName">📍 Add or change the venue</button>
+          <button type="button" class="ghost" data-job="event" data-focus="sf-eventDate">📅 Event name, date or text</button>
+          <button type="button" class="ghost" data-job="sales" data-focus="st-closed">🎟 Open or close ticket sales</button>
+          <button type="button" class="ghost" data-job="top" data-focus="st-to">⏳ Countdown and doors open</button>
+          <button type="button" class="ghost" data-job="story" data-focus="sf-storyTitle">✍️ Other words on the site</button>
+        </div>
+        <p>Change the boxes, then press <b>Save</b> at the bottom. The site updates within a minute. Nothing changes until you save (poster uploads save on their own).</p>
+      </div>
+      <details class="sgroup" data-g="event" open>
+        <summary><span class="sg-n">1</span><span class="sg-t"><b>The next event</b><small>Name, date, words, button and poster, just under the countdown</small></span><span class="sg-state"></span><span class="sg-chev" aria-hidden="true"></span></summary>
+        <div class="sg-body">
+        <label class="sw-row"><input type="checkbox" data-sw="showEvent"> <span>Show this section on the home page</span></label>
+        <div class="evprev" aria-hidden="true">
+          <div class="ep-tag">Preview: how it looks on the home page</div>
+          <div class="ep-in">
+            <div class="ep-poster"><img id="ep-img" alt=""></div>
+            <div class="ep-body">
+              <div class="ep-k" id="ep-k"></div><div class="ep-n" id="ep-n"></div>
+              <div class="ep-w"><span id="ep-d"></span><i>·</i><span id="ep-p"></span></div>
+              <div class="ep-t" id="ep-t"></div>
+              <div class="ep-v" id="ep-v"></div><div class="ep-note" id="ep-note"></div>
+              <span class="ep-b" id="ep-b"></span>
+            </div>
+          </div>
+        </div>
+        <p class="sg-sub">Name and date</p>
+        <div class="grid2">
+          <div><label for="sf-eventName">Event name</label><input id="sf-eventName" data-k="eventName" maxlength="40" placeholder="Act 1"><p class="hint">Also used in the menu and in “Night 20 of 137 until Act 1”.</p></div>
+          <div><label for="sf-eventDate">Date, as people should read it</label><input id="sf-eventDate" data-k="eventDate" maxlength="60" placeholder="Saturday 17 April 2027"></div>
+          <div><label for="sf-eventPlace">City or area</label><input id="sf-eventPlace" data-k="eventPlace" maxlength="60" placeholder="Nairobi"><p class="hint">Just the city. The exact venue goes in part 2, Venue.</p></div>
+        </div>
+        <p class="sg-sub">Poster</p>
+        <div class="grid2">
+          <div class="full">
+            <div class="pst">
+              <div class="pst-img"><img id="pst-img" alt=""><span id="pst-none">No poster: the home page shows the event without one</span></div>
+              <div class="pst-side">
+                <input type="file" id="pst-file" accept="image/jpeg,image/png,image/webp" hidden>
+                <button type="button" id="pst-up">Upload new poster</button>
+                <button type="button" class="ghost sm" id="pst-orig">Use the original poster</button>
+                <button type="button" class="ghost sm danger" id="pst-off">Show no poster</button>
+                <p class="hint" id="pst-msg">Upload a JPEG, PNG or WebP. It goes on the home page straight away (within a minute). Tall pictures (4:5, like 1080×1350) look best.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+        <p class="sg-sub">Words</p>
+        <div class="grid2">
+          <div class="full"><label for="sf-eventText">About the event</label><textarea id="sf-eventText" data-k="eventText" maxlength="700" rows="3"></textarea><p class="hint">Each new line becomes its own paragraph. Write <b>{price}</b> and the page fills in your cheapest ticket on sale, so it is always right.</p></div>
+          <div class="full"><label for="sf-eventNote">Small note under the text</label><input id="sf-eventNote" data-k="eventNote" maxlength="200"><p class="hint">Hidden by itself once the venue is shown to everyone (the venue takes its place).</p></div>
+          <div><label for="sf-eventButton">Button text</label><input id="sf-eventButton" data-k="eventButton" maxlength="30" placeholder="Get tickets"></div>
+        </div>
+        <details class="smore"><summary>More options (you rarely need these)</summary>
+        <div class="grid2">
+          <div><label for="sf-eventKicker">Small red line above the name</label><input id="sf-eventKicker" data-k="eventKicker" maxlength="40"></div>
+          <div class="full"><label for="sf-eventLink">Where the button and poster go</label><input id="sf-eventLink" data-k="eventLink" maxlength="200" inputmode="url" placeholder="https://… or /page/"><p class="hint">/act1/ is the ticket page. Leave it unless tickets are sold somewhere else.</p></div>
+          <div class="full"><label for="sf-posterImage">Poster picture link</label><input id="sf-posterImage" data-k="posterImage" maxlength="300" inputmode="url" placeholder="https://… or /page/"><p class="hint">Filled in for you when you upload. Or paste a picture link here and press Save.</p></div>
+          <div class="full"><label for="sf-posterAlt">Describe the poster in words</label><input id="sf-posterAlt" data-k="posterAlt" maxlength="200"><p class="hint">For people who can&#x27;t see pictures (screen readers).</p></div>
+        </div>
+        </details>
+        <a class="sg-view" href="/#act1" target="_blank" rel="noopener">See this part on the home page ↗</a>
+        </div>
+      </details>
+      <details class="sgroup" data-g="venue">
+        <summary><span class="sg-n">2</span><span class="sg-t"><b>Venue</b><small>Where the event is, and who can see it</small></span><span class="sg-state"></span><span class="sg-chev" aria-hidden="true"></span></summary>
+        <div class="sg-body">
+        <div class="grid2">
+          <div><label for="sf-venueName">Venue name</label><input id="sf-venueName" data-k="venueName" maxlength="80" placeholder="e.g. The Alchemist"></div>
+          <div><label for="sf-venueTime">Time</label><input id="sf-venueTime" data-k="venueTime" maxlength="60" placeholder="e.g. Doors open 8 PM till late"></div>
+          <div class="full"><label for="sf-venueAddress">Address or area</label><input id="sf-venueAddress" data-k="venueAddress" maxlength="160" placeholder="e.g. Parklands Road, Westlands, Nairobi"></div>
+          <div class="full"><label for="sf-venueMap">Google Maps link (optional)</label><input id="sf-venueMap" data-k="venueMap" maxlength="300" inputmode="url" placeholder="https://maps.app.goo.gl/…"><p class="hint">In Google Maps, find the place, press Share, copy the link and paste it here. People get an “Open in Maps” button.</p></div>
+          <div class="full"><label for="sf-venueNote">Anything else (optional)</label><input id="sf-venueNote" data-k="venueNote" maxlength="200" placeholder="e.g. Parking at the back. Bring your ID."></div>
+        </div>
+        <p class="sg-sub">Who can see the venue?</p>
+        <input type="hidden" id="sf-venueShow" data-k="venueShow">
+        <div class="vshow" role="radiogroup" aria-label="Who can see the venue">
+          <label><input type="radio" name="vshow" value="hidden"><span><b>Nobody yet</b><small>Keep it secret. The site says the venue is announced to ticket holders first.</small></span></label>
+          <label><input type="radio" name="vshow" value="holders"><span><b>Only people with tickets</b><small>Shows in “My tickets” on the ticket page and in new ticket emails. Not on the home page.</small></span></label>
+          <label><input type="radio" name="vshow" value="everyone"><span><b>Everyone</b><small>Also on the home page and at the top of the ticket page.</small></span></label>
+        </div>
+        <div class="vprev" id="vprev" hidden><div class="ep-tag">Preview</div><div id="vprev-in"></div></div>
+        <a class="sg-view" href="/act1/#mine" target="_blank" rel="noopener">See the ticket page ↗</a>
+        </div>
+      </details>
+      <details class="sgroup" data-g="sales">
+        <summary><span class="sg-n">3</span><span class="sg-t"><b>Ticket sales: open or closed</b><small>Stops or starts payments on the ticket page</small></span><span class="sg-state"></span><span class="sg-chev" aria-hidden="true"></span></summary>
+        <div class="sg-body">
+        <label class="sw-row danger"><input type="checkbox" id="st-closed"> <span>Close ticket sales</span></label>
+        <p class="hint">Closing stops new payments straight away. People already paying still get their tickets, and the door scanner and “find my tickets” keep working.</p>
+        <div class="grid2"><div class="full"><label for="st-closedmsg">Message on the ticket page while sales are closed</label><input id="st-closedmsg" maxlength="200"></div></div>
+        <p class="sg-sub">Common questions on the ticket page</p>
+        <div class="grid2"><div class="full"><label for="sf-faq">Questions and answers</label><textarea id="sf-faq" data-k="faq" maxlength="2500" rows="11"></textarea><p class="hint">One per line: the question, a question mark, then the answer. For example: <b>Is there parking? Yes, it's free.</b> Empty it to hide this part.</p></div></div>
+        <div class="nfy" id="nfy">
+          <b id="nfy-n">Nobody has asked yet</b>
+          <p class="hint" style="margin-top:4px">While sales are closed, the ticket page has a “Tell me when tickets open” box. Once you open sales, one press emails everyone who asked there and everyone on the home page newsletter. Someone on both gets one email, and nobody gets it twice.</p>
+          <div class="nfy-row"><button type="button" id="nfy-send">Email them: tickets are open</button><button type="button" class="ghost" id="nfy-copy">Copy emails</button></div>
+          <p class="hint" id="nfy-msg" role="status"></p>
+        </div>
+        <a class="sg-view" href="/act1/" target="_blank" rel="noopener">See the ticket page ↗</a>
+        </div>
+      </details>
+      <details class="sgroup" data-g="top">
+        <summary><span class="sg-n">4</span><span class="sg-t"><b>Countdown and doors open</b><small>Headline, countdown, and what shows when it hits zero and after the event</small></span><span class="sg-state"></span><span class="sg-chev" aria-hidden="true"></span></summary>
+        <div class="sg-body">
+        <div class="grid2">
+          <div><label for="st-to">Doors open at (Nairobi time)</label><input id="st-to" type="datetime-local" required><p class="hint">The countdown hits zero here and the site switches to “doors are open”.</p></div>
+          <div><label for="st-end">Event ends at (optional)</label><input id="st-end" type="datetime-local"><p class="hint">After this the site says thank you. Leave empty to keep showing “doors are open”.</p></div>
+          <div><label for="sf-headline">Big headline</label><input id="sf-headline" data-k="headline" maxlength="60"></div>
+          <div><label for="sf-countdownLabel">Small line above the headline</label><input id="sf-countdownLabel" data-k="countdownLabel" maxlength="60"></div>
+
+          <div><label for="sf-skyLine">Line under the countdown</label><input id="sf-skyLine" data-k="skyLine" maxlength="60"><p class="hint">Next to the live Nairobi clock.</p></div>
+          <div><label for="sf-heroButton">Ticket button under the countdown: first part</label><input id="sf-heroButton" data-k="heroButton" maxlength="80"></div>
+          <div><label for="sf-heroButtonBold">Ticket button: bold last part</label><input id="sf-heroButtonBold" data-k="heroButtonBold" maxlength="30"><p class="hint">Shows as: first part + bold part →</p></div>
+        </div>
+        <label class="sw-row"><input type="checkbox" data-sw="ticketsButton"> <span>Show the ticket button under the countdown</span></label>
+        <p class="sg-sub">When the doors open (countdown at zero)</p>
+        <div class="grid2">
+          <div><label for="sf-doneLabel">Big words</label><input id="sf-doneLabel" data-k="doneLabel" maxlength="60" placeholder="Act 1 is here"></div>
+          <div class="full"><label for="sf-doneText">Line under them</label><input id="sf-doneText" data-k="doneText" maxlength="160"><p class="hint">People also get “Show my tickets” and “Get tickets” buttons, and the venue if it's shown to everyone.</p></div>
+        </div>
+        <p class="sg-sub">After the event (from “Event ends at”)</p>
+        <div class="grid2">
+          <div><label for="sf-afterLabel">Big words</label><input id="sf-afterLabel" data-k="afterLabel" maxlength="60" placeholder="That was Act 1"></div>
+          <div class="full"><label for="sf-afterText">Line under them</label><input id="sf-afterText" data-k="afterText" maxlength="200"><p class="hint">With buttons to join the newsletter and to Instagram.</p></div>
+        </div>
+        <p class="cdprev">See it now: <a href="/?cd=soon" target="_blank" rel="noopener">Watch it hit zero (12 seconds) ↗</a> <a href="/?cd=live" target="_blank" rel="noopener">Doors open ↗</a> <a href="/?cd=after" target="_blank" rel="noopener">After the event ↗</a> <a href="/act1/?cd=live" target="_blank" rel="noopener">Ticket page, doors open ↗</a></p>
+        <p class="hint">Previews show the saved words. Save first to see your changes.</p>
+        <a class="sg-view" href="/" target="_blank" rel="noopener">See this part on the home page ↗</a>
+        </div>
+      </details>
+      <details class="sgroup" data-g="story">
+        <summary><span class="sg-n">5</span><span class="sg-t"><b>Our story</b><small>The “Every night carries a reason” section</small></span><span class="sg-state"></span><span class="sg-chev" aria-hidden="true"></span></summary>
+        <div class="sg-body">
+        <label class="sw-row"><input type="checkbox" data-sw="showStory"> <span>Show the story and the three facts</span></label>
+        <div class="grid2">
+          <div><label for="sf-storyTitle">Title</label><input id="sf-storyTitle" data-k="storyTitle" maxlength="80"></div>
+          <div><label for="sf-storyKicker">Small line above the title</label><input id="sf-storyKicker" data-k="storyKicker" maxlength="40"></div>
+          <div class="full"><label for="sf-storyLead">First paragraph (shows bigger)</label><input id="sf-storyLead" data-k="storyLead" maxlength="400"></div>
+          <div class="full"><label for="sf-storyText">More paragraphs</label><textarea id="sf-storyText" data-k="storyText" maxlength="1400" rows="4"></textarea><p class="hint">Each new line becomes its own paragraph.</p></div>
+        </div>
+        <p class="sg-sub">The three short facts under the story</p>
+        <div class="grid3">
+          <div><label for="sf-pillar1Title">Fact 1: title</label><input id="sf-pillar1Title" data-k="pillar1Title" maxlength="30"></div>
+          <div><label for="sf-pillar2Title">Fact 2: title</label><input id="sf-pillar2Title" data-k="pillar2Title" maxlength="30"></div>
+          <div><label for="sf-pillar3Title">Fact 3: title</label><input id="sf-pillar3Title" data-k="pillar3Title" maxlength="30"></div>
+          <div><label for="sf-pillar1Text">Fact 1: line</label><input id="sf-pillar1Text" data-k="pillar1Text" maxlength="60"></div>
+          <div><label for="sf-pillar2Text">Fact 2: line</label><input id="sf-pillar2Text" data-k="pillar2Text" maxlength="60"></div>
+          <div><label for="sf-pillar3Text">Fact 3: line</label><input id="sf-pillar3Text" data-k="pillar3Text" maxlength="60"></div>
+        </div>
+        <a class="sg-view" href="/#story" target="_blank" rel="noopener">See this part on the home page ↗</a>
+        </div>
+      </details>
+      <details class="sgroup" data-g="join">
+        <summary><span class="sg-n">6</span><span class="sg-t"><b>Newsletter sign-up</b><small>The “Claim your star” email box</small></span><span class="sg-state"></span><span class="sg-chev" aria-hidden="true"></span></summary>
+        <div class="sg-body">
+        <label class="sw-row"><input type="checkbox" data-sw="showJoin"> <span>Show the newsletter sign-up</span></label>
+        <div class="grid2">
+          <div><label for="sf-joinTitle">Title</label><input id="sf-joinTitle" data-k="joinTitle" maxlength="80"></div>
+          <div><label for="sf-joinKicker">Small line above the title</label><input id="sf-joinKicker" data-k="joinKicker" maxlength="40"></div>
+          <div class="full"><label for="sf-joinText">Text</label><input id="sf-joinText" data-k="joinText" maxlength="300"></div>
+          <div><label for="sf-joinButton">Button text</label><input id="sf-joinButton" data-k="joinButton" maxlength="30"></div>
+        </div>
+        <div class="nfy" id="nws">
+          <b id="nws-n">Nobody has joined yet</b>
+          <p class="hint">Everyone who joins with “Claim your star” on the home page. Joining twice with the same email counts once. When you open ticket sales, “Email them: tickets are open” (in group 3, Ticket sales) emails this list too.</p>
+          <div class="nfy-row"><button type="button" class="ghost" id="nws-copy">Copy emails</button></div>
+          <p class="hint" id="nws-last"></p>
+        </div>
+        <a class="sg-view" href="/#join" target="_blank" rel="noopener">See this part on the home page ↗</a>
+        </div>
+      </details>
+      <details class="sgroup" data-g="footer">
+        <summary><span class="sg-n">7</span><span class="sg-t"><b>Bottom of the page</b><small>The footer and the Instagram link</small></span><span class="sg-state"></span><span class="sg-chev" aria-hidden="true"></span></summary>
+        <div class="sg-body">
+        <div class="grid2">
+          <div><label for="sf-footerTagline">Line under the NOCTRA logo</label><input id="sf-footerTagline" data-k="footerTagline" maxlength="120"></div>
+          <div><label for="sf-footerNote">Line next to the copyright</label><input id="sf-footerNote" data-k="footerNote" maxlength="60"></div>
+          <div class="full"><label for="sf-instagramUrl">Instagram link</label><input id="sf-instagramUrl" data-k="instagramUrl" maxlength="200" inputmode="url" placeholder="https://… or /page/"><p class="hint">The full address, starting with https://</p></div>
+        </div>
+        <a class="sg-view" href="/#join" target="_blank" rel="noopener">See this part on the home page ↗</a>
+        </div>
+      </details>
+      <details class="sgroup" data-g="seo">
+        <summary><span class="sg-n">8</span><span class="sg-t"><b>Google and the browser tab</b><small>How the site looks in Google, in the tab and when the link is shared</small></span><span class="sg-state"></span><span class="sg-chev" aria-hidden="true"></span></summary>
+        <div class="sg-body">
+        <div class="grid2">
+          <div class="full"><label for="sf-pageTitle">Title in the browser tab and Google</label><input id="sf-pageTitle" data-k="pageTitle" maxlength="80"></div>
+          <div class="full"><label for="sf-pageDescription">Short description under the title in Google</label><input id="sf-pageDescription" data-k="pageDescription" maxlength="220"></div>
+        </div>
+        <a class="sg-view" href="/" target="_blank" rel="noopener">See this part on the home page ↗</a>
+        </div>
+      </details>
+      <div class="sbar" id="sbar">
+        <div><b id="st-dirty">No unsaved changes</b><div class="info" id="st-info"></div></div>
+        <a href="/" target="_blank" rel="noopener" class="ghostlink">Open the home page ↗</a>
+        <button type="button" class="ghost" id="st-undo">Undo</button>
+        <button type="submit" id="st-save">Save</button>
+        <p class="msg" id="stmsg"></p>
+      </div>
+    </form>
+   </section>
+
+   <section class="pane" data-pane="lineup" role="tabpanel" hidden>
+    <div class="card lu-intro">
+      <b>Who's in the dark? (guess the lineup)</b>
+      <p class="count">Hidden acts show on the ticket page as dark shadow cards with a "?". People tap one, type who they think it is, and get an email with their guess. When you switch an act to <b>Revealed</b>, its photo and name appear, and you can draw a winner from the right guesses: they get a free ticket by email. Hidden names and photos never reach the public page.</p>
+      <label class="sw-row" style="margin-top:12px"><input type="checkbox" id="lu-on"> <span>Show the game on the ticket page</span></label>
+      <label class="sw-row"><input type="checkbox" id="lu-bg"> <span>Put new photos on the NOCTRA background (cuts the person out automatically, on this computer)</span></label>
+      <div class="grid2" style="margin-top:6px">
+        <div><label for="lu-title">Heading</label><input id="lu-title" maxlength="60"></div>
+        <div><label for="lu-text">Small print under the cards</label><input id="lu-text" maxlength="240"></div>
+      </div>
+    </div>
+    <div id="lu-list" class="lu-list"></div>
+    <div class="sbar lu-bar"><span class="count" id="lu-dirty"></span><button type="button" class="ghost" id="lu-add">+ Add an act</button><a class="ghost btnlink" href="/act1/#lineup" target="_blank" rel="noopener">See it on the ticket page ↗</a><button type="button" id="lu-save">Save lineup</button></div>
+    <p class="msg" id="lu-msg"></p>
+   </section>
+
+   <section class="pane" data-pane="crew" role="tabpanel" hidden>
+    <div class="crewtools">
+      <div><label for="cq">Search crew</label><input id="cq" type="search" placeholder="Name, role or code" autocomplete="off"></div>
+      <button type="button" class="ghost" id="printtags">Print crew tags</button>
+      <button type="button" id="addcrew">+ Crew pass</button>
+    </div>
+    <p class="count" id="crewcount"></p>
+    <div class="pickbar" id="pickbar">
+      <label class="pickall"><input type="checkbox" id="pk-all"> <span>Tick all</span></label>
+      <button type="button" class="linkish" id="pk-new">Tick not emailed yet</button>
+      <span class="pk-n" id="pk-n"></span>
+      <button type="button" id="pk-send" disabled>Email ticked passes</button>
+    </div>
+    <p class="msg" id="pk-msg"></p>
+    <div class="orders" id="crewlist"></div>
+   </section>
+
+   <section class="pane" data-pane="marketers" role="tabpanel" hidden>
+    <div class="card">
+      <b>Marketers: sell with a link, the top seller wins</b>
+      <p class="count" style="margin-top:6px">Add a marketer and send them their two links. The <b>sales link</b> is the ticket page with their code: anyone who opens it and pays (then or within 30 days, on the same phone) counts for them. The <b>stats link</b> is their own private page with their sales, rank and the reward. Only paid tickets count: test orders, guest list and cancelled tickets don't.</p>
+      <div style="margin-top:12px"><label for="mk-reward">The reward (shown to every marketer)</label>
+      <div class="mkrow"><input id="mk-reward" maxlength="300" placeholder="e.g. The top seller gets 2 free VIP tickets and KSh 5,000."><button type="button" id="mk-rsave">Save reward</button></div></div>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <b>Add a marketer</b>
+      <div style="margin-top:10px"><label for="mk-name">Name</label>
+      <div class="mkrow"><input id="mk-name" maxlength="60" autocomplete="off" placeholder="e.g. Akinyi Wambui"><button type="button" id="mk-add">+ Add marketer</button></div></div>
+      <p class="count" id="mk-amsg" style="margin-top:8px"></p>
+    </div>
+    <p class="count" id="mkcount" style="margin-top:14px"></p>
+    <div class="orders" id="mklist"></div>
+   </section>
+
+   <section class="pane" data-pane="staff" role="tabpanel" hidden>
+    <div class="sethead">
+      <p class="count">Staff logins. Tick what each person can do: someone with every box ticked is an admin, someone with only Door scanner can just scan. Staff log in at <a href="/staff/" target="_blank" rel="noopener" style="color:var(--bone)">/staff/</a>, and change their own password there.</p>
+      <button type="button" id="addstaff">+ Staff login</button>
+    </div>
+    <div id="joinbox" hidden>
+      <h3 class="joinh">Asked to join <span id="joinn"></span></h3>
+      <p class="count">People who filled in "Ask to join" on the staff login page. They can't log in until you approve them. Only approve people you know.</p>
+      <div class="orders" id="joinlist"></div>
+    </div>
+    <div class="stafftools"><button type="button" id="tagall" hidden>Send crew tags to everyone</button><button type="button" class="ghost" id="dbcheck">Check database</button></div>
+    <p class="count" id="staffcount"></p>
+    <div class="orders" id="stafflist"></div>
+   </section>
+
+   <section class="pane" data-pane="orders" role="tabpanel" hidden>
+    <div class="tools">
+      <div class="q"><label for="q">Search</label><input id="q" type="search" placeholder="Name, email, phone, code or reference" autocomplete="off"></div>
+      <div><label for="ft">Type</label><select id="ft"><option value="">All types</option></select></div>
+      <div><label for="fs">Show</label><select id="fs">
+        <option value="">Everything</option>
+        <option value="paid">Paid</option>
+        <option value="comp">Guest list</option>
+        <option value="in">Someone inside</option>
+        <option value="notin">Not in yet</option>
+        <option value="void">Has cancelled tickets</option>
+        <option value="problem">Needs a refund</option>
+        <option value="test">Test</option>
+      </select></div>
+      <button type="button" class="ghost" id="refresh">Refresh</button>
+      <button type="button" class="ghost" id="csv">Export CSV</button>
+      <button type="button" id="addcomp">+ Guest ticket</button>
+    </div>
+    <p class="count" id="count"></p>
+    <div class="orders" id="orders"></div>
+   </section>
+  </main>
+</div>
+
+<dialog id="compdlg">
+  <form id="compform" method="dialog">
+    <h3>Guest list tickets</h3>
+    <div class="grid2">
+      <div class="full"><label for="c-name">Name</label><input id="c-name" required maxlength="80"></div>
+      <div><label for="c-tier">Type</label><select id="c-tier"></select></div>
+      <div><label for="c-qty">How many</label><input id="c-qty" type="number" min="1" max="10" value="1" required></div>
+      <div><label for="c-email">Email (optional)</label><input id="c-email" type="email" maxlength="120"></div>
+      <div><label for="c-phone">Phone (optional)</label><input id="c-phone" type="tel" maxlength="20"></div>
+      <div class="full"><label for="c-note">Note (optional)</label><input id="c-note" maxlength="200" placeholder="Artist +1, press, crew…"></div>
+    </div>
+    <p class="msg" id="cmsg"></p>
+    <div id="cdone" hidden><label>Codes</label><div class="codes" id="ccodes"></div></div>
+    <div class="drow"><button type="button" class="ghost" id="cclose">Close</button><button type="submit" id="cgo">Make tickets</button></div>
+  </form>
+</dialog>
+
+<dialog id="typedlg">
+  <form id="typeform" method="dialog">
+    <h3>New ticket type</h3>
+    <div class="grid2">
+      <div class="full"><label for="y-name">Name</label><input id="y-name" required maxlength="30" placeholder="Late Night, Duo, Squad, VVIP Table…"></div>
+      <div class="full"><label for="y-people">People one ticket lets in</label><select id="y-people"><option value="1">1 person (a normal ticket)</option><option value="2">2 people (Duo)</option><option value="3">3 people</option><option value="4">4 people</option><option value="5">5 people (Squad)</option><option value="6">6 people</option><option value="7">7 people</option><option value="8">8 people</option><option value="9">9 people</option><option value="10">10 people</option></select><p class="hint" id="y-peoplehint">A group ticket is bought once and makes one QR code per person, so friends can walk in separately.</p></div>
+      <div><label for="y-price" id="y-pricelab">Price (KSh)</label><input id="y-price" type="number" min="10" max="1000000" step="1" required></div>
+      <div><label for="y-cap" id="y-caplab">Tickets on sale</label><input id="y-cap" type="number" min="0" max="100000" step="1" required></div>
+      <div class="full"><label for="y-perks">What it includes (optional)</label><input id="y-perks" maxlength="160" placeholder="Table for 4, bottle service, fast-lane entry"></div>
+      <div class="full"><label for="y-until">Sales end (Nairobi, optional)</label><input id="y-until" type="datetime-local"></div>
+      <label class="onsw full" style="padding:0"><input type="checkbox" id="y-on" checked> On sale now</label>
+    </div>
+    <p class="hint">Separate what it includes with commas: each part is a line on the ticket card. Untick "On sale now" to set it up first: the ticket page won't show it until you switch it on in Settings. It counts toward the event total like the other types.</p>
+    <p class="msg" id="ymsg"></p>
+    <div class="drow"><button type="button" class="ghost" id="yclose">Cancel</button><button type="submit" id="ygo">Add ticket type</button></div>
+  </form>
+</dialog>
+
+<dialog id="editdlg">
+  <form id="editform" method="dialog">
+    <h3>Edit order</h3>
+    <p class="count" id="e-ref"></p>
+    <div class="grid2">
+      <div class="full"><label for="e-name">Name</label><input id="e-name" required maxlength="80"></div>
+      <div><label for="e-email">Email</label><input id="e-email" type="email" maxlength="120"></div>
+      <div><label for="e-phone">Phone</label><input id="e-phone" type="tel" maxlength="20"></div>
+      <div class="full"><label for="e-note">Note</label><input id="e-note" maxlength="200"></div>
+    </div>
+    <p class="count">The ticket codes and QR codes stay the same, so tickets already sent still work.</p>
+    <p class="msg" id="emsg"></p>
+    <div class="drow"><button type="button" class="ghost" id="eclose">Close</button><button type="submit" id="ego">Save</button></div>
+  </form>
+</dialog>
+
+<dialog id="tkdlg">
+  <form id="tkform" method="dialog">
+    <h3>Edit ticket</h3>
+    <p class="count" id="k-what"></p>
+    <div class="grid2">
+      <div class="full"><label for="k-name">Who holds this ticket</label><input id="k-name" required maxlength="80"></div>
+      <div><label for="k-email">Their email</label><input id="k-email" type="email" maxlength="120"></div>
+      <div><label for="k-phone">Their phone</label><input id="k-phone" type="tel" maxlength="20"></div>
+      <div class="full"><label for="k-note">Note</label><input id="k-note" maxlength="200"></div>
+      <label class="onsw full" style="padding:0"><input type="checkbox" id="k-send"> Email this one ticket to them</label>
+    </div>
+    <p class="count">Only this ticket changes: the door shows this name. The code and QR stay the same. Use it for a friend in a group, or a ticket passed on.</p>
+    <p class="msg" id="kmsg"></p>
+    <div class="drow"><button type="button" class="ghost" id="k-reset" hidden>Give back to buyer</button><button type="button" class="ghost" id="kclose">Close</button><button type="submit" id="kgo">Save</button></div>
+  </form>
+</dialog>
+
+<dialog id="tierdlg">
+  <form id="tierform" method="dialog">
+    <h3>Change ticket type</h3>
+    <p class="count" id="t-what"></p>
+    <label for="t-tier">New type</label><select id="t-tier"></select>
+    <p class="count" id="t-diff"></p>
+    <p class="count">The old code stops working and a new code is made for the same person. If they bought on their phone, “My tickets” there switches to the new QR code by itself. Press Resend email too, so they get it by email.</p>
+    <p class="msg" id="tmsg"></p>
+    <div id="tdone" hidden><label>New code</label><div class="codes" id="tcode"></div></div>
+    <div class="drow"><button type="button" class="ghost" id="tclose">Close</button><button type="submit" id="tgo">Change type</button></div>
+  </form>
+</dialog>
+
+<dialog id="staffdlg">
+  <form id="staffform" method="dialog">
+    <h3 id="f-title">New staff login</h3>
+    <div class="grid2">
+      <div class="full"><label for="f-name">Name</label><input id="f-name" required maxlength="60"></div>
+      <div class="full"><label for="f-email">Email (they log in with this)</label><input id="f-email" type="email" required maxlength="120" autocomplete="off"></div>
+      <div class="full" id="f-howrow"><label class="sw-inline" style="display:flex;gap:8px;align-items:center;text-transform:none;letter-spacing:0;font-size:14px;color:var(--bone)"><input type="checkbox" id="f-own" style="width:auto"> I'll set their password myself</label></div>
+      <div class="full" id="f-passrow" hidden><label for="f-pass">Password</label><input id="f-pass" minlength="8" maxlength="200" autocomplete="new-password" spellcheck="false"></div>
+      <fieldset class="full perms"><legend>What they can do</legend><div id="f-perms"></div>
+        <p class="hint" style="margin-top:8px"><a href="#" data-preset="all" style="color:var(--bone)">Everything (admin)</a> · <a href="#" data-preset="door" style="color:var(--bone)">Door only</a> · <a href="#" data-preset="box" style="color:var(--bone)">Box office</a></p></fieldset>
+    </div>
+    <p class="hint" id="f-hint">They get an email with a link to pick their own password. You'll also get the link, to send on WhatsApp if the email doesn't arrive.</p>
+    <p class="hint" id="f-hint2" hidden>Send them the email and password yourself. They can change it after logging in at /staff/. <a href="#" id="f-gen" style="color:var(--bone)">Make a password for me</a></p>
+    <p class="msg" id="fmsg"></p>
+    <div class="drow"><button type="button" class="ghost" id="fclose">Cancel</button><button type="submit" id="fgo">Add login</button></div>
+  </form>
+</dialog>
+
+<dialog id="tadlg">
+  <form id="taform" method="dialog" novalidate>
+    <h3>Send crew tags to everyone</h3>
+    <p class="count" id="ta-info"></p>
+    <div id="ta-rows"></div>
+    <p class="msg" id="ta-msg" role="status"></p>
+    <div class="drow"><button type="button" class="ghost" id="ta-close">Close</button><button type="submit" id="ta-go">Send</button></div>
+  </form>
+</dialog>
+
+<dialog id="ckdlg">
+  <h3>Database check</h3>
+  <p class="count" id="ck-sum" role="status"></p>
+  <div id="ck-rows"></div>
+  <div class="drow"><button type="button" class="ghost" id="ck-again">Check again</button><button type="button" id="ck-close">Close</button></div>
+</dialog>
+
+<dialog id="stagdlg">
+  <form id="stagform" method="dialog">
+    <h3 id="st-title">Send crew tag</h3>
+    <p class="count" id="st-info"></p>
+    <div id="st-rolebox"><label for="st-role">Role on the tag</label><input id="st-role" list="roles" maxlength="40" placeholder="Security"></div>
+    <p class="count" id="st-hint"></p>
+    <p class="msg" id="st-msg" role="status"></p>
+    <div class="drow"><button type="button" class="ghost" id="st-close">Cancel</button><button type="submit" id="st-go">Send crew tag</button></div>
+  </form>
+</dialog>
+
+<dialog id="linkdlg">
+  <form method="dialog">
+    <h3 id="ld-title">Invite link</h3>
+    <p class="count" id="ld-msg" style="line-height:1.5"></p>
+    <label for="ld-link">Link</label><input id="ld-link" readonly spellcheck="false" style="font-size:13px">
+    <p class="hint" id="ld-life"></p>
+    <div class="drow"><button type="button" class="ghost" id="ld-wa">Send on WhatsApp</button><button type="button" class="ghost" id="ld-copy">Copy link</button><button type="submit">Done</button></div>
+  </form>
+</dialog>
+
+<dialog id="ludlg">
+  <form method="dialog">
+    <h3 id="lud-title">Guesses</h3>
+    <p class="count" id="lud-sum"></p>
+    <div class="lu-table" id="lud-rows"></div>
+    <div class="drow"><button type="button" class="ghost" id="lud-csv">Download CSV</button><button type="submit">Close</button></div>
+  </form>
+</dialog>
+
+<dialog id="crewdlg">
+  <form id="crewform" method="dialog">
+    <h3>Crew pass</h3>
+    <div class="grid2">
+      <div class="full"><label for="w-name">Name</label><input id="w-name" required maxlength="80"></div>
+      <div><label for="w-role">Role</label><input id="w-role" list="roles" maxlength="40" placeholder="Security"></div>
+      <div><label for="w-qty">How many passes</label><input id="w-qty" type="number" min="1" max="50" value="1"></div>
+      <div><label for="w-email">Email (optional)</label><input id="w-email" type="email" maxlength="120"></div>
+      <div><label for="w-phone">Phone (optional)</label><input id="w-phone" type="tel" maxlength="20"></div>
+      <div class="full"><label for="w-note">Note (optional)</label><input id="w-note" maxlength="200"></div>
+    </div>
+    <datalist id="roles"><option>Admin</option><option>Security</option><option>Bar</option><option>DJ</option><option>Artist</option><option>Sound</option><option>Lights</option><option>Photo / video</option><option>Production</option><option>Medic</option><option>Runner</option><option>Door</option></datalist>
+    <p class="count">A crew pass gets its holder in and out all night and doesn't use a ticket place. Several passes get numbered names (Security 1, Security 2…). Role <b>Admin</b> makes a name tag with no QR code: the door checks admins by name.</p>
+    <p class="msg" id="wmsg"></p>
+    <div id="wdone" hidden><label>Crew codes</label><div class="codes" id="wcodes"></div></div>
+    <div class="drow"><button type="button" class="ghost" id="wclose">Close</button><button type="submit" id="wgo">Make passes</button></div>
+  </form>
+</dialog>
+
+<dialog id="qrdlg">
+  <h3 id="q-title">Crew pass</h3>
+  <img class="qrbig" id="q-img" alt="">
+  <div class="codes" id="q-code" style="text-align:center"></div>
+  <p class="count" id="q-who" style="text-align:center"></p>
+  <div class="drow"><button type="button" id="qclose">Close</button></div>
+</dialog>
+
+<div id="toast" hidden></div>
+
+<script src="/act1/lib/ticket-mail.js"></script>
+<script src="/act1/lib/noctra-photo.js" defer></script>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  let data = null, timer = null;
+  let staff = null; // the staff login this page was opened with
+  const why = () => staff ? "Your login ran out. Log in again." : "";
+  sessionStorage.removeItem("noctra-door-key"); // left over from the old admin key
+  const EMAILJS = { service_id: "service_mpqcaof", template_id: "template_3bs7mzr", user_id: "OqswkUe3C76QUq_Ks" };
+  const money = n => "KSh " + Number(n || 0).toLocaleString("en-KE");
+  // What this login may do.
+  const can = (...p) => !!data && p.some(x => ((data.me && data.me.perms) || []).includes(x));
+  const when = t => t ? new Date(t).toLocaleString("en-KE", { timeZone: "Africa/Nairobi", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+
+  function toast(m) { const t = $("toast"); t.textContent = m; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 3200); }
+
+  async function api(url, opt = {}) {
+    opt.headers = Object.assign({ "content-type": "application/json" }, opt.headers || {});
+    opt.cache = "no-store";
+    let r, d = {};
+    try { r = await fetch(url, opt); d = await r.json().catch(() => ({})); }
+    catch { return { r: { ok: false, status: 0 }, d: { error: "No connection." } }; }
+    if (r.status === 401) lock(why());
+    if (r.status === 403) { lock(""); $("lmsg").innerHTML = 'Your login is for the door only. <a href="/act1/door/" style="color:var(--bone)">Open the door scanner</a>'; }
+    return { r, d };
+  }
+
+  async function load() {
+    const { r, d } = await api("/api/act1-admin");
+    if (r.status === 401 || r.status === 403) return false;
+    if (!r.ok) { toast(d.error || "Couldn't load."); return !!data; }
+    data = d; render(); return true;
+  }
+
+  // ---------- summary ----------
+  function renderSummary() {
+    const s = data.summary;
+    const paidOrders = data.orders.filter(o => o.status === "done" && !o.test && !o.comp);
+    $("k-rev").textContent = money(s.revenue);
+    $("k-rev2").textContent = paidOrders.length + " paid order" + (paidOrders.length === 1 ? "" : "s");
+    $("k-sold").textContent = s.tickets;
+    $("k-sold2").textContent = s.comps ? "incl. " + s.comps + " guest list" : "no guest list yet";
+    $("k-in").textContent = s.inside;
+    $("k-in2").textContent = s.tickets ? Math.round(100 * s.inside / s.tickets) + "% of tickets" : "doors not open";
+    $("k-orders").textContent = data.orders.filter(o => !o.test).length;
+    const probs = data.orders.filter(o => o.status === "problem").length;
+    $("k-orders2").textContent = probs ? probs + " need a refund" : "updated " + when(s.now);
+    $("k-orders2").style.color = probs ? "#ff8f92" : "";
+
+    const m = $("mode"); m.textContent = "";
+    const kind = s.payments === "live" ? "live" : s.payments === "test" ? "test" : "off";
+    m.appendChild(el("span", "pill p-" + kind, "Payments " + s.payments));
+    // Which email services send tickets from the server, in the order they're tried
+    const via = s.mailVia || [], mp = el("span", "pill " + (via.length ? "p-live" : "p-off"), via.length ? "Email: " + via.join(" → ") : "Email: browser only");
+    mp.title = via.length ? "Tickets are emailed by the server. If the first service fails, the next one is tried." : "No email service is set up in Vercel, so tickets are emailed from the buyer's browser (less reliable). See the README.";
+    mp.style.marginLeft = "6px"; m.appendChild(mp);
+    if (via.length && can("settings")) { const tb = btn("Send test email", "ghost sm", b => mailTest(b)); tb.style.marginLeft = "6px"; m.appendChild(tb); }
+
+    const box = $("tiers"); box.textContent = "";
+    s.tiers.forEach(t => {
+      const sold = t.sold, c = el("div", "card tier");
+      const top = el("div", "top"); top.append(el("b", null, t.name), el("span", "n", sold + " / " + t.cap));
+      const bar = el("div", "bar"), fill = el("i"); fill.style.width = Math.min(100, 100 * sold / t.cap) + "%"; bar.appendChild(fill);
+      const st = !t.on ? "Switched off" : t.left === 0 ? "Sold out" : t.open ? "On sale · " + t.left + " left" : t.waiting ? "Opens after Early Bird" : "Closed";
+      c.append(top, bar, el("div", "st", money(t.price) + " · " + st + (t.until && t.open ? " · ends " + when(t.until) : "")));
+      box.appendChild(c);
+    });
+
+    // Type lists follow the ticket types, including ones staff add or delete.
+    const fill = (sel, keepFirst, label) => {
+      const cur = sel.value;
+      while (sel.options.length > keepFirst) sel.remove(keepFirst);
+      s.tiers.forEach(t => sel.add(new Option(label(t), t.id)));
+      if ([...sel.options].some(o => o.value === cur)) sel.value = cur;
+    };
+    fill($("ft"), 1, t => t.name);
+    fill($("c-tier"), 0, t => t.name + " (" + t.left + " left)" + (t.on ? "" : " · off"));
+  }
+
+  // ---------- orders ----------
+  function matches(o) {
+    const q = $("q").value.trim().toLowerCase(), ft = $("ft").value, fs = $("fs").value;
+    if (ft && o.tier !== ft && !o.tickets.some(t => !t.voidAt && t.tier === ft)) return false;
+    const live = o.tickets.filter(t => !t.voidAt);
+    if (fs === "paid" && (o.comp || o.test || o.status !== "done")) return false;
+    if (fs === "comp" && !o.comp) return false;
+    if (fs === "test" && !o.test) return false;
+    if (fs === "problem" && o.status !== "problem") return false;
+    if (fs === "in" && !live.some(t => t.usedAt)) return false;
+    if (fs === "notin" && !live.some(t => !t.usedAt)) return false;
+    if (fs === "void" && !o.tickets.some(t => t.voidAt)) return false;
+    if (!q) return true;
+    const qd = q.replace(/\D/g, "");
+    return [o.name, o.email, o.ref, o.note, ...o.tickets.map(t => t.code)].some(v => String(v || "").toLowerCase().includes(q)) ||
+      (qd.length >= 4 && String(o.phone || "").replace(/\D/g, "").includes(qd));
+  }
+
+  function renderOrders() {
+    const list = data.orders.filter(matches), box = $("orders");
+    box.textContent = "";
+    $("count").textContent = list.length === data.orders.length ? data.orders.length + " orders" : list.length + " of " + data.orders.length + " orders";
+    if (!list.length) { box.appendChild(el("div", "card empty", data.orders.length ? "Nothing matches." : "No orders yet. They show up here the moment someone pays.")); return; }
+    list.slice(0, 300).forEach(o => box.appendChild(orderEl(o)));
+    if (list.length > 300) box.appendChild(el("div", "empty", "Showing the newest 300. Search to find the rest."));
+  }
+
+  function orderEl(o) {
+    const live = o.tickets.filter(t => !t.voidAt);
+    const card = el("div", "order" + (o.status === "problem" ? " problem" : ""));
+    const head = el("div", "head"), who = el("div", "who"), meta = el("div", "meta");
+    const nm = el("b", null, o.name + " ");
+    if (o.comp) nm.appendChild(el("span", "pill p-comp", "Guest list"));
+    if (o.test) nm.appendChild(el("span", "pill p-test", "Test"));
+    if (o.status === "problem") nm.appendChild(el("span", "pill p-prob", "Refund"));
+    if (o.status === "issuing") nm.appendChild(el("span", "pill p-test", "Issuing"));
+    if (o.lucky) nm.appendChild(el("span", "pill p-comp", o.giftFor ? "Free · lucky no. " + o.lucky : "✦ Lucky customer no. " + o.lucky));
+    who.append(nm);
+    if (o.email) who.appendChild(el("div", null, o.email));
+    if (o.phone) who.appendChild(el("div", null, o.phone));
+    if (o.note) who.appendChild(el("div", null, "“" + o.note + "”"));
+    const amount = o.comp ? "Free" : money(o.paid != null ? o.paid : o.price * (o.status === "done" ? live.length : o.qty));
+    meta.append(el("b", null, amount), el("div", null, o.multi ? o.tierName : o.tierName + " × " + o.qty), el("div", null, when(o.at)), el("div", null, o.ref));
+    if (o.editedAt) meta.appendChild(el("div", null, "Edited " + when(o.editedAt)));
+    head.append(who, meta); card.appendChild(head);
+    if (o.status === "problem") card.appendChild(el("div", "warn", o.message || "Paid but no tickets were made. Refund this payment in Paystack."));
+    if (o.status === "done" && !o.verified && !o.comp && !o.test) card.appendChild(el("div", "warn", "Payment wasn't checked with Paystack. Confirm it there before the door."));
+
+    if (o.tickets.length) {
+      const tix = el("div", "tix");
+      o.tickets.forEach(t => {
+        const row = el("div", "tk" + (t.voidAt ? " voided" : ""));
+        const s = t.voidAt ? el("span", "s vd", "Cancelled " + when(t.voidAt) + (t.voidReason ? " · " + t.voidReason : ""))
+          : t.usedAt ? el("span", "s in", "Inside · " + when(t.usedAt)) : el("span", "s", "Not in yet");
+        const acts = el("div", "acts");
+        if (!t.voidAt) {
+          if (t.usedAt) { if (can("edit")) acts.appendChild(btn("Undo check-in", "ghost sm", () => act("uncheckin", t.code, "Check-in undone for " + t.code))); }
+          else if (can("edit", "door")) acts.appendChild(btn("Let in", "ghost sm", () => checkin(t.code)));
+          if (can("edit")) acts.appendChild(btn("Cancel", "ghost sm", () => cancel(t.code)));
+        } else if (!t.movedTo && can("edit")) acts.appendChild(btn("Restore", "ghost sm", () => act("unvoid", t.code, t.code + " is valid again")));
+        if (t.tier !== o.tier) s.textContent = t.tierName + " · " + s.textContent;
+        if (!t.voidAt && !t.usedAt && o.status === "done" && can("edit")) acts.appendChild(btn("Change type", "ghost sm", () => retier(o, t)));
+        if (!t.voidAt && o.status === "done" && can("edit")) acts.insertBefore(btn("Edit ticket", "ghost sm", () => editTicket(o, t)), acts.firstChild);
+        if (t.holder) s.textContent = "Held by " + t.holder.name + " · " + s.textContent;
+        row.append(el("code", null, t.code), s, acts);
+        tix.appendChild(row);
+      });
+      card.appendChild(tix);
+    }
+
+    const foot = el("div", "ofoot");
+    if (o.status !== "issuing" && can("edit")) foot.appendChild(btn("Edit details", "ghost sm", () => editOrder(o)));
+    if (o.email && live.length && can("edit")) foot.appendChild(btn("Resend email", "ghost sm", b => resend(o, b)));
+    if (live.length) foot.appendChild(btn("Copy codes", "ghost sm", () => copy(live.map(t => t.code).join("\n"))));
+    if (o.status === "problem") foot.appendChild(btn("Copy reference", "ghost sm", () => copy(o.ref)));
+    if (foot.childNodes.length) card.appendChild(foot);
+    return card;
+  }
+
+  function btn(text, cls, fn) { const b = el("button", cls, text); b.type = "button"; b.onclick = () => fn(b); return b; }
+  function copy(text) { (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(() => toast("Copied"), () => prompt("Copy:", text)); }
+
+  async function act(action, code, okMsg, extra = {}) {
+    const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify(Object.assign({ action, code }, extra)) });
+    if (r.ok) toast(okMsg); else if (r.status !== 401) toast(d.error || "Didn't work.");
+    await load();
+  }
+  async function checkin(code) {
+    const { r, d } = await api("/api/tickets", { method: "POST", body: JSON.stringify({ action: "checkin", code }) });
+    if (d.ok) toast(d.name + " is in (" + code + ")"); else if (r.status !== 401) toast(d.already ? "Already inside" : d.error || "Didn't work.");
+    await load();
+  }
+  function cancel(code) {
+    const reason = prompt("Cancel " + code + "?\nThe door will refuse it and its place goes back on sale.\nRefund the money in Paystack yourself.\n\nReason (optional):", "Refunded");
+    if (reason === null) return;
+    act("void", code, code + " cancelled", { reason });
+  }
+  // Sends a short test email from the server and shows which service took it, or why each one refused.
+  async function mailTest(b) {
+    const to = prompt("Send a test email to:", (data.me && data.me.email) || "");
+    if (!to) return;
+    b.disabled = true;
+    const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify({ action: "mail_test", to: to.trim() }) });
+    b.disabled = false;
+    if (r.ok) return alert("Sent to " + d.to + " via " + d.via + ".\n\nIt can take a minute. If it isn't in the inbox, look in Spam and Promotions." + (d.via === "Brevo" ? "\n\nBrevo > Transactional > Logs shows whether it was delivered." : ""));
+    alert((d.error || "The test email didn't send.") + (d.errors && d.errors.length ? "\n\n" + d.errors.join("\n\n") : ""));
+  }
+  async function resend(o, b) {
+    const liveT = o.tickets.filter(t => !t.voidAt), live = liveT.map(t => t.code);
+    if (!confirm("Email " + live.length + " code" + (live.length === 1 ? "" : "s") + " to " + o.email + "?")) return;
+    b.disabled = true;
+    // From the server (Gmail) when it's set up; EmailJS from this browser otherwise.
+    if (data.summary.mail) {
+      const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify({ action: "resend", ref: o.ref }) });
+      b.disabled = false;
+      if (r.ok) return toast("Sent to " + o.email);
+      if (!d.fallback) return d.error && d.error.length > 60 ? alert(d.error) : toast(d.error || "Email didn't send. Try again.");
+      b.disabled = true;
+    }
+    try {
+      const total = o.comp ? "Guest list" : o.test ? "" : money(o.paid != null ? o.paid : o.price * live.length);
+      const m = await ticketMail({ tickets: liveT.map(t => ({ code: t.code, tierName: t.tierName })), name: o.name, ref: o.ref, email: o.email, test: o.test, total });
+      const r = await fetch("https://api.emailjs.com/api/v1.0/email/send", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(Object.assign({}, EMAILJS, { template_params: {
+          email: o.email, to_email: o.email, user_email: o.email, reply_to: "noctranbo@gmail.com",
+          to_name: o.name, name: o.name, subject: m.subject, order_ref: o.ref, order_id: o.ref,
+          total: total || money(0), message: m.text, order_html: m.html } })) });
+      toast(r.ok ? "Sent to " + o.email : "Email didn't send. Try again.");
+    } catch { toast("Email didn't send. Try again."); }
+    b.disabled = false;
+  }
+
+  // ---------- CSV ----------
+  $("csv").onclick = () => {
+    const rows = [["Code", "Type", "Name", "Email", "Phone", "Price", "Order", "Bought", "Status", "Checked in", "Cancelled", "Note"]];
+    data.orders.filter(matches).forEach(o => {
+      if (!o.tickets.length) rows.push(["", o.tierName, o.name, o.email, o.phone, o.paid != null ? o.paid : o.price * o.qty, o.ref, o.at, o.status === "problem" ? "Needs refund" : o.status, "", "", o.message]);
+      o.tickets.forEach(t => rows.push([t.code, t.tierName, o.name, o.email, o.phone, o.comp || o.test ? 0 : (t.price != null ? t.price : o.price), o.ref, o.at,
+        o.test ? "Test" : o.comp ? "Guest list" : "Paid", t.usedAt || "", t.voidAt ? t.voidAt + (t.voidReason ? " (" + t.voidReason + ")" : "") : "", o.note]));
+    });
+    const cell = v => { let s = String(v == null ? "" : v); if (/^[=+\-@]/.test(s)) s = "'" + s; return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+    const blob = new Blob(["﻿" + rows.map(r => r.map(cell).join(",")).join("\r\n")], { type: "text/csv" });
+    const a = el("a"); a.href = URL.createObjectURL(blob); a.download = "noctra-act1-tickets-" + new Date().toISOString().slice(0, 10) + ".csv";
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  };
+
+  // ---------- guest list ----------
+  $("addcomp").onclick = () => { $("compform").reset(); $("cmsg").textContent = ""; $("cdone").hidden = true; $("cgo").hidden = false; $("compdlg").showModal(); $("c-name").focus(); };
+  $("cclose").onclick = () => $("compdlg").close();
+  $("compform").addEventListener("submit", async e => {
+    e.preventDefault(); $("cmsg").textContent = ""; $("cgo").disabled = true;
+    const body = { action: "comp", tier: $("c-tier").value, qty: $("c-qty").value, name: $("c-name").value, email: $("c-email").value, phone: $("c-phone").value, note: $("c-note").value };
+    const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify(body) });
+    $("cgo").disabled = false;
+    if (!r.ok) { $("cmsg").textContent = d.error || "Didn't work."; return; }
+    $("ccodes").textContent = d.tickets.join("\n"); $("cdone").hidden = false; $("cgo").hidden = true;
+    toast(d.qty + " guest ticket" + (d.qty > 1 ? "s" : "") + " for " + d.name);
+    load();
+  });
+
+  // ---------- edit an order ----------
+  let editing = null;
+  function editOrder(o) {
+    editing = o;
+    $("e-ref").textContent = o.ref + " · " + (o.multi ? o.tierName : o.tierName + " × " + o.qty);
+    $("e-name").value = o.name || ""; $("e-email").value = o.email || ""; $("e-phone").value = o.phone || ""; $("e-note").value = o.note || "";
+    $("e-email").required = !o.comp;
+    $("emsg").textContent = ""; $("ego").disabled = false;
+    $("editdlg").showModal(); $("e-name").focus();
+  }
+  $("eclose").onclick = () => $("editdlg").close();
+  $("editform").addEventListener("submit", async e => {
+    e.preventDefault(); if (!editing) return;
+    $("emsg").textContent = ""; $("ego").disabled = true;
+    const body = { action: "edit", ref: editing.ref, name: $("e-name").value, email: $("e-email").value, phone: $("e-phone").value, note: $("e-note").value };
+    const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify(body) });
+    $("ego").disabled = false;
+    if (!r.ok) { $("emsg").textContent = d.error || "Didn't work."; return; }
+    $("editdlg").close();
+    const emailChanged = d.email && d.email.toLowerCase() !== String(editing.email || "").toLowerCase();
+    toast(emailChanged ? "Saved. Press Resend email to send the tickets to " + d.email : "Saved");
+    load();
+  });
+
+  // ---------- edit one ticket (who holds it) ----------
+  let tkEditing = null;
+  function editTicket(o, t) {
+    tkEditing = { o, t };
+    const h = t.holder || {};
+    $("k-what").textContent = t.code + " · " + t.tierName + " · bought by " + o.name;
+    $("k-name").value = h.name || o.name || ""; $("k-email").value = h.email || (t.holder ? "" : o.email || ""); $("k-phone").value = h.phone || (t.holder ? "" : o.phone || ""); $("k-note").value = h.note || "";
+    $("k-send").checked = false; $("k-reset").hidden = !t.holder;
+    $("kmsg").textContent = ""; $("kgo").disabled = false;
+    $("tkdlg").showModal(); $("k-name").select();
+  }
+  $("kclose").onclick = () => $("tkdlg").close();
+  async function saveTicket(body) {
+    $("kmsg").textContent = ""; $("kgo").disabled = true;
+    const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify(Object.assign({ action: "ticket_edit", code: tkEditing.t.code }, body)) });
+    $("kgo").disabled = false;
+    if (!r.ok) { $("kmsg").textContent = d.error || "Didn't work."; return; }
+    $("tkdlg").close();
+    toast(d.code + (d.holder ? " now belongs to " + d.name : " is back with " + d.name) + (body.send ? (d.emailed ? " · emailed to " + d.email : " · not emailed: " + (d.mailError || "no email")) : ""));
+    load();
+  }
+  $("tkform").addEventListener("submit", e => { e.preventDefault(); if (tkEditing) saveTicket({ name: $("k-name").value, email: $("k-email").value, phone: $("k-phone").value, note: $("k-note").value, send: $("k-send").checked }); });
+  $("k-reset").onclick = () => { if (tkEditing) saveTicket({ name: "", email: "", phone: "", note: "" }); };
+
+  // ---------- change a ticket's type ----------
+  let moving = null;
+  function retier(o, t) {
+    moving = { o, t };
+    $("t-what").textContent = t.code + " · now " + t.tierName + " · " + o.name;
+    const sel = $("t-tier"); sel.textContent = "";
+    data.summary.tiers.filter(x => x.id !== t.tier).forEach(x => {
+      const op = new Option(x.name + " · " + money(x.price) + " (" + x.left + " left)", x.id); op.disabled = x.left < 1; sel.add(op);
+    });
+    const first = [...sel.options].find(op => !op.disabled); if (first) sel.value = first.value;
+    $("tmsg").textContent = ""; $("tdone").hidden = true; $("tgo").hidden = false; $("tgo").disabled = !first;
+    showDiff(); $("tierdlg").showModal();
+  }
+  function showDiff() {
+    if (!moving) return;
+    const to = data.summary.tiers.find(x => x.id === $("t-tier").value);
+    const paid = moving.o.comp || moving.o.test ? 0 : (moving.t.price != null ? moving.t.price : moving.o.price);
+    if (!to) { $("t-diff").textContent = "Every other type is full."; return; }
+    if (!paid) { $("t-diff").textContent = "Guest list ticket: no money involved."; return; }
+    const diff = to.price - paid;
+    $("t-diff").textContent = "They paid " + money(paid) + ". " + (diff > 0 ? "Collect " + money(diff) + " more yourself." : diff < 0 ? "Refund " + money(-diff) + " in Paystack yourself." : "Same price.");
+  }
+  $("t-tier").addEventListener("change", showDiff);
+  $("tclose").onclick = () => $("tierdlg").close();
+  $("tierform").addEventListener("submit", async e => {
+    e.preventDefault(); if (!moving) return;
+    $("tmsg").textContent = ""; $("tgo").disabled = true;
+    const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify({ action: "retier", code: moving.t.code, tier: $("t-tier").value }) });
+    $("tgo").disabled = false;
+    if (!r.ok) { $("tmsg").textContent = d.error || "Didn't work."; return; }
+    $("tcode").textContent = d.code; $("tdone").hidden = false; $("tgo").hidden = true;
+    toast(d.from + " is now " + d.tierName + ": " + d.code);
+    load();
+  });
+
+  // ---------- ticket settings ----------
+  // Prices, how many of each type are on sale, on/off and end dates. Auto-refresh leaves the form alone while it's being edited.
+  let setDirty = false;
+  const toLocal = iso => iso ? new Date(Date.parse(iso) + 3 * 3600e3).toISOString().slice(0, 16) : ""; // Nairobi is UTC+3 all year
+  const fromLocal = v => v ? v + ":00+03:00" : "";
+  function renderSettings(force) {
+    if (setDirty && !force) return;
+    const s = data.summary, box = $("setrows");
+    box.textContent = "";
+    s.tiers.forEach(t => {
+      const row = el("div", "srow" + (t.on ? "" : " off")); row.dataset.id = t.id;
+      const nm = el("div", "nm"), b = el("b", null, t.name);
+      if (t.custom) b.appendChild(el("span", "tag", t.prefix + " codes"));
+      if (t.people > 1) b.appendChild(el("span", "tag", "Group of " + t.people));
+      const unit = n => t.people > 1 ? n + (n === 1 ? " group" : " groups") : String(n);
+      nm.append(b, el("small", null, unit(t.sold) + " sold · " + unit(t.left) + " left" + (t.people > 1 ? " · " + (t.places || 0) + " people" : "") + (t.custom && !t.on ? " · hidden from the ticket page" : "")));
+      const f = (lab, inp) => { const d = el("div"); const l = el("label", null, lab); l.htmlFor = inp.id; d.append(l, inp); return d; };
+      const price = el("input"); price.type = "number"; price.min = 10; price.step = 1; price.value = t.price; price.id = "s-price-" + t.id; price.dataset.k = "price";
+      const cap = el("input"); cap.type = "number"; cap.min = 0; cap.step = 1; cap.value = t.cap; cap.id = "s-cap-" + t.id; cap.dataset.k = "cap";
+      const until = el("input"); until.type = "datetime-local"; until.value = toLocal(t.until); until.id = "s-until-" + t.id; until.dataset.k = "until";
+      const sw = el("label", "onsw"); const on = el("input"); on.type = "checkbox"; on.checked = t.on; on.dataset.k = "on"; sw.append(on, "On sale");
+      row.append(nm, f(t.people > 1 ? "Price per group (KSh)" : "Price (KSh)", price), f(t.people > 1 ? "Groups on sale" : "Tickets on sale", cap), f("Sales end (Nairobi, optional)", until), sw);
+      {
+        const x = el("div", "xtra");
+        const name = el("input"); name.maxLength = 30; name.value = t.name; name.id = "s-name-" + t.id; name.dataset.k = "name";
+        const perks = el("input"); perks.maxLength = 160; perks.value = t.perks || ""; perks.id = "s-perks-" + t.id; perks.dataset.k = "perks";
+        perks.placeholder = t.custom ? "What it includes, separated by commas" : ({ early: "Empty: Entry to Act 1", regular: "Empty: Entry to Act 1, Opens after Early Bird", vip: "Empty: Fast-lane entry, VIP area, Limited NOCTRA Act 1 piece" }[t.id] || "What it includes, separated by commas");
+        if (!t.custom) { x.append(f("Name", name), f("What it includes (shown on the ticket card)", perks)); row.appendChild(x); }
+        else {
+        const ppl = el("input"); ppl.type = "number"; ppl.min = 1; ppl.max = 10; ppl.step = 1; ppl.value = t.people || 1; ppl.id = "s-people-" + t.id; ppl.dataset.k = "people";
+        if (t.places > 0) { ppl.disabled = true; ppl.title = "Fixed once tickets exist"; }
+        const del = btn("Delete type", "ghost sm danger", () => deleteType(t));
+        x.append(f("Name", name), f("What it includes", perks), f("People per ticket", ppl), del);
+        row.appendChild(x);
+        }
+      }
+      box.appendChild(row);
+    });
+    $("s-total").value = s.total;
+    $("luckyrows").textContent = "";
+    (s.milestones || []).forEach(m => luckyRow(m));
+    const nextLucky = (s.milestones || []).find(m => m.n > (s.customers || 0));
+    const tn = id => (s.tiers.find(t => t.id === id) || {}).name;
+    $("s-luckyinfo").textContent = (s.customers || 0) + " paying customer" + (s.customers === 1 ? "" : "s") + " so far (test and guest-list orders don't count)." + (nextLucky ? " Next: customer no. " + nextLucky.n.toLocaleString("en-KE") + " gets a free " + (tn(nextLucky.tier) || "ticket of the type they bought") + "." : "") + " It's emailed to them and shown on their screen.";
+    $("s-info").textContent = s.totalSold + " of " + s.total.toLocaleString("en-KE") + " places taken across all types. The public page shows prices and Sold out, never how many are left.";
+    $("smsg").textContent = ""; setDirty = false;
+  }
+  // One row per lucky number: which customer, and which ticket type they get free.
+  function luckyRow(m) {
+    const row = el("div", "lrow");
+    const n = el("input"); n.type = "number"; n.min = 1; n.max = 100000; n.step = 1; n.value = m ? m.n : ""; n.placeholder = "e.g. 500"; n.dataset.l = "n"; n.setAttribute("aria-label", "Customer number");
+    const sel = el("select"); sel.dataset.l = "tier"; sel.setAttribute("aria-label", "Free ticket type");
+    sel.add(new Option(matchMedia("(max-width:640px)").matches ? "As bought" : "Same type they bought", ""));
+    data.summary.tiers.forEach(t => sel.add(new Option(t.name + (t.people > 1 ? " (group of " + t.people + ")" : ""), t.id)));
+    sel.value = m ? m.tier || "" : "";
+    const x = btn("Remove", "ghost sm", () => { row.remove(); setDirty = true; badges(); }); x.setAttribute("aria-label", "Remove customer no. " + (m ? m.n : "row"));
+    row.append(el("span", null, "Customer no."), n, el("span", null, "gets a free"), sel, x);
+    $("luckyrows").appendChild(row);
+    return row;
+  }
+  $("luckyadd").onclick = () => { luckyRow(null).querySelector("input").focus(); setDirty = true; badges(); };
+  $("setform").addEventListener("input", () => { setDirty = true; $("smsg").textContent = ""; badges(); });
+  $("s-undo").onclick = () => { setDirty = false; renderSettings(true); badges(); };
+  $("addtype").onclick = () => {
+    if (setDirty && !confirm("You have unsaved changes in Settings. Adding a type reloads them, so those changes will be lost. Go on?")) return;
+    $("typeform").reset(); $("y-on").checked = true; $("ymsg").textContent = ""; peopleLabels(); $("typedlg").showModal(); $("y-name").focus();
+  };
+  $("yclose").onclick = () => $("typedlg").close();
+  // Group types: price and number on sale are per group.
+  const peopleLabels = () => {
+    const n = Number($("y-people").value) || 1;
+    $("y-pricelab").textContent = n > 1 ? "Price for the group of " + n + " (KSh)" : "Price (KSh)";
+    $("y-caplab").textContent = n > 1 ? "Groups on sale" : "Tickets on sale";
+    $("y-peoplehint").textContent = n > 1 ? "One purchase makes " + n + " QR codes, one per person, so friends can walk in separately. Each takes a place in the event total." : "A group ticket is bought once and makes one QR code per person, so friends can walk in separately.";
+  };
+  $("y-people").addEventListener("change", peopleLabels);
+  $("typeform").addEventListener("submit", async e => {
+    e.preventDefault(); $("ymsg").textContent = ""; $("ygo").disabled = true;
+    const body = { action: "type_add", name: $("y-name").value, people: $("y-people").value, price: $("y-price").value, cap: $("y-cap").value, perks: $("y-perks").value, until: fromLocal($("y-until").value), on: $("y-on").checked };
+    const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify(body) });
+    $("ygo").disabled = false;
+    if (!r.ok) { $("ymsg").textContent = d.error || "Didn't work."; return; }
+    $("typedlg").close();
+    toast(d.tier.name + (d.tier.people > 1 ? " (group of " + d.tier.people + ")" : "") + " added. Its codes start with " + d.tier.prefix + "." + (d.tier.on ? " It's on the ticket page now." : ""));
+    setDirty = false; await load(); renderSettings(true); badges();
+  });
+  async function deleteType(t) {
+    if (!confirm("Delete the ticket type " + t.name + "? This only works while none have been sold or given out.")) return;
+    const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify({ action: "type_delete", id: t.id }) });
+    if (!r.ok) return toast(d.error || "Didn't work.");
+    toast(t.name + " deleted.");
+    setDirty = false; await load(); renderSettings(true); badges();
+  }
+  $("setform").addEventListener("submit", async e => {
+    e.preventDefault();
+    const tiers = {};
+    document.querySelectorAll("#setrows .srow").forEach(r => {
+      const g = k => r.querySelector("[data-k=" + k + "]");
+      tiers[r.dataset.id] = { price: g("price").value, cap: g("cap").value, until: fromLocal(g("until").value), on: g("on").checked };
+      if (g("name")) Object.assign(tiers[r.dataset.id], { name: g("name").value, perks: g("perks").value });
+      if (g("people") && !g("people").disabled) tiers[r.dataset.id].people = g("people").value;
+    });
+    const lower = data.summary.tiers.filter(t => Number(tiers[t.id].cap) < t.sold);
+    if (lower.length && !confirm(lower.map(t => t.name).join(", ") + ": fewer on sale than already sold. No tickets are taken back; it just stops selling. Save?")) return;
+    $("s-save").disabled = true;
+    const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify({ action: "settings", total: $("s-total").value, milestones: [...document.querySelectorAll("#luckyrows .lrow")].map(r => ({ n: r.querySelector("[data-l=n]").value, tier: r.querySelector("[data-l=tier]").value })).filter(x => x.n !== ""), tiers }) });
+    $("s-save").disabled = false;
+    if (!r.ok) { $("smsg").textContent = d.error || "Didn't save."; return; }
+    setDirty = false; badges(); toast("Settings saved. The ticket page uses them now.");
+    await load();
+  });
+
+  // ---------- crew passes ----------
+  // Ticking passes to email together. Only active passes with an email can be ticked.
+  const picked = new Set();
+  const pickable = c => !c.revokedAt && !!c.email;
+  let crewShown = [];
+  function pickState() {
+    const all = data.crew || [], ok = new Set(all.filter(pickable).map(c => c.code));
+    [...picked].forEach(c => { if (!ok.has(c)) picked.delete(c); });
+    const shown = crewShown.filter(pickable), n = picked.size;
+    $("pickbar").hidden = !ok.size;
+    $("pk-all").checked = shown.length > 0 && shown.every(c => picked.has(c.code));
+    $("pk-all").indeterminate = !$("pk-all").checked && shown.some(c => picked.has(c.code));
+    const notYet = all.filter(c => pickable(c) && !c.emailedAt).length;
+    $("pk-new").textContent = "Tick not emailed yet (" + notYet + ")"; $("pk-new").disabled = !notYet;
+    $("pk-n").textContent = n ? n + " ticked" : ok.size + " pass" + (ok.size === 1 ? "" : "es") + " with an email";
+    $("pk-send").disabled = !n || sendingPasses;
+    $("pk-send").textContent = n ? "Email " + n + " pass" + (n === 1 ? "" : "es") : "Email ticked passes";
+  }
+  $("pk-all").onchange = () => { crewShown.filter(pickable).forEach(c => $("pk-all").checked ? picked.add(c.code) : picked.delete(c.code)); renderCrew(); };
+  $("pk-new").onclick = () => { picked.clear(); (data.crew || []).filter(c => pickable(c) && !c.emailedAt).forEach(c => picked.add(c.code)); renderCrew(); };
+  let sendingPasses = false;
+  $("pk-send").onclick = async () => {
+    const codes = [...picked], m = $("pk-msg");
+    if (!codes.length) return;
+    if (!data.summary.mail) { m.className = "msg err"; m.textContent = "Server email isn't set up, so passes can only be emailed one by one (Email pass on each card)."; return; }
+    if (!confirm("Email " + codes.length + " crew pass" + (codes.length === 1 ? "" : "es") + " now? Each person gets their own pass.")) return;
+    sendingPasses = true; pickState();
+    const sent = [], skipped = [], failed = [];
+    for (let i = 0; i < codes.length; i += 5) {
+      m.className = "msg"; m.textContent = "Sending " + Math.min(i + 5, codes.length) + " of " + codes.length + "…";
+      const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify({ action: "crew_email_many", codes: codes.slice(i, i + 5) }) });
+      if (!r.ok) { failed.push(...codes.slice(i).map(code => ({ code, name: code, why: d.error || "didn't send" }))); break; }
+      sent.push(...d.sent); skipped.push(...d.skipped); failed.push(...d.failed);
+      d.sent.forEach(x => picked.delete(x.code));
+    }
+    sendingPasses = false;
+    m.className = failed.length ? "msg err" : "msg ok";
+    m.textContent = "Emailed " + sent.length + " pass" + (sent.length === 1 ? "" : "es") + "." +
+      (skipped.length ? " Skipped " + skipped.length + " (" + skipped.map(x => x.name + ": " + x.why).join(", ") + ")." : "") +
+      (failed.length ? " Didn't send " + failed.length + ": " + failed.map(x => x.name).join(", ") + ". They're still ticked: try again. " + (failed[0].why || "") : "");
+    toast("Emailed " + sent.length + " pass" + (sent.length === 1 ? "" : "es"));
+    await load();
+  };
+  function renderCrew() {
+    const all = data.crew || [], q = $("cq").value.trim().toLowerCase(), box = $("crewlist");
+    const list = all.filter(c => !q || [c.name, c.role, c.code, c.email, c.note].some(v => String(v || "").toLowerCase().includes(q)));
+    crewShown = list;
+    const active = all.filter(c => !c.revokedAt);
+    $("crewcount").textContent = active.length + " active pass" + (active.length === 1 ? "" : "es") + " · " + active.filter(c => c.scans).length + " scanned in" + (all.length > active.length ? " · " + (all.length - active.length) + " revoked" : "");
+    box.textContent = "";
+    pickState();
+    if (!list.length) { box.appendChild(el("div", "card empty", all.length ? "Nothing matches." : "No crew passes yet. Make one for each person working the night.")); return; }
+    list.forEach(c => {
+      const card = el("div", "order"), head = el("div", "head"), who = el("div", "who"), meta = el("div", "meta");
+      const nm = el("b", null, c.name + " ");
+      nm.appendChild(el("span", "pill " + (c.revokedAt ? "p-void" : "p-crew"), c.revokedAt ? "Revoked" : (c.role || "Crew")));
+      if (pickable(c)) {
+        const lab = el("label", "pick"), cb = el("input"); cb.type = "checkbox"; cb.checked = picked.has(c.code);
+        cb.setAttribute("aria-label", "Tick " + c.name + " to email their pass");
+        cb.onchange = () => { cb.checked ? picked.add(c.code) : picked.delete(c.code); card.classList.toggle("picked", cb.checked); pickState(); };
+        lab.appendChild(cb); who.appendChild(lab); card.classList.toggle("picked", cb.checked);
+      }
+      who.append(nm);
+      if (c.email) who.appendChild(el("div", null, c.email));
+      if (c.phone) who.appendChild(el("div", null, c.phone));
+      if (c.note) who.appendChild(el("div", null, "“" + c.note + "”"));
+      if (c.emailedAt && !c.revokedAt) who.appendChild(el("div", "sentpill", "✓ Pass emailed " + when(c.emailedAt)));
+      meta.append(el("b", null, c.code), el("div", null, c.revokedAt ? "Revoked " + when(c.revokedAt) + (c.revokeReason ? " · " + c.revokeReason : "") : c.scans ? "Last in " + when(c.lastScan) + " · " + c.scans + " scan" + (c.scans === 1 ? "" : "s") : "Not scanned yet"), el("div", null, "Made " + when(c.at)));
+      head.append(who, meta); card.appendChild(head);
+      const foot = el("div", "ofoot");
+      if (!c.revokedAt) {
+        foot.appendChild(btn("Crew tag", "ghost sm", () => window.open("/act1/admin/tags/?c=" + encodeURIComponent(c.code), "_blank", "noopener")));
+        if (!/^admin\b/i.test(String(c.role || "").trim())) foot.appendChild(btn("Show QR", "ghost sm", () => showQr(c)));
+        if (c.email) foot.appendChild(btn("Email pass", "ghost sm", b => emailCrew(c, b)));
+        foot.appendChild(btn("Copy code", "ghost sm", () => copy(c.code)));
+        foot.appendChild(btn("Revoke", "ghost sm", () => {
+          const reason = prompt("Revoke " + c.name + "'s crew pass (" + c.code + ")?\nThe door will refuse it.\n\nReason (optional):", "");
+          if (reason === null) return;
+          crewAct("crew_revoke", c.code, c.name + "'s pass revoked", { reason });
+        }));
+      } else foot.appendChild(btn("Restore", "ghost sm", () => crewAct("crew_restore", c.code, c.name + "'s pass works again")));
+      card.appendChild(foot);
+      box.appendChild(card);
+    });
+  }
+  async function crewAct(action, code, okMsg, extra = {}) {
+    const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify(Object.assign({ action, code }, extra)) });
+    if (r.ok) toast(okMsg); else if (r.status !== 401) toast(d.error || "Didn't work.");
+    await load();
+  }
+  function showQr(c) {
+    $("q-title").textContent = "Crew pass"; $("q-img").src = "/api/qr?c=" + encodeURIComponent(c.code); $("q-img").alt = "QR code for crew pass " + c.code;
+    $("q-code").textContent = c.code; $("q-who").textContent = (c.role ? c.role + " · " : "") + c.name;
+    $("qrdlg").showModal();
+  }
+  $("qclose").onclick = () => $("qrdlg").close();
+  async function emailCrew(c, b) {
+    if (!confirm("Email the crew pass to " + c.email + "?")) return;
+    b.disabled = true;
+    if (data.summary.mail) {
+      const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify({ action: "crew_email", code: c.code }) });
+      b.disabled = false;
+      if (r.ok) { toast("Sent to " + c.email); load(); return; }
+      if (!d.fallback) return d.error && d.error.length > 60 ? alert(d.error) : toast(d.error || "Email didn't send. Try again.");
+      b.disabled = true;
+    }
+    const esc = v => String(v || "").replace(/[<>&"]/g, "");
+    // Looks like the printed crew tag: night card, bold name, red lines, ACT ONE.
+    const html = '<table role="presentation" cellpadding="0" cellspacing="0" width="320" align="center" style="width:320px;margin:0 auto 18px;background:#1D2028;border:1px solid #3a3f4b;border-radius:18px;font-family:Arial,Helvetica,sans-serif">' +
+      '<tr><td style="padding:22px 24px 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>' +
+      '<td style="font-size:10px;letter-spacing:3px;color:#b9b4ab"><span style="color:#E5484D">&#10022;</span> NOCTRA&reg;</td><td align="right" style="font-size:10px;letter-spacing:3px;color:#b9b4ab">17 &middot; 04 &middot; 27</td></tr></table>' +
+      '<div style="height:2px;background:#E5484D;margin:10px 0 18px"></div></td></tr>' +
+      '<tr><td align="center" style="padding:0 24px"><div style="font-family:\'Arial Black\',Arial,Helvetica,sans-serif;font-weight:900;text-transform:uppercase;letter-spacing:.5px;font-size:26px;line-height:1.1;color:#E7E2D9">' + esc(c.name) + '</div>' +
+      '<div style="font-size:10px;letter-spacing:4px;color:#E5484D;margin:10px 0 18px">DISCIPLINE IN THE DARK</div>' +
+      '<img src="' + location.origin + '/api/qr?c=' + encodeURIComponent(c.code) + '" width="200" height="200" alt="QR code for crew pass ' + c.code + '" style="display:block;margin:0 auto;width:200px;height:200px;border:8px solid #ffffff;border-radius:10px;background:#ffffff">' +
+      '<div style="font-size:11px;letter-spacing:3px;color:#8C95A6;margin:10px 0 0">' + c.code + '</div></td></tr>' +
+      '<tr><td style="padding:16px 24px 22px"><div style="height:1px;background:#3a3f4b;margin:0 0 12px"></div>' +
+      '<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td><div style="font-size:24px;font-weight:800;letter-spacing:1px;color:#ece6dc">ACT ONE</div>' +
+      '<div style="font-size:9px;letter-spacing:3px;color:#8f97a6;margin-top:4px">CREW' + (c.role ? " &middot; " + esc(c.role).toUpperCase() : "") + '</div></td>' +
+      '<td align="right" style="font-size:9px;letter-spacing:3px;color:#8f97a6;line-height:1.7">NAIROBI<br>KENYA</td></tr></table></td></tr></table>' +
+      '<p style="text-align:center;font-family:Arial,sans-serif;font-size:12px;color:#666666">Show the QR code at the door. It gets you in and out all night. Don&#39;t share it.</p>';
+    const message = "Your NOCTRA Act 1 crew pass" + (c.role ? " (" + c.role + ")" : "") + ": " + c.code +
+      "\n\nSaturday 17 April 2027, Nairobi. Show the QR code at the door; it gets you in and out all night. Don't share it.";
+    try {
+      const r = await fetch("https://api.emailjs.com/api/v1.0/email/send", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(Object.assign({}, EMAILJS, { template_params: {
+          email: c.email, to_email: c.email, user_email: c.email, reply_to: "noctranbo@gmail.com",
+          to_name: c.name, name: c.name, subject: "Your NOCTRA Act 1 crew pass", order_ref: c.code, order_id: c.code,
+          total: "Crew", message, order_html: html } })) });
+      toast(r.ok ? "Sent to " + c.email : "Email didn't send. Try again.");
+    } catch { toast("Email didn't send. Try again."); }
+    b.disabled = false;
+  }
+  $("cq").addEventListener("input", () => data && renderCrew());
+  // Prints the crew in the list right now (all active passes, or the ones the search found).
+  $("printtags").onclick = () => {
+    const q = $("cq").value.trim().toLowerCase();
+    const list = (data.crew || []).filter(c => !c.revokedAt && (!q || [c.name, c.role, c.code, c.email, c.note].some(v => String(v || "").toLowerCase().includes(q))));
+    if (!list.length) return toast("No active crew passes to print.");
+    window.open("/act1/admin/tags/" + (q ? "?c=" + encodeURIComponent(list.map(c => c.code).join(",")) : ""), "_blank", "noopener");
+  };
+  $("addcrew").onclick = () => { $("crewform").reset(); $("wmsg").textContent = ""; $("wdone").hidden = true; $("wgo").hidden = false; $("crewdlg").showModal(); $("w-name").focus(); };
+  $("wclose").onclick = () => $("crewdlg").close();
+  $("crewform").addEventListener("submit", async e => {
+    e.preventDefault(); $("wmsg").textContent = ""; $("wgo").disabled = true;
+    const body = { action: "crew_add", name: $("w-name").value, role: $("w-role").value, qty: $("w-qty").value, email: $("w-email").value, phone: $("w-phone").value, note: $("w-note").value };
+    const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify(body) });
+    $("wgo").disabled = false;
+    if (!r.ok) { $("wmsg").textContent = d.error || "Didn't work."; return; }
+    $("wcodes").textContent = d.codes.join("\n"); $("wdone").hidden = false; $("wgo").hidden = true;
+    toast(d.codes.length + " crew pass" + (d.codes.length > 1 ? "es" : "") + " made");
+    load();
+  });
+
+  // ---------- staff logins ----------
+  const PRESETS = { all: null, door: ["door"], box: ["find", "edit", "guests", "crew", "door"] };
+  const permLabel = id => (data.perms && data.perms[id]) || id;
+  const accessName = u => u.perms.length === Object.keys(data.perms || {}).length ? "Admin" : u.perms.length === 1 && u.perms[0] === "door" ? "Door" : "Staff";
+  // "Ask to join" requests: Approve opens the new-login form filled in; Decline removes the request.
+  let approving = null;
+  function renderJoin() {
+    const list = data.requests || [], box = $("joinlist"); box.textContent = "";
+    $("joinbox").hidden = !list.length || !can("staff"); $("joinn").textContent = list.length ? "(" + list.length + ")" : "";
+    list.forEach(q => {
+      const card = el("div", "order ask"), head = el("div", "head"), who = el("div", "who"), meta = el("div", "meta");
+      who.append(el("b", null, q.name), el("div", null, q.email));
+      if (q.note) who.appendChild(el("div", "count", "\u201c" + q.note + "\u201d"));
+      meta.appendChild(el("div", null, "Asked " + when(q.at)));
+      head.append(who, meta); card.appendChild(head);
+      const foot = el("div", "ofoot");
+      foot.appendChild(btn("Approve", "sm", () => { approving = q; openStaff(null, q); }));
+      foot.appendChild(btn("Decline", "ghost sm", async b => {
+        if (!confirm("Decline " + q.name + "'s request? They aren't told, and can ask again.")) return;
+        b.disabled = true;
+        const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify({ action: "staff_decline", rid: q.id }) });
+        b.disabled = false;
+        if (!r.ok) { if (r.status !== 401 && r.status !== 403) toast(d.error || "Didn't work."); if (r.status === 404) load(); return; }
+        data.staff = d.staff; data.requests = d.requests; renderStaff(); badges(); toast(q.name + "'s request declined");
+      }));
+      card.appendChild(foot); box.appendChild(card);
+    });
+  }
+  function renderStaff() {
+    renderJoin();
+    const box = $("stafflist"); box.textContent = "";
+    $("addstaff").disabled = !data.logins;
+    $("tagall").hidden = !can("crew") || !(data.staff || []).some(u => !u.disabledAt); $("dbcheck").hidden = !data.logins;
+    if (!data.logins) { $("staffcount").textContent = ""; box.appendChild(el("div", "card empty", "Staff logins aren't switched on. Add TURSO_DATABASE_URL and TURSO_AUTH_TOKEN in Vercel, then redeploy.")); return; }
+    if (!data.staff) { $("staffcount").textContent = ""; box.appendChild(el("div", "card empty", "Couldn't load the staff list. Press Refresh in a minute.")); return; }
+    const all = data.staff, on = all.filter(u => !u.disabledAt);
+    $("staffcount").textContent = on.length + " active login" + (on.length === 1 ? "" : "s") + " · " + on.filter(u => accessName(u) === "Admin").length + " with full access" + (all.length > on.length ? " · " + (all.length - on.length) + " switched off" : "");
+    if (!all.length) { box.appendChild(el("div", "card empty", "No staff logins yet. Add yourself as an Admin first, then the door crew.")); return; }
+    const meId = data.me && data.me.id;
+    all.forEach(u => {
+      const card = el("div", "order"), head = el("div", "head"), who = el("div", "who"), meta = el("div", "meta");
+      const nm = el("b", null, u.name + " ");
+      const an = accessName(u);
+      nm.appendChild(el("span", "pill " + (u.disabledAt ? "p-void" : an === "Admin" ? "p-live" : "p-crew"), u.disabledAt ? "Switched off" : an));
+      if (u.id === meId) nm.appendChild(el("span", "pill p-test", "You"));
+      if (u.invited && !u.disabledAt) nm.appendChild(el("span", "pill p-test", "Invited, not set up yet"));
+      who.append(nm, el("div", null, u.email));
+      if (an !== "Admin") { const pp = el("div", "permpills"); u.perms.forEach(x => pp.appendChild(el("span", "pill", permLabel(x)))); who.appendChild(pp); }
+      const tag = can("crew") && !u.disabledAt ? tagOf(u) : null;
+      if (tag && tag.emailedAt) who.appendChild(el("div", "sentpill", "✓ Crew tag emailed " + when(tag.emailedAt)));
+      meta.append(el("div", null, u.lastLogin ? "Last login " + when(u.lastLogin) : u.invited ? "Hasn't opened the invite yet" : "Never logged in"), el("div", null, "Added " + when(u.createdAt)));
+      head.append(who, meta); card.appendChild(head);
+      const foot = el("div", "ofoot");
+      if (can("crew") && !u.disabledAt) foot.appendChild(btn(tag && tag.emailedAt ? "Resend crew tag" : "Send crew tag", "sm", () => openStag(u)));
+      if (u.id !== meId) {
+        if (!u.disabledAt) {
+          foot.appendChild(btn("Change access", "ghost sm", () => openStaff(u)));
+          foot.appendChild(btn(u.invited ? "Resend invite" : "Send reset link", "ghost sm", b => staffLinkFor(u, b)));
+          if (!u.invited) foot.appendChild(btn("Set password", "ghost sm", () => {
+            const pw = prompt("New password for " + u.name + " (8 or more characters).\nThey'll be logged out everywhere.", makePass());
+            if (pw === null) return;
+            staffAct({ action: "staff_password", id: u.id, password: pw }, "Password changed. Tell " + u.name + " the new one.");
+          }));
+          foot.appendChild(btn("Switch off", "ghost sm", () => { if (confirm("Switch off " + u.name + "'s login? They're logged out straight away.")) staffAct({ action: "staff_off", id: u.id }, u.name + " can't log in now"); }));
+        } else foot.appendChild(btn("Switch on", "ghost sm", () => staffAct({ action: "staff_on", id: u.id }, u.name + " can log in again")));
+        foot.appendChild(btn("Delete", "ghost sm", () => { if (confirm("Delete " + u.name + "'s login for good?")) staffAct({ action: "staff_delete", id: u.id }, u.name + "'s login deleted"); }));
+      } else foot.appendChild(el("span", "count", "Change your own password at /staff/."));
+      card.appendChild(foot);
+      box.appendChild(card);
+    });
+  }
+  // The crew pass a staff member already has. The server picks it the same way when it sends (crewStaff).
+  function tagOf(u) {
+    const low = v => String(v || "").trim().toLowerCase(), same = (data.crew || []).filter(c => !c.revokedAt && low(c.email) === low(u.email));
+    return same.find(c => low(c.name) === low(u.name)) || (same.length === 1 ? same[0] : null);
+  }
+  let tagFor = null;
+  function stagHint() {
+    const t = tagOf(tagFor), role = t ? t.role : $("st-role").value;
+    $("st-hint").textContent = /^admin\b/i.test(String(role || "").trim()) ? "Admin tags have no QR code. The door checks admins by name." : "The QR code on the tag gets them in and out all night.";
+  }
+  function openStag(u) {
+    tagFor = u; const t = tagOf(u);
+    $("st-title").textContent = "Crew tag for " + u.name; $("st-msg").textContent = "";
+    $("st-info").textContent = t ? "Sends their tag (" + (t.role || "Crew") + ", " + t.code + ") to " + u.email + "." : "Makes their tag and emails it to " + u.email + ".";
+    $("st-rolebox").hidden = !!t; $("st-role").required = !t;
+    $("st-role").value = guessRole(u);
+    stagHint(); $("stagdlg").showModal(); (t ? $("st-go") : $("st-role")).focus();
+  }
+  // Everyone at once: a tick and a role per person, sent one after another so each shows its own result.
+  let taRows = [], taBusy = false;
+  const guessRole = u => accessName(u) === "Admin" ? "Admin" : accessName(u) === "Door" ? "Door" : "";
+  function taCount() {
+    const n = taRows.filter(x => x.cb.checked).length, need = taRows.filter(x => x.cb.checked && x.role && !x.role.value.trim()).length;
+    $("ta-go").textContent = n ? "Send " + n + " tag" + (n === 1 ? "" : "s") : "Send"; $("ta-go").disabled = taBusy || !n;
+    if (!taBusy) $("ta-info").textContent = "Tick who gets their tag by email." + (need ? " " + need + " " + (need === 1 ? "person needs" : "people need") + " a role first." : "");
+  }
+  $("tagall").onclick = () => {
+    const box = $("ta-rows"); box.textContent = ""; $("ta-msg").textContent = "";
+    taRows = (data.staff || []).filter(u => !u.disabledAt).map((u, i) => {
+      const t = tagOf(u), row = el("div", "ta-row"), cb = el("input"), lab = el("label", null, u.name), st = el("div", "ta-st");
+      cb.type = "checkbox"; cb.id = "ta-" + i; cb.checked = !(t && t.emailedAt); cb.onchange = taCount; lab.htmlFor = cb.id; lab.appendChild(el("small", null, u.email));
+      let role = null, last;
+      if (t) last = el("span", "count", t.role || "Crew");
+      else { role = last = el("input"); role.setAttribute("list", "roles"); role.maxLength = 40; role.placeholder = "Role"; role.value = guessRole(u); role.setAttribute("aria-label", "Role for " + u.name); role.oninput = () => { st.textContent = ""; taCount(); }; }
+      if (t && t.emailedAt) st.textContent = "Already sent " + when(t.emailedAt) + ". Tick to send again.";
+      row.append(cb, lab, last, st); box.appendChild(row);
+      return { u, cb, role, st };
+    });
+    taCount(); $("tadlg").showModal();
+  };
+  $("ta-close").onclick = () => $("tadlg").close();
+  $("tadlg").addEventListener("cancel", e => { if (taBusy) e.preventDefault(); });
+  $("taform").addEventListener("submit", async e => {
+    e.preventDefault(); if (taBusy) return;
+    const go = taRows.filter(x => x.cb.checked), blank = go.filter(x => x.role && !x.role.value.trim()), say = (x, cls, t) => { x.st.className = "ta-st " + cls; x.st.textContent = t; };
+    if (!go.length) return;
+    if (blank.length) { blank.forEach(x => say(x, "err", "Enter a role, or untick them.")); blank[0].role.focus(); return; }
+    taBusy = true; $("ta-close").disabled = true; taRows.forEach(x => { x.cb.disabled = true; if (x.role) x.role.disabled = true; }); taCount();
+    let sent = 0, failed = 0;
+    for (const [i, x] of go.entries()) {
+      $("ta-msg").className = "msg"; $("ta-msg").textContent = "Sending " + (i + 1) + " of " + go.length + "…"; say(x, "", "Sending…");
+      const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify({ action: "crew_staff", id: x.u.id, role: x.role ? x.role.value.trim() : "" }) });
+      if (r.ok) { sent++; x.cb.checked = false; say(x, "ok", "✓ Sent to " + d.to); }
+      else { failed++; say(x, "err", d.error || "Didn't send."); if (r.status === 401 || r.status === 403) { $("tadlg").close(); break; } }
+    }
+    taBusy = false; $("ta-close").disabled = false; taRows.forEach(x => { x.cb.disabled = false; if (x.role) x.role.disabled = false; });
+    $("ta-msg").className = failed ? "msg err" : "msg ok";
+    $("ta-msg").textContent = "Sent " + sent + " of " + go.length + "." + (failed ? " The ones that didn't send are still ticked: press Send to try again." : "");
+    taCount(); await load();
+  });
+  // Reads the whole database and says what doesn't add up.
+  async function runCheck() {
+    $("ck-rows").textContent = ""; $("ck-sum").textContent = "Checking every record…"; $("ck-again").disabled = true;
+    const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify({ action: "db_check" }) });
+    $("ck-again").disabled = false;
+    if (!r.ok) { $("ck-sum").textContent = d.error || "Couldn't check. Try again."; return; }
+    const n = d.items.filter(i => i.level !== "ok").length;
+    $("ck-sum").textContent = n ? n + " thing" + (n === 1 ? "" : "s") + " to look at." : "Everything is okay.";
+    d.items.slice().sort((a, b) => (a.level === "ok") - (b.level === "ok")).forEach(i => {
+      const row = el("div", "ck " + i.level); row.append(el("b", null, i.label), el("span", null, i.text || i.count + " found. " + i.fix));
+      if (i.list.length) { const ul = el("ul"); i.list.forEach(t => ul.appendChild(el("li", null, t))); if (i.count > i.list.length) ul.appendChild(el("li", null, "and " + (i.count - i.list.length) + " more")); row.appendChild(ul); }
+      $("ck-rows").appendChild(row);
+    });
+  }
+  $("dbcheck").onclick = () => { $("ckdlg").showModal(); runCheck(); };
+  $("ck-again").onclick = runCheck; $("ck-close").onclick = () => $("ckdlg").close();
+  $("st-role").addEventListener("input", stagHint);
+  $("st-close").onclick = () => $("stagdlg").close();
+  $("stagform").addEventListener("submit", async e => {
+    e.preventDefault();
+    const u = tagFor, go = $("st-go"); if (go.disabled) return;
+    go.disabled = true; $("st-msg").textContent = "Sending…";
+    try {
+      const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify({ action: "crew_staff", id: u.id, role: $("st-role").value.trim() }) });
+      if (r.ok) { $("stagdlg").close(); toast("Crew tag sent to " + d.to); }
+      else $("st-msg").textContent = (d.error || "Didn't work. Try again.") + (d.made ? " Their tag is made and saved, so sending again uses the same one." : "");
+      if (r.ok || d.made) await load();
+    } catch { $("st-msg").textContent = "No connection. Try again."; }
+    finally { go.disabled = false; }
+  });
+  // A new invite or reset link for someone, emailed and shown to copy.
+  async function staffLinkFor(u, b) {
+    if (!confirm((u.invited ? "Send " + u.name + " a new invite link?" : "Send " + u.name + " a link to pick a new password?\nTheir current password keeps working until they use it.") + "\nOlder links for them stop working.")) return;
+    b.disabled = true;
+    const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify({ action: "staff_link", id: u.id }) });
+    b.disabled = false;
+    if (!r.ok) { if (r.status !== 401 && r.status !== 403) toast(d.error || "Didn't work."); return; }
+    data.staff = d.staff; renderStaff(); showLink(d);
+  }
+  function showLink(d) {
+    const invite = d.kind === "invite", first = String(d.name || "").split(" ")[0];
+    $("ld-title").textContent = invite ? "Invite for " + d.name : "Reset link for " + d.name;
+    $("ld-msg").textContent = d.emailed ? "Emailed to " + d.to + ". If it doesn't arrive (tell them to check Spam), send them this link yourself."
+      : data.summary.mail ? "The email didn't send" + (d.mailError ? " (" + d.mailError + ")" : "") + ". Send " + first + " this link yourself."
+      : "This site can't send emails yet, so send " + first + " this link yourself.";
+    $("ld-link").value = d.link;
+    $("ld-life").textContent = (invite ? "Works for 7 days" : "Works for 24 hours") + ", once. Anyone with the link can set the password, so only send it to " + first + ".";
+    const msg = (invite ? "Hi " + first + ", here's your NOCTRA staff login. Open this link and pick a password: " : "Hi " + first + ", here's a link to reset your NOCTRA staff password: ") + d.link;
+    $("ld-wa").onclick = () => window.open("https://wa.me/?text=" + encodeURIComponent(msg), "_blank", "noopener");
+    $("ld-copy").onclick = async () => { try { await navigator.clipboard.writeText(d.link); toast("Link copied"); } catch { $("ld-link").select(); document.execCommand("copy"); toast("Link copied"); } };
+    $("linkdlg").showModal(); $("ld-link").select();
+  }
+  async function staffAct(body, okMsg) {
+    const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify(body) });
+    if (r.ok) { toast(okMsg); data.staff = d.staff; renderStaff(); badges(); }
+    else if (r.status !== 401 && r.status !== 403) toast(d.error || "Didn't work.");
+  }
+  function makePass() {
+    const abc = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789", a = new Uint32Array(12);
+    crypto.getRandomValues(a); return Array.from(a, n => abc[n % abc.length]).join("");
+  }
+  // The tick boxes, one per permission the server knows.
+  let editingStaff = null;
+  function permBoxes(checked) {
+    const box = $("f-perms"); box.textContent = "";
+    Object.entries(data.perms || {}).forEach(([id, label]) => {
+      const l = el("label"), i = el("input"); i.type = "checkbox"; i.value = id; i.checked = checked.includes(id);
+      l.append(i, label); box.appendChild(l);
+    });
+  }
+  const tickedPerms = () => [...document.querySelectorAll("#f-perms input:checked")].map(i => i.value);
+  document.querySelectorAll("[data-preset]").forEach(a => a.onclick = e => {
+    e.preventDefault(); const p = PRESETS[a.dataset.preset] || Object.keys(data.perms || {});
+    document.querySelectorAll("#f-perms input").forEach(i => i.checked = p.includes(i.value));
+  });
+  // New login (u empty), or change an existing one's access.
+  function openStaff(u, ask) {
+    editingStaff = u || null; if (!ask) approving = null;
+    $("staffform").reset(); $("fmsg").textContent = "";
+    $("f-title").textContent = u ? "Access for " + u.name : "New staff login";
+    $("f-name").value = u ? u.name : ask ? ask.name : ""; $("f-email").value = u ? u.email : ask ? ask.email : "";
+    if (ask) $("f-title").textContent = "Approve " + ask.name;
+    $("f-name").disabled = $("f-email").disabled = !!u;
+    $("f-howrow").hidden = !!u; $("f-own").checked = false; ownPass();
+    if (u) { $("f-hint").hidden = true; $("f-hint2").hidden = true; }
+    permBoxes(u ? u.perms : ["door"]);
+    $("staffdlg").showModal(); (u ? document.querySelector("#f-perms input") : $("f-name")).focus();
+  }
+  $("addstaff").onclick = () => openStaff(null);
+  $("fclose").onclick = () => $("staffdlg").close();
+  $("f-gen").onclick = e => { e.preventDefault(); $("f-pass").value = makePass(); };
+  // Invite by email (default), or type a password yourself.
+  function ownPass() {
+    const own = $("f-own").checked;
+    $("f-passrow").hidden = !own; $("f-pass").required = own; $("f-hint").hidden = own; $("f-hint2").hidden = !own;
+    $("fgo").textContent = editingStaff ? "Save access" : own ? "Add login" : "Send invite";
+  }
+  $("f-own").onchange = ownPass;
+  $("staffform").addEventListener("submit", async e => {
+    e.preventDefault(); $("fmsg").textContent = ""; $("fgo").disabled = true;
+    const perms = tickedPerms();
+    if (!perms.length) { $("fgo").disabled = false; $("fmsg").textContent = "Tick at least one thing they can do."; return; }
+    const body = editingStaff ? { action: "staff_perms", id: editingStaff.id, perms }
+      : { action: "staff_add", name: $("f-name").value, email: $("f-email").value, password: $("f-own").checked ? $("f-pass").value : "", perms };
+    if (!editingStaff && $("f-own").checked && $("f-pass").value.length < 8) { $("fgo").disabled = false; $("fmsg").textContent = "Use at least 8 characters for the password, or untick it to send an invite."; return; }
+    const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify(body) });
+    $("fgo").disabled = false;
+    if (!r.ok) { $("fmsg").textContent = d.error || "Didn't work."; return; }
+    $("staffdlg").close();
+    data.staff = d.staff; if (d.requests) data.requests = d.requests; renderStaff(); badges();
+    approving = null;
+    if (d.link) return showLink(d);
+    toast(editingStaff ? "Access saved for " + editingStaff.name + ". It applies on their next click." : "Login added for " + body.name + ". Send them the email and password.");
+  });
+
+
+  // ---------- Guess the lineup (Lineup tab) ----------
+  let lu = null, luDirty = false;
+  const luSlot = id => lu.slots.find(x => x.id === id);
+  function luMark(d) { luDirty = d; $("lu-dirty").textContent = d ? "Unsaved changes" : ""; $("lu-save").disabled = !d; $("b-lineup").className = d ? "dot" : ""; }
+  function renderLineup(force) {
+    if (!data.lineup || (luDirty && !force)) return;
+    lu = JSON.parse(JSON.stringify(data.lineup));
+    $("lu-on").checked = !!lu.on; $("lu-title").value = lu.title || ""; $("lu-text").value = lu.text || "";
+    drawLineup(); luMark(false);
+  }
+  function drawLineup() {
+    const box = $("lu-list"); box.textContent = "";
+    lu.slots.forEach((sl, i) => {
+      const card = el("div", "lu-card" + (sl.revealed ? " rev" : "")), left = el("div"), right = el("div");
+      const ph = el("div", "lu-photo", sl.img ? "" : "?");
+      if (sl.img) { const im = el("img"); im.src = "/api/act1-admin?lineupImg=" + encodeURIComponent(sl.id) + "&v=" + (sl.imgV || 1); im.alt = ""; ph.appendChild(im); }
+      const pb = el("div", "lu-pbtns"), file = el("input"); file.type = "file"; file.accept = "image/*"; file.hidden = true;
+      file.onchange = () => file.files[0] && luUpload(i, file.files[0]);
+      pb.append(file, btn(sl.img ? "Change photo" : "Add photo", "ghost sm", () => file.click()));
+      if (sl.img) pb.appendChild(btn("Remove", "ghost sm", () => luUpload(i, null)));
+      left.append(ph, pb);
+      const f = (lab, key, max, ph2) => { const w = el("div"), l = el("label", null, lab), inp = el("input"); inp.maxLength = max; inp.value = sl[key] || ""; if (ph2) inp.placeholder = ph2; inp.oninput = () => { sl[key] = inp.value; luMark(true); }; w.append(l, inp); return w; };
+      const g = el("div", "grid2");
+      g.append(f("Card label", "label", 30, "Shadow 0" + (i + 1)), f("The right answer (artist name)", "name", 60, "Kept secret until revealed"),
+        f("Other spellings that count", "aliases", 200, "Comma separated, e.g. Big Wiz, Wiz"), f("Hint on the card (optional)", "hint", 80, "e.g. Lagos · Afrobeats"));
+      const sw = el("label", "sw-row"), cb = el("input"); cb.type = "checkbox"; cb.checked = !!sl.revealed;
+      cb.onchange = () => { if (cb.checked && !String(sl.name || "").trim()) { cb.checked = false; toast("Type the right answer first"); return; } sl.revealed = cb.checked; luMark(true); card.classList.toggle("rev", cb.checked); };
+      sw.append(cb, el("span", null, "Revealed: show the photo and name on the ticket page"));
+      const st = el("div", "lu-stats"), gs = sl.guesses || { total: 0, right: 0 };
+      st.appendChild(el("span", null, gs.total + " guess" + (gs.total === 1 ? "" : "es") + (sl.name ? " · " + gs.right + " right" : "")));
+      if (gs.total) st.appendChild(btn("See guesses", "ghost sm", () => luGuesses(sl)));
+      if (sl.revealed && !sl.winner) {
+        const sel = el("select"); (data.summary.tiers || []).forEach(t => { const o = el("option", null, t.name); o.value = t.id; sel.appendChild(o); });
+        sel.setAttribute("aria-label", "Ticket type for the winner");
+        st.append(el("span", null, "Free ticket:"), sel, btn("Draw a winner", "sm", b => luDraw(sl, sel.value, b)));
+      }
+      right.append(g, sw, st);
+      if (sl.winner) {
+        const w = el("div", "lu-win", "Winner: " + sl.winner.name + " (" + sl.winner.email + ")" + (sl.winner.ref ? " · ticket " + sl.winner.ref : "") + " · drawn " + when(sl.winner.at) + " ");
+        w.appendChild(btn("Clear winner", "ghost sm", () => { if (confirm("Clear the winner for " + sl.label + "? Their free ticket stays valid: cancel it in Orders if needed.")) luPost({ action: "lineup_clear", slot: sl.id }, "Winner cleared"); }));
+        right.appendChild(w);
+      }
+      const rm = btn("Remove act", "ghost sm", () => { if (confirm("Remove " + (sl.label || "this act") + " and its photo? Guesses for it are kept but no longer shown.")) { lu.slots.splice(i, 1); drawLineup(); luMark(true); } });
+      rm.style.marginTop = "10px"; right.appendChild(rm);
+      card.append(left, right); box.appendChild(card);
+    });
+  }
+  ["lu-on", "lu-title", "lu-text"].forEach(id => $(id).addEventListener("input", () => luMark(true)));
+  $("lu-on").addEventListener("change", () => luMark(true));
+  $("lu-add").onclick = () => { const n = lu.slots.length + 1; lu.slots.push({ id: "", label: "Shadow " + String(n).padStart(2, "0"), name: "", aliases: "", hint: "", revealed: false, img: false, guesses: { total: 0, right: 0 } }); drawLineup(); luMark(true); };
+  async function luPost(body, okMsg) {
+    const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify(body) });
+    if (!r.ok) { if (r.status !== 401 && r.status !== 403) { $("lu-msg").className = "msg err"; $("lu-msg").textContent = d.error || "Didn't work."; } return null; }
+    $("lu-msg").textContent = ""; data.lineup = d.lineup; luDirty = false; renderLineup(true); if (okMsg) toast(okMsg); return d;
+  }
+  async function luSave() {
+    return luPost({ action: "lineup_save", on: $("lu-on").checked, title: $("lu-title").value, text: $("lu-text").value, slots: lu.slots.map(({ id, label, name, aliases, hint, revealed }) => ({ id, label, name, aliases, hint, revealed })) }, "Lineup saved");
+  }
+  $("lu-save").onclick = async () => { $("lu-save").disabled = true; await luSave(); if (luDirty) $("lu-save").disabled = false; };
+  // Shrinks the photo in the browser (longest side 900px, JPEG) before sending it.
+  const luBgOn = () => $("lu-bg").checked;
+  $("lu-bg").checked = localStorage.getItem("noctra_lu_bg") === "1";
+  $("lu-bg").onchange = () => { localStorage.setItem("noctra_lu_bg", $("lu-bg").checked ? "1" : "0"); if ($("lu-bg").checked && window.noctraPhotoWarm) window.noctraPhotoWarm(); };
+  async function luUpload(i, file) {
+    if (luDirty || !lu.slots[i].id) { if (!(await luSave())) return; }
+    const sl = lu.slots[i];
+    if (!file) return luPost({ action: "lineup_img", slot: sl.id, data: "" }, "Photo removed");
+    try {
+      const url = await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(file); });
+      const img = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error("That file isn't a picture.")); im.src = url; });
+      let cv, done = "Photo saved";
+      if (luBgOn()) {
+        toast("Putting the photo on the NOCTRA background…");
+        const r = await window.noctraPhoto(img, { cutout: true });
+        cv = r.canvas;
+        done = r.mode === "wash" ? "Photo saved with a NOCTRA colour wash (no person found to cut out)" : "Photo saved on the NOCTRA background";
+      } else {
+        const k = Math.min(1, 900 / Math.max(img.width, img.height)); cv = document.createElement("canvas");
+        cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k); cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
+      }
+      await luPost({ action: "lineup_img", slot: sl.id, data: cv.toDataURL("image/jpeg", 0.85) }, done);
+    } catch (e) { toast(e.message || "Couldn't read that picture."); }
+  }
+  let luRows = [];
+  async function luGuesses(sl) {
+    const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify({ action: "lineup_guesses", slot: sl.id }) });
+    if (!r.ok) return toast(d.error || "Couldn't load the guesses.");
+    luRows = d.rows; $("lud-title").textContent = "Guesses for " + d.label;
+    $("lud-sum").textContent = d.rows.length + " guess" + (d.rows.length === 1 ? "" : "es") + (sl.name ? " · " + d.rows.filter(x => x.right).length + " right (answer: " + sl.name + (sl.aliases ? ", " + sl.aliases : "") + ")" : " · no answer typed yet, so none are marked right");
+    const t = el("table"), hd = el("tr"); ["Guess", "Name", "Email", "When", ""].forEach(h => hd.appendChild(el("th", null, h))); t.appendChild(hd);
+    d.rows.slice().reverse().forEach(x => { const tr = el("tr"); [x.guess, x.name, x.email, when(x.at)].forEach(v => tr.appendChild(el("td", null, v))); tr.appendChild(el("td", x.right ? "ok" : null, x.right ? "✓ right" : "")); t.appendChild(tr); });
+    $("lud-rows").textContent = ""; $("lud-rows").appendChild(t); $("ludlg").showModal();
+  }
+  $("lud-csv").onclick = () => {
+    const rows = [["Guess", "Right", "Name", "Email", "When"], ...luRows.map(x => [x.guess, x.right ? "yes" : "no", x.name, x.email, x.at])];
+    const csv = rows.map(r => r.map(v => '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"').join(",")).join("\n");
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = "lineup-guesses.csv"; a.click();
+  };
+  async function luDraw(sl, tier, b) {
+    if (luDirty) { if (!(await luSave())) return; }
+    const tn = ((data.summary.tiers || []).find(t => t.id === tier) || {}).name || tier;
+    if (!confirm("Draw a winner for " + sl.label + " (" + sl.name + ")?\nOne random right guess gets a free " + tn + " ticket by email.")) return;
+    b.disabled = true;
+    const d = await luPost({ action: "lineup_draw", slot: sl.id, tier });
+    b.disabled = false;
+    if (d) { alert("Winner: " + d.winner.name + " (" + d.winner.email + ")\nThey guessed \u201c" + d.winner.guess + "\u201d, out of " + d.pool + " right guess" + (d.pool === 1 ? "" : "es") + ".\n\n" + (d.emailed ? "Their free ticket (" + d.tickets.join(", ") + ") has been emailed to them." : "Their free ticket is " + d.tickets.join(", ") + ", but the email didn't send. Use Resend email in Orders (search " + d.ref + ").")); load(); }
+  }
+  // ---------- login ----------
+  function render() {
+    renderSummary(); renderSettings(); renderCrew(); renderOrders(); renderOverview(); renderStaff(); renderSite(); renderLineup(); renderMarketers(); renderNotify(); renderNews(); badges();
+    // Only the tabs and buttons this login may use.
+    const show = { overview: can("find", "edit", "guests"), orders: can("find", "edit", "guests"), crew: can("crew"), settings: can("settings"), site: can("site"), lineup: can("site"), marketers: can("settings"), staff: can("staff") };
+    document.querySelectorAll("#tabs [data-tab]").forEach(b => b.hidden = !show[b.dataset.tab]);
+    ["addcomp"].forEach(id => $(id).hidden = !can("guests"));
+    document.querySelectorAll('[data-do="addcomp"]').forEach(b => b.hidden = !can("guests"));
+    document.querySelectorAll('[data-do="addcrew"], [data-do="printtags"]').forEach(b => b.hidden = !can("crew"));
+    document.querySelectorAll('[data-do="csv"], #csv').forEach(b => b.hidden = !can("find", "edit"));
+    $("go-door").hidden = !can("door", "edit");
+  }
+
+  // ---------- main website (Site tab) ----------
+  let siteDirty = false;
+  function renderSite(force) {
+    if (!data.site || (siteDirty && !force)) return;
+    const st = data.site;
+    $("st-closed").checked = !!st.ticketsClosed; $("st-closedmsg").value = st.closedMessage || "";
+    $("st-to").value = toLocal(st.countdownTo); $("st-end").value = toLocal(st.eventEndsAt);
+    document.querySelectorAll("#siteform [data-k]").forEach(el => el.value = st[el.dataset.k] == null ? "" : st[el.dataset.k]);
+    document.querySelectorAll("#siteform [data-sw]").forEach(el => el.checked = st[el.dataset.sw] !== false);
+    $("st-info").textContent = st.updatedAt ? "Last saved " + when(st.updatedAt) + (st.updatedBy ? " by " + st.updatedBy : "") : "Not changed yet: the site uses its starting settings.";
+    $("stmsg").textContent = ""; siteDirty = false; siteState(); posterShow(); sitePreview();
+    const b = $("b-site"); b.className = st.ticketsClosed ? "alert" : ""; b.textContent = st.ticketsClosed ? "!" : ""; b.title = st.ticketsClosed ? "Ticket sales are closed" : "";
+  }
+  // What is different from the saved settings: counted in the save bar, and each part of the page says if it has edits
+  const SWITCH_OF = { event: "showEvent", top: "ticketsButton", story: "showStory", join: "showJoin" };
+  function siteChanges() {
+    const st = data.site || {}, out = [];
+    document.querySelectorAll("#siteform [data-k]").forEach(el => { if (el.value !== (st[el.dataset.k] == null ? "" : String(st[el.dataset.k]))) out.push(el); });
+    document.querySelectorAll("#siteform [data-sw]").forEach(el => { if (el.checked !== (st[el.dataset.sw] !== false)) out.push(el); });
+    if ($("st-closed").checked !== !!st.ticketsClosed) out.push($("st-closed"));
+    if ($("st-closedmsg").value !== (st.closedMessage || "")) out.push($("st-closedmsg"));
+    if ($("st-to").value !== toLocal(st.countdownTo)) out.push($("st-to"));
+    if ($("st-end").value !== toLocal(st.eventEndsAt)) out.push($("st-end"));
+    return out;
+  }
+  function siteState() {
+    if (!data.site) return;
+    const ch = siteChanges(), n = ch.length;
+    $("sbar").classList.toggle("dirty", n > 0);
+    $("st-dirty").textContent = n ? n + (n === 1 ? " unsaved change" : " unsaved changes") + ": press Save to put it on the site" : "No unsaved changes";
+    $("st-save").disabled = !n; $("st-undo").disabled = !n;
+    document.querySelectorAll("#siteform .sgroup").forEach(g => {
+      const edited = ch.some(el => g.contains(el)), b = g.querySelector(".sg-state"), id = g.dataset.g;
+      g.classList.toggle("changed", edited);
+      let text = "", cls = "";
+      if (edited) { text = "Edited, not saved"; cls = "edit"; }
+      else if (id === "venue") { const vs = $("sf-venueShow").value || "hidden"; text = { hidden: "Secret", holders: "Ticket holders", everyone: "Everyone" }[vs]; cls = vs === "hidden" ? "off" : "on"; }
+      else if (id === "sales") { const closed = $("st-closed").checked; text = closed ? "Sales closed" : "Selling"; cls = closed ? "closed" : "on"; }
+      else if (SWITCH_OF[id]) { const on = g.querySelector('[data-sw="' + SWITCH_OF[id] + '"]').checked; text = id === "top" ? "" : on ? "Showing" : "Hidden"; cls = on ? "on" : "off"; }
+      b.textContent = text; b.className = "sg-state " + cls;
+    });
+  }
+  $("siteform").addEventListener("input", () => { siteDirty = true; $("stmsg").textContent = ""; siteState(); });
+  $("siteform").addEventListener("change", siteState);
+  $("st-undo").onclick = () => { siteDirty = false; renderSite(true); };
+  $("siteform").addEventListener("submit", async e => {
+    e.preventDefault();
+    const closing = $("st-closed").checked && !data.site.ticketsClosed, opening = !$("st-closed").checked && data.site.ticketsClosed;
+    if (closing && !confirm("Close ticket sales? The ticket page stops taking payments straight away.")) return;
+    if (opening && !confirm("Open ticket sales again?")) return;
+    $("st-save").disabled = true;
+    const body = { action: "site", ticketsClosed: $("st-closed").checked, closedMessage: $("st-closedmsg").value, countdownTo: fromLocal($("st-to").value), eventEndsAt: fromLocal($("st-end").value) };
+    document.querySelectorAll("#siteform [data-k]").forEach(el => body[el.dataset.k] = el.value);
+    document.querySelectorAll("#siteform [data-sw]").forEach(el => body[el.dataset.sw] = el.checked);
+    const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify(body) });
+    $("st-save").disabled = false;
+    if (!r.ok) { $("stmsg").textContent = d.error || "Didn't save."; return; }
+    data.site = d.site; siteDirty = false; renderSite(true);
+    toast(d.site.ticketsClosed ? "Saved. Ticket sales are closed." : "Saved. The site shows it within a minute.");
+    $("st-dirty").textContent = "Saved. The home page shows it within a minute.";
+  });
+
+  // ---------- Site tab: quick jobs, the live preview and the venue ----------
+  document.querySelectorAll(".sjobs [data-job]").forEach(b => b.onclick = () => {
+    const g = document.querySelector('#siteform .sgroup[data-g="' + b.dataset.job + '"]');
+    g.open = true; g.scrollIntoView({ behavior: "smooth", block: "start" });
+    const f = $(b.dataset.focus); if (f) setTimeout(() => f.focus({ preventScroll: true }), 400);
+  });
+  const sv = k => { const e = document.querySelector('#siteform [data-k="' + k + '"]'); return e ? e.value.trim() : ""; };
+  const venueNow = () => ({ name: sv("venueName"), address: sv("venueAddress"), time: sv("venueTime"), map: sv("venueMap"), note: sv("venueNote") });
+  function venueBox(v, kicker) {
+    const box = el("div", "vbox"), add = (c, t) => { if (t) box.appendChild(el("div", c, t)); };
+    add("vk", kicker); add("vn", v.name || "Venue name"); add("va", v.address); add("vt", v.time); add("vo", v.note);
+    if (/^https:\/\//.test(v.map)) add("vm", "Open in Maps →");
+    return box;
+  }
+  function sitePreview() {
+    if (!data.site) return;
+    const show = sv("venueShow") || "hidden", v = venueNow();
+    document.querySelectorAll('.vshow input[name="vshow"]').forEach(r => r.checked = r.value === show);
+    // the event preview
+    $("ep-k").textContent = sv("eventKicker"); $("ep-n").textContent = sv("eventName") || "Event name";
+    $("ep-d").textContent = sv("eventDate"); $("ep-p").textContent = sv("eventPlace");
+    const tl = ((data.summary || {}).tiers || []).filter(t => t.left !== 0 && !(t.people > 1) && (!t.custom || t.on)), on = tl.filter(t => t.open), pr = (on.length ? on : tl.filter(t => t.waiting)).map(t => t.price);
+    $("ep-t").textContent = sv("eventText").split("\n")[0].replaceAll("{price}", pr.length ? Math.min(...pr).toLocaleString("en-US") : "…");
+    const pub = show === "everyone" && v.name;
+    $("ep-v").replaceChildren(...(pub ? [el("b", null, "The venue: " + v.name), document.createTextNode(v.time ? " · " + v.time : "")] : []));
+    $("ep-v").hidden = !pub; $("ep-note").textContent = sv("eventNote"); $("ep-note").hidden = !!pub || !sv("eventNote");
+    $("ep-b").textContent = sv("eventButton") || "Get tickets";
+    const img = sv("posterImage"); document.querySelector(".ep-in").classList.toggle("np", !img);
+    if (img && $("ep-img").getAttribute("src") !== img) $("ep-img").src = img;
+    document.querySelector(".evprev").classList.toggle("off", !document.querySelector('[data-sw="showEvent"]').checked);
+    // the venue preview
+    $("vprev").hidden = !v.name && show === "hidden";
+    $("vprev-in").replaceChildren(show === "hidden"
+      ? el("div", "hint", "Nobody sees the venue yet. When you're ready, choose who can see it above and press Save.")
+      : venueBox(v, show === "everyone" ? "The venue · on the home page and ticket page" : "The venue · only for ticket holders"));
+  }
+  document.querySelectorAll('.vshow input[name="vshow"]').forEach(r => r.onchange = () => {
+    $("sf-venueShow").value = r.value; siteDirty = true; $("stmsg").textContent = ""; siteState(); sitePreview();
+  });
+  $("siteform").addEventListener("input", sitePreview);
+  $("siteform").addEventListener("change", sitePreview);
+
+  // ---------- the poster picture (Site tab) ----------
+  // Uploading saves at once, on its own: other unsaved edits on the Site tab stay as they are.
+  function posterShow() {
+    const v = $("sf-posterImage").value.trim(), img = $("pst-img");
+    $("pst-none").hidden = !!v; img.hidden = !v;
+    if (v && img.getAttribute("src") !== v) img.src = v;
+    $("pst-orig").hidden = v === "/act1-poster.jpg"; $("pst-off").hidden = !v;
+  }
+  $("sf-posterImage").addEventListener("input", posterShow);
+  async function posterSend(dataUrl, done) {
+    ["pst-up", "pst-orig", "pst-off"].forEach(id => $(id).disabled = true);
+    const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify({ action: "site_poster", data: dataUrl }) });
+    ["pst-up", "pst-orig", "pst-off"].forEach(id => $(id).disabled = false);
+    if (!r.ok) { $("pst-msg").textContent = d.error || "Didn't save. Try again."; return toast(d.error || "Didn't save."); }
+    data.site.posterImage = d.site.posterImage; data.site.updatedAt = d.site.updatedAt; data.site.updatedBy = d.site.updatedBy;
+    $("sf-posterImage").value = d.site.posterImage; posterShow(); siteState(); sitePreview();
+    $("pst-msg").textContent = done; toast(done);
+  }
+  $("pst-up").onclick = () => $("pst-file").click();
+  $("pst-file").onchange = async () => {
+    const file = $("pst-file").files[0]; $("pst-file").value = "";
+    if (!file) return;
+    try {
+      $("pst-msg").textContent = "Uploading…";
+      const url = await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(file); });
+      const img = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error("That file isn't a picture.")); im.src = url; });
+      // Shrink in the browser: longest side 1800px, JPEG (sharp on phones, small enough to load fast)
+      const k = Math.min(1, 1800 / Math.max(img.width, img.height)), cv = document.createElement("canvas");
+      cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
+      const cx = cv.getContext("2d"); cx.fillStyle = "#14161C"; cx.fillRect(0, 0, cv.width, cv.height); cx.drawImage(img, 0, 0, cv.width, cv.height);
+      await posterSend(cv.toDataURL("image/jpeg", 0.88), "New poster saved. The home page shows it within a minute.");
+    } catch (e) { $("pst-msg").textContent = e.message || "Couldn't read that picture."; toast(e.message || "Couldn't read that picture."); }
+  };
+  $("pst-orig").onclick = () => { if (confirm("Put the original Act 1 poster back on the home page?")) posterSend("", "The original poster is back on the home page."); };
+  $("pst-off").onclick = () => {
+    if (!confirm("Hide the poster on the home page? You can upload one again any time.")) return;
+    posterOff();
+  };
+  async function posterOff() {
+    const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify({ action: "site", posterImage: "" }) });
+    if (!r.ok) return toast(d.error || "Didn't save.");
+    data.site.posterImage = ""; $("sf-posterImage").value = ""; posterShow(); siteState(); sitePreview();
+    $("pst-msg").textContent = "The poster is hidden on the home page."; toast("The poster is hidden on the home page.");
+  }
+
+  // ---------- "tell me when tickets open" list (Site tab, Ticket sales) ----------
+  function renderNotify() {
+    const n = data.notify; if (!n) return;
+    const w = n.waiting || { total: n.list.filter(x => !x.sentAt).length, notify: n.list.filter(x => !x.sentAt).length, news: 0 };
+    const parts = [w.notify && w.notify + " asked on the ticket page", w.news && w.news + " from the newsletter"].filter(Boolean);
+    $("nfy-n").textContent = n.error ? "Couldn't load the list" : !w.total ? (n.list.length || (data.news && data.news.list.length) ? "Everyone has been emailed" : "Nobody is waiting yet")
+      : w.total + (w.total === 1 ? " person is" : " people are") + " waiting to hear when tickets open" + (parts.length > 1 ? " (" + parts.join(", ") + ")" : w.news ? " (from the newsletter)" : "");
+    $("nfy-send").disabled = !w.total; $("nfy-copy").disabled = !w.total;
+  }
+  function waitingEmails() {
+    const m = new Set();
+    (data.notify ? data.notify.list : []).forEach(x => { if (!x.sentAt) m.add(x.email); });
+    (data.news ? data.news.list : []).forEach(x => { if (!x.sentAt) m.add(x.email); });
+    return [...m];
+  }
+  $("nfy-copy").onclick = () => copy(waitingEmails().join(", "));
+  $("nfy-send").onclick = async () => {
+    const wait = (data.notify.waiting || {}).total || waitingEmails().length;
+    if (!confirm("Email " + wait + (wait === 1 ? " person" : " people") + " that tickets are open?")) return;
+    const b = $("nfy-send"); b.disabled = true; let total = 0, bad = 0;
+    for (;;) {
+      $("nfy-msg").textContent = "Sending… " + total + " sent";
+      const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify({ action: "notify_send" }) });
+      if (!r.ok) { $("nfy-msg").textContent = d.error || "Didn't send."; break; }
+      total += d.sent; bad += d.failed; data.notify = d.notify; if (d.news) data.news = d.news; renderNotify(); renderNews();
+      if (!d.left || !d.sent) { $("nfy-msg").textContent = "Sent to " + total + (total === 1 ? " person." : " people.") + (bad ? " " + bad + " failed: press the button again to retry them." : ""); break; }
+    }
+    renderNotify();
+  };
+
+  // ---------- home page newsletter list (Site tab, Newsletter sign-up) ----------
+  function renderNews() {
+    const n = data.news; if (!n) return;
+    const all = n.list;
+    $("nws-n").textContent = n.error ? "Couldn't load the list" : !all.length ? "Nobody has joined yet" : all.length + (all.length === 1 ? " person has" : " people have") + " joined the list";
+    const sent = all.filter(x => x.sentAt).length;
+    if (all.length) $("nws-n").textContent += sent === all.length ? " · all emailed that tickets are open" : sent ? " · " + sent + " already emailed that tickets are open" : "";
+    $("nws-copy").disabled = !all.length;
+    $("nws-last").textContent = all.length ? "Newest: " + all.slice(0, 3).map(x => x.email).join(", ") : "";
+  }
+  $("nws-copy").onclick = () => copy(data.news.list.map(x => x.email).join(", "));
+
+  // ---------- marketers ----------
+  let mkRewardDirty = false;
+  function renderMarketers() {
+    const box = $("mklist"), m = data.marketers; box.textContent = "";
+    if (!m) return;
+    if (!mkRewardDirty) $("mk-reward").value = m.reward || "";
+    if (m.error) { $("mkcount").textContent = ""; box.appendChild(el("div", "card empty", "Couldn't load the marketers. Press Refresh in a minute.")); return; }
+    const list = m.list, sold = list.reduce((a, x) => a + x.tickets, 0);
+    $("mkcount").textContent = list.length ? list.length + " marketer" + (list.length === 1 ? "" : "s") + " · " + sold + " ticket" + (sold === 1 ? "" : "s") + " sold through links · " + money(list.reduce((a, x) => a + x.money, 0)) : "";
+    const b = $("b-mk"); b.className = ""; b.textContent = list.length || "";
+    if (!list.length) { box.appendChild(el("div", "card empty", "No marketers yet. Add one above, then send them their sales link and stats link.")); return; }
+    list.forEach(x => {
+      const card = el("div", "order" + (x.rank === 1 ? " mktop" : "")), head = el("div", "head"), who = el("div", "who"), meta = el("div", "meta");
+      const nm = el("b"); nm.appendChild(el("span", "mkrank", x.rank ? (x.rank === 1 ? "🏆 #1" : "#" + x.rank) : "–")); nm.appendChild(document.createTextNode(" " + x.name + " "));
+      nm.appendChild(el("span", "pill " + (x.off ? "p-void" : "p-live"), x.off ? "Paused" : "Code " + x.code));
+      who.append(nm);
+      if (x.note) who.appendChild(el("div", null, x.note));
+      const big = el("div", "mkbig", x.tickets + (x.tickets === 1 ? " ticket" : " tickets"));
+      meta.append(big, el("div", null, x.orders + (x.orders === 1 ? " order · " : " orders · ") + money(x.money)), el("div", null, x.last ? "Last sale " + when(x.last) : "No sales yet"));
+      head.append(who, meta); card.appendChild(head);
+      const foot = el("div", "ofoot");
+      const sale = location.origin + "/act1/?m=" + x.code, stats = location.origin + "/act1/m/?k=" + x.key;
+      foot.appendChild(btn("Copy sales link", "sm", () => copy(sale)));
+      foot.appendChild(btn("Copy stats link", "ghost sm", () => copy(stats)));
+      { const a = el("a", "ghost btnlink sm", "Send on WhatsApp"); a.href = "https://wa.me/?text=" + encodeURIComponent("Hi " + x.name.split(" ")[0] + "! Your NOCTRA Act 1 sales link: " + sale + "\nShare it: everyone who buys through it counts for you. See your sales and rank here (keep this one to yourself): " + stats); a.target = "_blank"; a.rel = "noopener"; foot.appendChild(a); }
+      foot.appendChild(btn("Edit", "ghost sm", () => {
+        const name = prompt("Name", x.name); if (name === null) return;
+        const note = prompt("Note (only staff see it)", x.note || ""); if (note === null) return;
+        mkAct({ action: "mk_edit", code: x.code, name, note }, "Saved.");
+      }));
+      foot.appendChild(btn(x.off ? "Resume link" : "Pause link", "ghost sm", () => mkAct({ action: "mk_edit", code: x.code, off: !x.off }, x.off ? "Link working again." : "Link paused: new sales won't count.")));
+      foot.appendChild(btn("New stats link", "ghost sm", () => { if (confirm("Make a new stats link for " + x.name + "? The old one stops working.")) mkAct({ action: "mk_newkey", code: x.code }, "New stats link made. Copy it and send it."); }));
+      foot.appendChild(btn("Remove", "ghost sm danger", () => { if (confirm("Remove " + x.name + "? Their link stops counting, and their sales leave the board. Tickets they sold stay valid.")) mkAct({ action: "mk_remove", code: x.code }, "Removed."); }));
+      card.appendChild(foot); box.appendChild(card);
+    });
+  }
+  async function mkAct(body, ok, b) {
+    if (b) b.disabled = true;
+    const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify(body) });
+    if (b) b.disabled = false;
+    if (!r.ok || d.error) { toast(d.error || "Didn't save."); return null; }
+    if (d.marketers) { data.marketers = d.marketers; renderMarketers(); }
+    toast(ok); return d;
+  }
+  $("mk-reward").addEventListener("input", () => mkRewardDirty = true);
+  $("mk-rsave").onclick = async () => { const d = await mkAct({ action: "mk_reward", reward: $("mk-reward").value }, "Reward saved. Marketers see it on their page.", $("mk-rsave")); if (d) { mkRewardDirty = false; renderMarketers(); } };
+  $("mk-name").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); $("mk-add").click(); } });
+  $("mk-add").onclick = async () => {
+    const body = { action: "mk_add", name: $("mk-name").value };
+    const d = await mkAct(body, "Marketer added.", $("mk-add"));
+    if (!d) return;
+    $("mk-name").value = "";
+    $("mk-amsg").textContent = "Added with code " + d.code + ". Copy their links below.";
+  };
+
+  // ---------- tabs ----------
+  const TABS = ["overview", "orders", "crew", "settings", "site", "lineup", "marketers", "staff"];
+  const open_ = () => TABS.filter(t => !document.querySelector('#tabs [data-tab="' + t + '"]').hidden);
+  function showTab(name, focus) {
+    if (!open_().includes(name)) name = open_()[0] || "overview";
+    document.querySelectorAll("#tabs [data-tab]").forEach(b => { const on = b.dataset.tab === name; b.setAttribute("aria-selected", on); b.tabIndex = on ? 0 : -1; });
+    const cur = document.querySelector('#tabs [data-tab="' + name + '"]'), bar = $("tabs");
+    if (cur && bar.scrollWidth > bar.clientWidth) bar.scrollTo({ left: cur.offsetLeft - (bar.clientWidth - cur.offsetWidth) / 2, behavior: "smooth" }); // phones: keep the open tab in view
+    document.querySelectorAll(".pane").forEach(p => p.hidden = p.dataset.pane !== name);
+    if (location.hash.slice(1) !== name) history.replaceState(null, "", "#" + name);
+    if (focus) document.querySelector('#tabs [data-tab="' + name + '"]').focus();
+    window.scrollTo({ top: 0 });
+  }
+  $("tabs").addEventListener("click", e => { const b = e.target.closest("[data-tab]"); if (b) showTab(b.dataset.tab); });
+  $("tabs").addEventListener("keydown", e => {
+    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+    const T = open_(), i = T.indexOf(location.hash.slice(1)), n = (i + (e.key === "ArrowRight" ? 1 : T.length - 1)) % T.length;
+    e.preventDefault(); showTab(T[n], true);
+  });
+  window.addEventListener("hashchange", () => showTab(location.hash.slice(1)));
+  // Buttons on the Overview that do the same as the ones in the other tabs.
+  document.querySelectorAll("[data-do]").forEach(b => b.onclick = () => $(b.dataset.do).click());
+  // "/" jumps to the order search.
+  document.addEventListener("keydown", e => {
+    if (e.key !== "/" || $("app").hidden || document.querySelector("dialog[open]") || /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
+    e.preventDefault(); showTab("orders"); $("q").focus();
+  });
+  window.addEventListener("beforeunload", e => { if (setDirty || siteDirty) { e.preventDefault(); e.returnValue = ""; } });
+
+  function badges() {
+    if (!data) return;
+    const orders = data.orders.filter(o => !o.test), probs = data.orders.filter(o => o.status === "problem").length;
+    const bo = $("b-orders"); bo.textContent = probs || orders.length || ""; bo.className = probs ? "alert" : "";
+    bo.title = probs ? probs + " need" + (probs === 1 ? "s" : "") + " a refund" : orders.length + " orders";
+    const crew = (data.crew || []).filter(c => !c.revokedAt).length;
+    $("b-crew").textContent = crew || "";
+    const asks = (data.requests || []).length, bst = $("b-staff");
+    bst.textContent = asks || (data.staff || []).filter(u => !u.disabledAt).length || ""; bst.className = asks ? "alert" : "";
+    bst.title = asks ? asks + " asked to join" : "";
+    const bs = $("b-settings"); bs.className = setDirty ? "dot" : ""; bs.title = setDirty ? "Unsaved changes" : "";
+  }
+  // Opens the Orders tab with a search already typed in.
+  function openOrders(q, fs) {
+    $("q").value = q || ""; $("fs").value = fs || ""; $("ft").value = "";
+    renderOrders(); showTab("orders");
+  }
+
+  function renderOverview() {
+    const attn = $("attn"); attn.textContent = "";
+    const row = (title, sub, right, go, bad) => {
+      const a = el("a", "row" + (bad ? " bad" : "")); a.href = "#orders";
+      const l = el("div"); l.append(el("b", null, title)); if (sub) l.appendChild(el("small", null, sub));
+      a.append(l, el("div", "r", right));
+      a.onclick = e => { e.preventDefault(); go(); };
+      return a;
+    };
+    const probs = data.orders.filter(o => o.status === "problem");
+    const unchecked = data.orders.filter(o => o.status === "done" && !o.verified && !o.comp && !o.test);
+    const issuing = data.orders.filter(o => o.status === "issuing");
+    if (probs.length) attn.appendChild(row(probs.length + " paid but got no tickets", "Refund these in Paystack", "Open →", () => openOrders("", "problem"), true));
+    if (unchecked.length) attn.appendChild(row(unchecked.length + " payment" + (unchecked.length > 1 ? "s" : "") + " not checked with Paystack", "Confirm before the door", "Open →", () => unchecked.length === 1 ? openOrders(unchecked[0].ref) : openOrders("", "paid"), true));
+    if (issuing.length) attn.appendChild(row(issuing.length + " order" + (issuing.length > 1 ? "s" : "") + " still being made", "Usually clears in a minute", "Open →", () => openOrders(issuing[0].ref)));
+    data.summary.tiers.filter(t => t.on && t.open && t.left > 0 && t.left <= Math.max(5, Math.round(t.cap * 0.1)))
+      .forEach(t => attn.appendChild(row(t.name + ": only " + t.left + " left", "Raise the number in Settings if you want to sell more", "Settings →", () => showTab("settings"))));
+    if (!attn.children.length) attn.appendChild(el("div", "ok", "All good. Nothing needs you right now."));
+
+    const box = $("latest"); box.textContent = "";
+    const recent = data.orders.filter(o => !o.test).slice().sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 6);
+    if (!recent.length) box.appendChild(el("div", "ok", "No orders yet."));
+    recent.forEach(o => {
+      const live = o.tickets.filter(t => !t.voidAt).length;
+      box.appendChild(row(o.name, (o.multi ? o.tierName : o.tierName + " × " + o.qty) + " · " + when(o.at), o.comp ? "Guest" : money(o.paid != null ? o.paid : o.price * (o.status === "done" ? live : o.qty)), () => openOrders(o.ref), o.status === "problem"));
+    });
+  }
+  function lock(m) {
+    staff = null; data = null; clearInterval(timer);
+    $("app").hidden = true; $("links").hidden = true; $("tabs").hidden = true; $("login").hidden = false; $("lmsg").textContent = m || "";
+  }
+  async function open() {
+    if (!(await load())) return;
+    staff = data.me;
+    $("out").textContent = "Log out " + String(staff.name || "").split(" ")[0];
+    $("login").hidden = true; $("app").hidden = false; $("links").hidden = false; $("tabs").hidden = false;
+    showTab(location.hash.slice(1));
+    clearInterval(timer); timer = setInterval(() => { if (!document.hidden && !document.querySelector("dialog[open]")) load(); }, 30000);
+  }
+  $("out").onclick = e => {
+    e.preventDefault();
+    fetch("/api/account", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "logout" }) }).catch(() => {}).then(() => lock("Logged out."));
+  };
+  $("refresh").onclick = () => load().then(ok => ok && toast("Up to date"));
+  ["q", "ft", "fs"].forEach(id => $(id).addEventListener("input", () => data && renderOrders()));
+  // Opens with the staff login on this computer; otherwise shows the Log in button.
+  open().then(() => { if (!data && $("login").hidden) lock(""); });
+})();
+</script>
+</body>
+</html>

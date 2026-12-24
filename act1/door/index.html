@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>NOCTRA · Act 1 · Door</title>
+<meta name="theme-color" content="#14161C">
+<link rel="icon" type="image/png" href="/icon-256.png">
+<style>
+  @font-face { font-family:"Archivo"; src:url("/act1/lib/fonts/archivo-latin-wdth-normal.woff2") format("woff2"); font-weight:100 900; font-stretch:62% 125%; font-display:swap; }
+  :root { --night:#14161C; --coal:#1D2028; --bone:#E7E2D9; --steel:#8C95A6; --red:#E5484D; --line:#3a3f4b; }
+  * { box-sizing:border-box; margin:0; }
+  html { background:var(--night); color:var(--bone); font-family:"Archivo", "Helvetica Neue", Arial, sans-serif; -webkit-text-size-adjust:100%; }
+  body { min-height:100vh; background:radial-gradient(120% 60% at 50% 0%, #1f2330 0%, var(--night) 60%); }
+  .wrap { width:min(560px, 100% - 32px); margin:0 auto; padding:24px 0 60px; }
+  h1 { font-size:22px; font-weight:900; font-stretch:125%; letter-spacing:.08em; text-transform:uppercase; margin-bottom:20px; display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; }
+  h1::before { content:"✦"; color:var(--red); font-size:14px; text-shadow:0 0 12px rgba(229,72,77,.7); }
+  h1 span { color:var(--red); }
+  h1 small { font-size:11px; font-weight:600; font-stretch:100%; letter-spacing:.3em; color:var(--steel); margin-left:auto; }
+  .card { background:var(--coal); border:1px solid var(--line); border-radius:16px; padding:18px; margin-bottom:16px; }
+  label { display:block; font-size:12px; letter-spacing:.14em; text-transform:uppercase; color:var(--steel); margin-bottom:6px; }
+  input { width:100%; font:inherit; font-size:22px; color:var(--bone); background:var(--night); border:1px solid var(--line); border-radius:10px; padding:14px; }
+  input#code { font-family:ui-monospace, Menlo, Consolas, monospace; letter-spacing:.08em; text-transform:uppercase; }
+  input:focus { outline:none; border-color:var(--red); }
+  .row { display:flex; gap:10px; margin-top:12px; }
+  button { flex:1; font:inherit; font-weight:800; font-size:15px; letter-spacing:.14em; text-transform:uppercase; border:0; border-radius:12px; padding:16px; cursor:pointer; background:var(--red); color:#fff; }
+  button.ghost { background:transparent; color:var(--bone); border:1px solid var(--line); }
+  .res { border-radius:14px; padding:22px; margin-bottom:16px; text-align:center; }
+  .res { border-radius:16px; }
+  .res b { display:block; font-size:30px; font-weight:900; font-stretch:125%; letter-spacing:.04em; margin-bottom:6px; }
+  .ok { background:#14361f; border:2px solid #34c759; }
+  .bad { background:#3d1517; border:2px solid var(--red); }
+  .warn { background:#3a2e12; border:2px solid #d9a441; }
+  .crew { background:#13284a; border:2px solid #6ea8fe; }
+  .stats { display:grid; grid-template-columns:repeat(2, 1fr); gap:10px; font-size:14px; color:var(--steel); }
+  .stats { font-size:11px; letter-spacing:.16em; text-transform:uppercase; }
+  .stats b { display:block; color:var(--bone); font-size:26px; font-weight:800; font-stretch:115%; letter-spacing:0; margin-top:4px; font-variant-numeric:tabular-nums; }
+  .msg { font-size:14px; color:#ff8f92; margin-top:8px; min-height:1em; }
+  [hidden] { display:none !important; }
+  button.scanbtn { width:100%; padding:22px; font-size:18px; font-weight:900; font-stretch:125%; letter-spacing:.12em; margin-bottom:16px; border-radius:16px; box-shadow:0 14px 40px -14px rgba(229,72,77,.65); }
+  button.scanbtn::before { content:"✦ "; font-size:13px; vertical-align:2px; }
+  .scan { position:fixed; inset:0; z-index:20; background:#000; display:flex; flex-direction:column; }
+  .scan video { flex:1; width:100%; min-height:0; object-fit:cover; background:#000; }
+  .scan .frame { position:absolute; left:50%; top:42%; width:min(68vw, 46vh); aspect-ratio:1; transform:translate(-50%, -50%); border:3px solid rgba(231,226,217,.9); border-radius:22px; box-shadow:0 0 0 100vmax rgba(20,22,28,.45), 0 0 30px rgba(229,72,77,.45), inset 0 0 30px rgba(229,72,77,.25); pointer-events:none; }
+  .scan .hint { position:absolute; left:0; right:0; top:14px; text-align:center; font-size:13px; font-weight:700; letter-spacing:.2em; text-transform:uppercase; color:var(--bone); text-shadow:0 1px 4px #000; }
+  .scan .hint::before { content:"✦ "; color:var(--red); }
+  .scan .bar { display:flex; gap:10px; padding:12px 14px calc(12px + env(safe-area-inset-bottom)); background:var(--night); border-top:1px solid var(--line); position:relative; z-index:2; }
+  .scan .bar .count { flex:1.4; align-self:center; font-size:13px; color:var(--steel); text-align:center; }
+  .scan .flash { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:24px; gap:8px; font-size:18px; }
+  .scan .flash b { font-size:46px; font-weight:900; font-stretch:125%; letter-spacing:.03em; line-height:1; }
+  .scan .flash.ok { background:rgba(20,110,50,.94); border:0; }
+  .scan .flash.bad { background:rgba(170,25,32,.94); border:0; }
+  .scan .flash.warn { background:rgba(150,105,20,.95); border:0; }
+  .scan .flash.crew { background:rgba(25,70,160,.95); border:0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>NOCTRA <span>Act 1</span> <small>Door</small></h1>
+
+  <div class="card" id="login" hidden>
+    <p style="margin:0 0 12px;font-size:14px;color:var(--steel)">Log in with your staff account to open the door scanner.</p>
+    <div class="row"><a href="/staff/?next=/act1/door/" style="flex:1;text-align:center;text-decoration:none;font-weight:700;letter-spacing:.06em;text-transform:uppercase;background:var(--red);color:#fff;border-radius:12px;padding:14px">Log in</a></div>
+    <p class="msg" id="lmsg"></p>
+  </div>
+
+  <div id="app" hidden>
+    <button type="button" class="scanbtn" id="scan">Scan tickets</button>
+    <div id="res" class="res" hidden></div>
+    <form class="card" id="check">
+      <label for="code">Ticket code</label>
+      <input id="code" placeholder="EB-ABCD-2345" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="14">
+      <div class="row"><button type="button" class="ghost" id="look">Look up</button><button type="submit">Let in</button></div>
+    </form>
+    <div class="card">
+      <div class="stats" id="stats"></div>
+      <div class="row"><button type="button" class="ghost" id="refresh">Refresh</button><button type="button" class="ghost" id="out">Lock</button></div>
+      <p style="margin-top:10px;font-size:13px;text-align:center;color:var(--steel)" id="whoami" hidden></p>
+      <p style="margin-top:12px;font-size:13px;text-align:center"><a href="/act1/admin/" style="color:var(--steel)">All orders and guest list →</a> · <a href="/" style="color:var(--steel)">Main site</a></p>
+    </div>
+  </div>
+</div>
+<div class="scan" id="scanner" hidden>
+  <video id="cam" playsinline muted></video>
+  <div class="frame"></div>
+  <div class="hint" id="shint">Point at the ticket's QR code</div>
+  <div class="flash" id="flash" hidden></div>
+  <div class="bar"><button type="button" class="ghost" id="torch" hidden>Light</button><span class="count" id="scount"></span><button type="button" id="sclose">Done</button></div>
+</div>
+<script>
+  // Codes typed by hand: "eb svck xq9v" or "EBSVCKXQ9V" become EB-SVCK-XQ9V.
+  const tidyCode = v => { const s = String(v || "").toUpperCase().replace(/[^A-Z0-9]/g, ""); return /^[A-Z]{2}[A-Z0-9]{8}$/.test(s) ? s.slice(0, 2) + "-" + s.slice(2, 6) + "-" + s.slice(6) : String(v || "").trim().toUpperCase(); };
+(() => {
+  const $ = id => document.getElementById(id);
+  let staff = null; // the staff login on this phone
+  const why = () => staff ? "Your login ran out. Log in again." : "";
+  sessionStorage.removeItem("noctra-door-key"); // left over from the old admin key
+  const money = n => "KSh " + Number(n).toLocaleString("en-KE");
+
+  async function api(url, opt = {}) {
+    opt.headers = Object.assign({ "content-type": "application/json" }, opt.headers || {});
+    opt.cache = "no-store";
+    let r;
+    try { r = await fetch(url, opt); } catch { return { r: { ok: false, status: 0 }, d: { error: "No connection. Try again." } }; }
+    const d = await r.json().catch(() => ({}));
+    return { r, d };
+  }
+  async function loadStats() {
+    const { r, d } = await api("/api/tickets?admin=1");
+    if (r.status === 401) { lock(why()); return false; }
+    if (r.status === 403) { lock(d.error || "Your login can't use the door scanner."); return false; }
+    if (!r.ok) { $("stats").textContent = d.error || "Couldn't load."; return true; }
+    const s = $("stats"); s.textContent = "";
+    const add = (k, v) => { const div = document.createElement("div"); const b = document.createElement("b"); b.textContent = v; div.append(b, k); s.appendChild(div); };
+    const sold = Object.values(d.sold).reduce((a, n) => a + n, 0);
+    add("Inside", d.used + " / " + sold);
+    d.tiers.forEach(t => add(t.name + " sold", (t.cap - t.left) + " / " + t.cap));
+    return true;
+  }
+  function show(kind, title, lines) {
+    const el = $("res"); el.hidden = false; el.className = "res " + kind; el.textContent = "";
+    const b = document.createElement("b"); b.textContent = title; el.appendChild(b);
+    lines.filter(Boolean).forEach(l => { const p = document.createElement("div"); p.textContent = l; el.appendChild(p); });
+  }
+  const when = t => t ? new Date(t).toLocaleString("en-KE", { timeZone: "Africa/Nairobi", dateStyle: "medium", timeStyle: "short" }) : "";
+  function lock(m) { staff = null; $("app").hidden = true; $("login").hidden = false; $("lmsg").textContent = m || ""; }
+  function opened() {
+    $("login").hidden = true; $("app").hidden = false;
+    $("out").textContent = "Log out";
+    $("whoami").hidden = !staff; $("whoami").textContent = staff ? "Logged in as " + staff.name : "";
+  }
+  async function whoIsIn() {
+    try { const d = await (await fetch("/api/account", { cache: "no-store", credentials: "same-origin" })).json(); return d && d.user ? d.user : null; }
+    catch { return null; }
+  }
+
+  $("check").addEventListener("submit", async e => {
+    e.preventDefault();
+    const code = tidyCode($("code").value); if (!code) return;
+    const { r, d } = await api("/api/tickets", { method: "POST", body: JSON.stringify({ action: "checkin", code }) });
+    if (r.status === 401) return lock(why());
+    if (d.ok && d.crew) show("crew", "CREW", [(d.role ? d.role + " · " : "") + d.name, d.scans > 1 ? "Back in · scan " + d.scans : "First time in tonight", code]);
+    else if (d.crew && d.void) show("bad", "REVOKED", [(d.role ? d.role + " · " : "") + d.name, "This crew pass was revoked.", code]);
+    else if (d.ok) show(d.test ? "warn" : "ok", d.test ? "TEST TICKET" : "LET IN", [d.tierName + " · " + d.name, d.test ? "Bought in test mode. Not a paid ticket." : d.comp ? "Guest list" : (!d.verified ? "Payment not checked by the server." : ""), code]);
+    else if (d.void) show("bad", "CANCELLED", [d.tierName + " · " + d.name, "This ticket was cancelled or refunded.", code]);
+    else if (d.already) show("bad", "ALREADY USED", [d.tierName + " · " + d.name, d.usedAt ? "Scanned " + when(d.usedAt) : "", code]);
+    else if (d.retry) show("warn", "TRY AGAIN", [d.error, code]);
+    else if (!r.status) show("warn", "NO CONNECTION", ["Nothing was recorded. Try again.", code]);
+    else show("bad", "NOT VALID", [d.error || "Ticket not found.", code]);
+    $("code").value = ""; $("code").focus(); loadStats();
+  });
+  $("look").onclick = async () => {
+    const code = tidyCode($("code").value); if (!code) return;
+    const { r, d } = await api("/api/tickets?code=" + encodeURIComponent(code));
+    if (!r.ok) return show("bad", "NOT FOUND", [d.error, code]);
+    if (d.crew) return show(d.voidAt ? "bad" : "crew", d.voidAt ? "REVOKED" : "CREW PASS", [(d.role ? d.role + " · " : "") + d.name, d.phone, d.lastScan ? "Last scanned " + when(d.lastScan) + " · " + d.scans + " scan" + (d.scans === 1 ? "" : "s") : "Not scanned yet", code]);
+    if (d.voidAt) return show("bad", "CANCELLED", [d.tierName + " · " + d.name, "Cancelled " + when(d.voidAt), code]);
+    show(d.usedAt ? "bad" : d.test ? "warn" : "ok", d.usedAt ? "ALREADY USED" : d.test ? "TEST TICKET" : "VALID", [d.tierName + " · " + d.name, d.comp ? "Guest list" : "", d.phone, d.email, d.usedAt ? "Scanned " + when(d.usedAt) : "Not scanned yet", code]);
+  };
+  $("refresh").onclick = loadStats;
+  $("out").onclick = () => {
+    stopScan();
+    fetch("/api/account", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "logout" }) }).catch(() => {}).then(() => lock("Logged out."));
+  };
+
+  // ---------- QR scanner ----------
+  // Each QR holds a ticket code. The server lets a code in once; any later scan says ALREADY USED.
+  const CODE_RE = /\b[A-Z]{2}-[A-Z2-9]{4}-[A-Z2-9]{4}\b/i; // two letters = ticket type (or CR for crew)
+  let stream = null, detector = null, busy = false, running = false, last = { code: "", at: 0 }, admitted = 0, torchOn = false;
+  const canvas = document.createElement("canvas"), ctx = canvas.getContext("2d", { willReadFrequently: true });
+
+  function loadJsQR() {
+    if (window.jsQR) return Promise.resolve();
+    return new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "/act1/lib/jsQR.min.js"; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
+  }
+  async function startScan() {
+    $("scanner").hidden = false; $("flash").hidden = true; $("scount").textContent = admitted ? admitted + " let in" : "";
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+    } catch (e) {
+      $("scanner").hidden = true;
+      show("bad", "NO CAMERA", ["Allow the camera for this site, or type the code below.", e && e.name === "NotAllowedError" ? "Camera permission was refused." : ""]);
+      return;
+    }
+    const v = $("cam"); v.srcObject = stream; await v.play().catch(() => {});
+    const track = stream.getVideoTracks()[0];
+    const caps = track && track.getCapabilities ? track.getCapabilities() : {};
+    $("torch").hidden = !caps.torch; torchOn = false;
+    if ("BarcodeDetector" in window) { try { detector = new BarcodeDetector({ formats: ["qr_code"] }); } catch { detector = null; } }
+    if (!detector) await loadJsQR().catch(() => {});
+    running = true; tick();
+  }
+  function stopScan() {
+    running = false;
+    if (stream) stream.getTracks().forEach(t => t.stop());
+    stream = null; $("scanner").hidden = true;
+  }
+  async function readFrame() {
+    const v = $("cam");
+    if (!v.videoWidth) return "";
+    if (detector) { const r = await detector.detect(v).catch(() => []); return r[0] ? r[0].rawValue : ""; }
+    if (!window.jsQR) return "";
+    const scale = Math.min(1, 720 / Math.max(v.videoWidth, v.videoHeight));
+    canvas.width = Math.round(v.videoWidth * scale); canvas.height = Math.round(v.videoHeight * scale);
+    ctx.drawImage(v, 0, 0, canvas.width, canvas.height);
+    const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const r = window.jsQR(img.data, img.width, img.height, { inversionAttempts: "attemptBoth" });
+    return r ? r.data : "";
+  }
+  async function tick() {
+    if (!running) return;
+    if (!busy) {
+      const text = await readFrame();
+      if (text) await handle(text);
+    }
+    setTimeout(tick, 120);
+  }
+  function flash(kind, title, lines, ms) {
+    const f = $("flash"); f.className = "flash " + kind; f.textContent = ""; f.hidden = false;
+    const b = document.createElement("b"); b.textContent = title; f.appendChild(b);
+    lines.filter(Boolean).forEach(l => { const d = document.createElement("div"); d.textContent = l; f.appendChild(d); });
+    return new Promise(r => setTimeout(() => { f.hidden = true; r(); }, ms));
+  }
+  let audio;
+  function beep(good) {
+    try {
+      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+      const o = audio.createOscillator(), g = audio.createGain();
+      o.type = good ? "sine" : "square"; o.frequency.value = good ? 1046 : 196;
+      g.gain.setValueAtTime(0.2, audio.currentTime); g.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + (good ? 0.18 : 0.5));
+      o.connect(g).connect(audio.destination); o.start(); o.stop(audio.currentTime + (good ? 0.2 : 0.5));
+    } catch {}
+    if (navigator.vibrate) navigator.vibrate(good ? 80 : [220, 90, 220]);
+  }
+  async function handle(text) {
+    const m = CODE_RE.exec(text);
+    const code = m ? m[0].toUpperCase() : "";
+    const now = Date.now();
+    // The same QR stays in front of the camera for a moment: ignore repeats right after a scan.
+    if ((code || text) === last.code && now - last.at < 4000) return;
+    last = { code: code || text, at: now };
+    busy = true;
+    if (!code) { beep(false); await flash("bad", "NOT A TICKET", ["This QR code isn't a NOCTRA Act 1 ticket."], 1800); busy = false; return; }
+    const { r, d } = await api("/api/tickets", { method: "POST", body: JSON.stringify({ action: "checkin", code }) });
+    if (r.status === 401) { stopScan(); return lock(why()); }
+    if (d.ok && d.crew) {
+      beep(true);
+      await flash("crew", "CREW", [(d.role ? d.role + " · " : "") + d.name, d.scans > 1 ? "Back in · scan " + d.scans : "First time in tonight", code], 1600);
+    } else if (d.crew && d.void) {
+      beep(false);
+      await flash("bad", "REVOKED", [(d.role ? d.role + " · " : "") + d.name, "This crew pass was revoked.", code], 2600);
+    } else if (d.ok) {
+      admitted++; $("scount").textContent = admitted + " let in";
+      beep(!d.test);
+      await flash(d.test ? "warn" : "ok", d.test ? "TEST TICKET" : "LET IN", [d.tierName + " · " + d.name, d.test ? "Bought in test mode. Not a paid ticket." : d.comp ? "Guest list" : "", code], 1600);
+    } else if (d.already) {
+      beep(false);
+      await flash("bad", "ALREADY USED", [d.tierName + " · " + d.name, d.usedAt ? "Scanned " + when(d.usedAt) : "", code], 2600);
+    } else if (d.void) {
+      beep(false);
+      await flash("bad", "CANCELLED", [d.tierName + " · " + d.name, "This ticket was cancelled or refunded.", code], 2600);
+    } else if (d.retry) {
+      // The server couldn't save the scan: let the same ticket be scanned again straight away.
+      last = { code: "", at: 0 }; beep(false);
+      await flash("warn", "TRY AGAIN", [d.error, code], 2000);
+    } else if (!r.status) {
+      // No connection: nothing was recorded, so the same ticket can be scanned again straight away.
+      last = { code: "", at: 0 }; beep(false);
+      await flash("warn", "NO CONNECTION", ["Nothing was recorded. Scan again.", code], 2000);
+    } else {
+      beep(false);
+      await flash("bad", "NOT VALID", [d.error || "Ticket not found.", code], 2400);
+    }
+    busy = false;
+    loadStats();
+  }
+  $("scan").onclick = startScan;
+  $("sclose").onclick = stopScan;
+  $("torch").onclick = async () => {
+    const t = stream && stream.getVideoTracks()[0]; if (!t) return;
+    torchOn = !torchOn;
+    try { await t.applyConstraints({ advanced: [{ torch: torchOn }] }); } catch { torchOn = false; }
+    $("torch").textContent = torchOn ? "Light off" : "Light";
+  };
+  document.addEventListener("visibilitychange", () => { if (document.hidden && running) stopScan(); });
+  // Opens with the staff login on this phone; otherwise shows the Log in button.
+  (async () => {
+    staff = await whoIsIn();
+    if (!staff) return lock("");
+    if (await loadStats()) opened();
+  })();
+})();
+</script>
+</body>
+</html>

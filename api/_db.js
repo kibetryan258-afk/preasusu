@@ -1,0 +1,316 @@
+// Staff logins, stored in Turso (libSQL). Files starting with "_" are not routes on Vercel.
+// Needs the database's URL and token in Vercel's environment variables: the Turso integration on Vercel
+// TURSO_DATABASE_URL / TURSO_AUTH_TOKEN (the noctranbo database); the Vercel integration's NOCTRA_TURSO_* are a fallback.
+// There is no public sign-up: an admin adds staff on the admin page.
+// Tables:
+//   users        one row per staff member (email + scrypt password hash, role admin|door|staff, perms)
+//   sessions     logged-in browsers; only a SHA-256 of the cookie token is stored
+//   attempts     counters that slow down password guessing
+//   requests     "Ask to join" requests from /staff/, waiting for someone with Staff logins access to approve or decline
+//   tokens       one-time links: "invite" (a new login picks its password) and "reset" (forgot password); only a SHA-256 is stored
+//   kv           tickets, orders, crew passes and settings, one JSON row per path (was Vercel Blob)
+import crypto from "node:crypto";
+
+let client = null, ready = null;
+
+// TURSO_DATABASE_URL / TURSO_AUTH_TOKEN first: that's the noctranbo database. The Vercel integration's
+// NOCTRA_ names are only used when those aren't set.
+const env = () => {
+  const e = process.env;
+  if (e.TURSO_DATABASE_URL) return { url: e.TURSO_DATABASE_URL, token: e.TURSO_AUTH_TOKEN };
+  return { url: e.NOCTRA_TURSO_DATABASE_URL, token: e.NOCTRA_TURSO_AUTH_TOKEN };
+};
+export const dbConfigured = () => !!env().url;
+
+async function db() {
+  if (client) return client;
+  // "turso://" is what some dashboards show; the client wants libsql://.
+  const { url: rawUrl, token } = env();
+  const url = String(rawUrl || "").trim().replace(/^turso:\/\//, "libsql://");
+  if (!url) throw new Error("not configured");
+  // The web client talks to Turso over HTTPS with no native code; a file: URL (local tests) needs the full client.
+  const { createClient } = url.startsWith("file:") ? await import("@libsql/client") : await import("@libsql/client/web");
+  client = createClient({ url, authToken: String(token || "").trim() || undefined });
+  return client;
+}
+
+async function setup() {
+  const c = await db();
+  await c.batch([
+    `CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE COLLATE NOCASE, name TEXT NOT NULL, pass TEXT NOT NULL, created_at TEXT NOT NULL, role TEXT, disabled_at TEXT)`,
+    `CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, created_at TEXT NOT NULL, expires_at INTEGER NOT NULL)`,
+    `CREATE INDEX IF NOT EXISTS sessions_user ON sessions (user_id)`,
+    `CREATE TABLE IF NOT EXISTS attempts (k TEXT PRIMARY KEY, n INTEGER NOT NULL, since INTEGER NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS requests (id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE COLLATE NOCASE, name TEXT NOT NULL, note TEXT, created_at TEXT NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS tokens (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, kind TEXT NOT NULL, created_at TEXT NOT NULL, expires_at INTEGER NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS kv (path TEXT PRIMARY KEY, data TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`,
+  ], "write");
+  // Older databases get the newer columns. Only the missing ones are added, so a warm database
+  // costs one extra query here instead of three failing ones (each a round trip to the database).
+  const have = new Set((await c.execute("PRAGMA table_info(users)")).rows.map(r => String(r.name)));
+  for (const col of ["role TEXT", "disabled_at TEXT", "perms TEXT"]) {
+    if (!have.has(col.split(" ")[0])) { try { await c.execute(`ALTER TABLE users ADD COLUMN ${col}`); } catch {} }
+  }
+  return c;
+}
+// The database, with its tables made on first use.
+export async function sql() {
+  if (!ready) ready = setup().catch(e => { ready = null; throw e; });
+  return ready;
+}
+
+// ---------- passwords ----------
+const N = 16384, KEYLEN = 64;
+const scrypt = (pw, salt) => new Promise((res, rej) => crypto.scrypt(pw, salt, KEYLEN, { N, r: 8, p: 1, maxmem: 64 * 1024 * 1024 }, (e, k) => e ? rej(e) : res(k)));
+export async function hashPassword(pw) {
+  const salt = crypto.randomBytes(16);
+  return `scrypt$${N}$${salt.toString("base64")}$${(await scrypt(pw, salt)).toString("base64")}`;
+}
+export async function checkPassword(pw, stored) {
+  const [kind, n, salt, hash] = String(stored || "").split("$");
+  if (kind !== "scrypt" || Number(n) !== N || !salt || !hash) return false;
+  const got = await scrypt(pw, Buffer.from(salt, "base64")), want = Buffer.from(hash, "base64");
+  return got.length === want.length && crypto.timingSafeEqual(got, want);
+}
+// Used when the email isn't found, so a wrong email takes as long as a wrong password.
+export const DUMMY_HASH = "scrypt$16384$AAAAAAAAAAAAAAAAAAAAAA==$" + Buffer.alloc(64).toString("base64");
+
+// ---------- sessions ----------
+export const COOKIE = "noctra_session";
+export const SESSION_DAYS = 30;
+const sha = s => crypto.createHash("sha256").update(s).digest("hex");
+
+export async function newSession(userId) {
+  const c = await sql(), token = crypto.randomBytes(32).toString("base64url");
+  const now = Date.now();
+  await c.execute({ sql: "INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)", args: [sha(token), userId, new Date(now).toISOString(), now + SESSION_DAYS * 864e5] });
+  // Tidy up while we're here: everyone's expired logins, and guess counters older than a day.
+  await c.batch([
+    { sql: "DELETE FROM sessions WHERE expires_at < ?", args: [now] },
+    { sql: "DELETE FROM attempts WHERE since < ?", args: [now - 864e5] },
+  ], "write");
+  return token;
+}
+export function cookieOf(req) {
+  const m = new RegExp("(?:^|;\\s*)" + COOKIE + "=([A-Za-z0-9_-]{20,100})").exec(req.headers.get("cookie") || "");
+  return m ? m[1] : "";
+}
+export const ROLES = ["admin", "door", "staff"];
+// What each staff login may do, ticked per person on the admin page.
+export const PERMS = {
+  find: "Find tickets",       // orders, search, CSV, overview
+  edit: "Edit tickets",       // edit details, change type, cancel/restore, undo check-in, resend
+  guests: "Guest list",       // free tickets
+  crew: "Crew passes",        // make, revoke, email and print crew tags
+  door: "Door scanner",       // scan tickets and crew passes in
+  settings: "Ticket settings",// prices, numbers on sale, ticket types
+  site: "Main website",       // all home page text, countdown, close ticket sales
+  staff: "Staff logins",      // add staff and change their access
+};
+export const ALL_PERMS = Object.keys(PERMS);
+// Admin rows have every permission; door rows the scanner; "staff" rows what was ticked.
+export function permsOf(role, perms) {
+  if (role === "admin") return ALL_PERMS.slice();
+  let list = [];
+  try { list = JSON.parse(perms || "[]"); } catch {}
+  list = Array.isArray(list) ? ALL_PERMS.filter(p => list.includes(p)) : [];
+  if (role === "door" && !list.length) list = ["door"];
+  return list;
+}
+// The role stored with a set of permissions, so older pages keep working.
+export const roleFor = perms => perms.length === ALL_PERMS.length ? "admin" : perms.length === 1 && perms[0] === "door" ? "door" : "staff";
+export const cleanPerms = list => ALL_PERMS.filter(p => Array.isArray(list) && list.includes(p));
+// The logged-in staff member for this request, or null. Switched-off staff and rows with no role don't count.
+export async function currentUser(req) {
+  const token = cookieOf(req);
+  if (!token || !dbConfigured()) return null;
+  const c = await sql();
+  const r = await c.execute({ sql: "SELECT u.id, u.email, u.name, u.created_at, u.role, u.perms FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ? AND u.disabled_at IS NULL", args: [sha(token), Date.now()] });
+  const u = r.rows[0];
+  if (!u || !ROLES.includes(String(u.role))) return null;
+  const perms = permsOf(String(u.role), u.perms);
+  if (!perms.length) return null;
+  return { id: String(u.id), email: String(u.email), name: String(u.name), createdAt: String(u.created_at), role: String(u.role), perms };
+}
+export async function endSession(req) {
+  const token = cookieOf(req);
+  if (token && dbConfigured()) await (await sql()).execute({ sql: "DELETE FROM sessions WHERE token_hash = ?", args: [sha(token)] });
+}
+export const sessionCookie = token => `${COOKIE}=${token}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${SESSION_DAYS * 86400}`;
+export const clearCookie = () => `${COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`;
+
+// ---------- slowing down guessing ----------
+// Returns true when key k has had `max` or more hits inside the window.
+export async function limited(k, max, windowMs) {
+  const c = await sql(), r = await c.execute({ sql: "SELECT n, since FROM attempts WHERE k = ?", args: [k] });
+  const row = r.rows[0];
+  return !!row && Date.now() - Number(row.since) < windowMs && Number(row.n) >= max;
+}
+export async function hit(k, windowMs) {
+  const c = await sql(), now = Date.now();
+  await c.execute({ sql: `INSERT INTO attempts (k, n, since) VALUES (?, 1, ?)
+    ON CONFLICT(k) DO UPDATE SET n = CASE WHEN ? - since > ? THEN 1 ELSE n + 1 END, since = CASE WHEN ? - since > ? THEN ? ELSE since END`, args: [k, now, now, windowMs, now, windowMs, now] });
+}
+export const clearHits = async k => (await sql()).execute({ sql: "DELETE FROM attempts WHERE k = ?", args: [k] });
+
+// ---------- staff list (managed on the admin page) ----------
+export async function listStaff() {
+  const r = await (await sql()).execute("SELECT id, email, name, role, perms, created_at, disabled_at, pass = 'invited' AS invited, (SELECT MAX(created_at) FROM sessions WHERE user_id = users.id) AS last_login FROM users WHERE role IS NOT NULL ORDER BY created_at");
+  return r.rows.map(u => ({ id: String(u.id), email: String(u.email), name: String(u.name), role: String(u.role), perms: permsOf(String(u.role), u.perms), createdAt: String(u.created_at), disabledAt: u.disabled_at ? String(u.disabled_at) : null, lastLogin: u.last_login ? String(u.last_login) : null, invited: !!Number(u.invited) }));
+}
+export async function getStaff(id) {
+  const r = await (await sql()).execute({ sql: "SELECT id, email, name, role, perms, disabled_at, pass FROM users WHERE id = ? AND role IS NOT NULL", args: [String(id || "")] });
+  return r.rows[0] || null;
+}
+// Without a password the login is "invited": it can't log in until the person opens their invite link
+// and picks one. INVITED is not a valid hash, so checkPassword always says no to it.
+export const INVITED = "invited";
+export async function addStaff({ name, email, password, perms }) {
+  const id = "u_" + crypto.randomBytes(9).toString("base64url");
+  await (await sql()).execute({ sql: "INSERT INTO users (id, email, name, pass, created_at, role, perms) VALUES (?, ?, ?, ?, ?, ?, ?)", args: [id, email, name, password ? await hashPassword(password) : INVITED, new Date().toISOString(), roleFor(perms), JSON.stringify(perms)] });
+  await (await sql()).execute({ sql: "DELETE FROM requests WHERE email = ?", args: [email] }); // approved: the request is done
+  return id;
+}
+
+// ---------- "Ask to join" requests ----------
+// Returns "added", "again" (same email asked before: the request is refreshed), "staff" (already has a login) or "full".
+export async function addRequest({ name, email, note }) {
+  const c = await sql();
+  if ((await c.execute({ sql: "SELECT 1 FROM users WHERE email = ? AND role IS NOT NULL", args: [email] })).rows.length) return "staff";
+  const old = (await c.execute({ sql: "SELECT id FROM requests WHERE email = ?", args: [email] })).rows[0];
+  if (old) { await c.execute({ sql: "UPDATE requests SET name = ?, note = ?, created_at = ? WHERE id = ?", args: [name, note, new Date().toISOString(), String(old.id)] }); return "again"; }
+  // A cap, so a flood of fake requests can't fill the database.
+  if (Number((await c.execute("SELECT COUNT(*) AS n FROM requests")).rows[0].n) >= 100) return "full";
+  await c.execute({ sql: "INSERT INTO requests (id, email, name, note, created_at) VALUES (?, ?, ?, ?, ?)", args: ["r_" + crypto.randomBytes(9).toString("base64url"), email, name, note, new Date().toISOString()] });
+  return "added";
+}
+export async function listRequests() {
+  const r = await (await sql()).execute("SELECT id, email, name, note, created_at FROM requests ORDER BY created_at DESC");
+  return r.rows.map(q => ({ id: String(q.id), email: String(q.email), name: String(q.name), note: q.note ? String(q.note) : "", at: String(q.created_at) }));
+}
+export async function getRequest(id) {
+  return (await (await sql()).execute({ sql: "SELECT id, email, name FROM requests WHERE id = ?", args: [String(id || "")] })).rows[0] || null;
+}
+export async function deleteRequest(id) {
+  await (await sql()).execute({ sql: "DELETE FROM requests WHERE id = ?", args: [String(id || "")] });
+}
+// Emails of the people who can approve requests (Staff logins access, switched on).
+export async function approverEmails() {
+  return (await listStaff()).filter(u => !u.disabledAt && !u.invited && u.perms.includes("staff")).map(u => u.email);
+}
+
+// ---------- one-time links (invite and forgot password) ----------
+// Makes a new link for a login and cancels its older ones. Returns the token for the link (only its hash is kept).
+export async function newToken(userId, kind, ms) {
+  const c = await sql(), token = crypto.randomBytes(32).toString("base64url"), now = Date.now();
+  await c.batch([
+    { sql: "DELETE FROM tokens WHERE user_id = ? OR expires_at < ?", args: [userId, now] },
+    { sql: "INSERT INTO tokens (token_hash, user_id, kind, created_at, expires_at) VALUES (?, ?, ?, ?, ?)", args: [sha(token), userId, kind, new Date(now).toISOString(), now + ms] },
+  ], "write");
+  return token;
+}
+// The login a link belongs to, if the link is still good: { id, name, email, kind, role, perms }.
+export async function readToken(token) {
+  if (!/^[A-Za-z0-9_-]{30,100}$/.test(String(token || ""))) return null;
+  const r = await (await sql()).execute({ sql: "SELECT t.kind, t.expires_at, u.id, u.name, u.email, u.role, u.perms, u.disabled_at FROM tokens t JOIN users u ON u.id = t.user_id WHERE t.token_hash = ?", args: [sha(String(token))] });
+  const t = r.rows[0];
+  if (!t || Number(t.expires_at) < Date.now() || t.disabled_at || !ROLES.includes(String(t.role))) return null;
+  return { id: String(t.id), name: String(t.name), email: String(t.email), kind: String(t.kind), role: String(t.role), perms: permsOf(String(t.role), t.perms) };
+}
+// Sets the password from a link, once: the link (and any other for this login) stops working.
+export async function useToken(token, password) {
+  const t = await readToken(token);
+  if (!t) return null;
+  const r = await (await sql()).execute({ sql: "DELETE FROM tokens WHERE token_hash = ?", args: [sha(String(token))] });
+  if (!r.rowsAffected) return null; // someone else used it a moment ago
+  await (await sql()).execute({ sql: "DELETE FROM tokens WHERE user_id = ?", args: [t.id] });
+  await setPassword(t.id, password);
+  return t;
+}
+// True while no staff login exists at all: /staff/ then offers to make the first admin.
+export async function noStaffYet() {
+  const r = await (await sql()).execute("SELECT 1 FROM users WHERE role IS NOT NULL LIMIT 1");
+  return !r.rows.length;
+}
+// Makes the first admin login, only if there is still no staff login. Returns the new id, or null if
+// someone already exists (the check and the insert are one statement, so two people can't both do it).
+export async function addFirstAdmin({ name, email, password }) {
+  const id = "u_" + crypto.randomBytes(9).toString("base64url");
+  const r = await (await sql()).execute({ sql: "INSERT INTO users (id, email, name, pass, created_at, role, perms) SELECT ?, ?, ?, ?, ?, 'admin', ? WHERE NOT EXISTS (SELECT 1 FROM users WHERE role IS NOT NULL)",
+    args: [id, email, name, await hashPassword(password), new Date().toISOString(), JSON.stringify(ALL_PERMS)] });
+  return r.rowsAffected ? id : null;
+}
+export async function setPerms(id, perms) {
+  await (await sql()).execute({ sql: "UPDATE users SET role = ?, perms = ? WHERE id = ?", args: [roleFor(perms), JSON.stringify(perms), id] });
+}
+export async function endSessionsOf(userId) {
+  await (await sql()).execute({ sql: "DELETE FROM sessions WHERE user_id = ?", args: [userId] });
+}
+export async function setRole(id, role) {
+  await (await sql()).execute({ sql: "UPDATE users SET role = ? WHERE id = ?", args: [role, id] });
+}
+export async function setDisabled(id, off) {
+  await (await sql()).execute({ sql: "UPDATE users SET disabled_at = ? WHERE id = ?", args: [off ? new Date().toISOString() : null, id] });
+  if (off) await endSessionsOf(id);
+}
+// A new password logs the person out everywhere.
+export async function setPassword(id, password) {
+  await (await sql()).execute({ sql: "UPDATE users SET pass = ? WHERE id = ?", args: [await hashPassword(password), id] });
+  await endSessionsOf(id);
+}
+export async function removeStaff(id) {
+  await endSessionsOf(id);
+  await (await sql()).execute({ sql: "DELETE FROM tokens WHERE user_id = ?", args: [id] });
+  await (await sql()).execute({ sql: "DELETE FROM users WHERE id = ?", args: [id] });
+}
+
+// ---------- tickets, orders and settings (the kv table) ----------
+// Works like the old Blob store: one JSON document per path, listed by path prefix.
+// putDoc without overwrite fails when the path exists, which is how a payment or a code is claimed once.
+const prefixArgs = prefix => [prefix.length, prefix];
+export async function getDoc(path) {
+  const r = await (await sql()).execute({ sql: "SELECT data FROM kv WHERE path = ?", args: [path] });
+  return r.rows[0] ? JSON.parse(String(r.rows[0].data)) : null;
+}
+export async function putDoc(path, data, overwrite = false) {
+  const now = new Date().toISOString(), body = JSON.stringify(data);
+  await (await sql()).execute(overwrite
+    ? { sql: "INSERT INTO kv (path, data, created_at, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(path) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at", args: [path, body, now, now] }
+    : { sql: "INSERT INTO kv (path, data, created_at, updated_at) VALUES (?, ?, ?, ?)", args: [path, body, now, now] });
+}
+// Adds all of these documents ([{ path, data }]) or none of them, and only while there is room. Checked and saved in
+// one statement, so two orders can't both take the last place. Each limit is { made, gone, per, add, max }: the documents
+// under "made" minus those under "gone", counted in groups of "per", plus "add", may not pass max. Returns false when there's no
+// room; throws when a path is already taken.
+export async function putDocsWithin(docs, limits) {
+  const now = new Date().toISOString(), args = [], checks = [];
+  const count = "(SELECT COUNT(*) FROM kv WHERE substr(path, 1, ?) = ?)";
+  for (const d of docs) args.push(d.path, JSON.stringify(d.data), now, now);
+  for (const l of limits) {
+    // CAST: numbers arrive as decimals, and this division has to be a whole one.
+    checks.push(`(MAX(0, ${count} - ${count}) + CAST(? AS INTEGER) - 1) / CAST(? AS INTEGER) + ? <= ?`);
+    args.push(...prefixArgs(l.made), ...prefixArgs(l.gone), l.per, l.per, l.add, l.max);
+  }
+  const r = await (await sql()).execute({ sql: `INSERT INTO kv (path, data, created_at, updated_at)
+    SELECT * FROM (VALUES ${docs.map(() => "(?, ?, ?, ?)").join(", ")}) WHERE ${checks.join(" AND ") || "1"}`, args });
+  return r.rowsAffected > 0;
+}
+// Saves a document once, and only while another path doesn't exist, in one statement. False when either is there already.
+export async function putDocUnless(path, data, blocker) {
+  const now = new Date().toISOString();
+  const r = await (await sql()).execute({ sql: `INSERT INTO kv (path, data, created_at, updated_at)
+    SELECT ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM kv WHERE path = ?) ON CONFLICT(path) DO NOTHING`, args: [path, JSON.stringify(data), now, now, blocker] });
+  return r.rowsAffected > 0;
+}
+export async function delDoc(path) {
+  await (await sql()).execute({ sql: "DELETE FROM kv WHERE path = ?", args: [path] });
+}
+// [{ pathname, uploadedAt }] under a prefix, or with data too ([{ pathname, uploadedAt, data }]).
+export async function listDocs(prefix, withData = false) {
+  const r = await (await sql()).execute({ sql: `SELECT path, created_at${withData ? ", data" : ""} FROM kv WHERE substr(path, 1, ?) = ? ORDER BY path`, args: prefixArgs(prefix) });
+  return r.rows.map(x => ({ pathname: String(x.path), uploadedAt: String(x.created_at), ...(withData ? { data: JSON.parse(String(x.data)) } : {}) }));
+}
+export async function countDocs(prefix) {
+  const r = await (await sql()).execute({ sql: "SELECT COUNT(*) AS n FROM kv WHERE substr(path, 1, ?) = ?", args: prefixArgs(prefix) });
+  return Number(r.rows[0].n);
+}

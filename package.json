@@ -1,0 +1,11 @@
+{
+  "name": "noctra",
+  "private": true,
+  "type": "module",
+  "engines": { "node": "22.x" },
+  "scripts": { "test": "node --test \"test/*.test.js\"" },
+  "dependencies": {
+    "@libsql/client": "^0.18.0",
+    "nodemailer": "^10.6.8"
+  }
+}

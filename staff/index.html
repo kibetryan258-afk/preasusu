@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>NOCTRA · Staff login</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#14161C">
+<link rel="icon" type="image/png" href="/icon-256.png">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<style>
+  @font-face { font-family:"Archivo"; src:url("/act1/lib/fonts/archivo-latin-wdth-normal.woff2") format("woff2"); font-weight:100 900; font-stretch:62% 125%; font-display:swap; }
+  :root { --night:#14161C; --coal:#1D2028; --coal2:#252933; --bone:#E7E2D9; --steel:#8C95A6; --red:#E5484D; --line:#3a3f4b; --green:#34c759; --amber:#d9a441; }
+  * { box-sizing:border-box; margin:0; }
+  html { background:var(--night); color:var(--bone); font-family:"Archivo","Helvetica Neue",Arial,sans-serif; -webkit-text-size-adjust:100%; }
+  body { min-height:100vh; background:radial-gradient(120% 70% at 50% 0%, #1f2330 0%, var(--night) 60%); }
+  a { color:inherit; }
+  [hidden] { display:none !important; }
+  .wrap { width:min(960px, 100% - 36px); margin:0 auto; padding-bottom:70px; }
+  header { display:flex; align-items:center; justify-content:space-between; padding:18px 0; gap:12px; }
+  .brand { font-weight:900; font-stretch:125%; letter-spacing:.18em; text-decoration:none; font-size:15px; }
+  header nav { display:flex; gap:16px; }
+  header nav a { font-size:13px; color:var(--steel); text-decoration:none; letter-spacing:.06em; }
+  header nav a:hover { color:var(--bone); }
+  h1 { font-weight:900; font-stretch:122%; text-transform:uppercase; font-size:clamp(34px, 8vw, 64px); line-height:.95; margin:26px 0 10px; }
+  h2 { font-weight:800; font-stretch:115%; text-transform:uppercase; font-size:20px; letter-spacing:.03em; margin:34px 0 8px; }
+  .sub { color:var(--steel); font-size:15px; line-height:1.5; }
+  .card { background:var(--coal); border:1px solid var(--line); border-radius:16px; padding:20px; }
+  label { display:block; font-size:11px; letter-spacing:.16em; text-transform:uppercase; color:var(--steel); margin:14px 0 6px; }
+  input { width:100%; font:inherit; font-size:16px; color:var(--bone); background:var(--night); border:1px solid var(--line); border-radius:11px; padding:13px 14px; }
+  input:focus { outline:none; border-color:var(--red); }
+  button { font:inherit; font-weight:800; font-size:14px; letter-spacing:.08em; text-transform:uppercase; border:0; border-radius:11px; padding:14px 18px; cursor:pointer; background:var(--red); color:#fff; }
+  button:disabled { opacity:.6; cursor:wait; }
+  button.ghost { background:transparent; color:var(--bone); border:1px solid var(--line); }
+  .msg { min-height:1.3em; font-size:14px; margin-top:12px; color:var(--steel); line-height:1.45; }
+  .msg.err { color:#ff8f92; }
+  .msg.ok { color:var(--green); }
+
+  .auth { max-width:440px; margin:10px auto 0; }
+  .auth form button[type=submit] { width:100%; margin-top:18px; }
+  .fine { font-size:13px; color:var(--steel); line-height:1.5; margin-top:14px; }
+
+  .me { display:flex; justify-content:space-between; align-items:flex-end; gap:16px; flex-wrap:wrap; }
+  .me .who { color:var(--steel); font-size:14px; margin-top:4px; overflow-wrap:anywhere; }
+  .go { display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:12px; margin-top:14px; }
+  .go a { display:block; text-decoration:none; background:var(--coal); border:1px solid var(--line); border-radius:16px; padding:18px; position:relative; overflow:hidden; }
+  .go a::before { content:""; position:absolute; left:0; top:0; bottom:0; width:4px; background:var(--red); }
+  .go a b { display:block; font-weight:800; font-stretch:112%; text-transform:uppercase; letter-spacing:.04em; font-size:18px; }
+  .go a span { display:block; color:var(--steel); font-size:13px; margin-top:6px; line-height:1.45; }
+  .go a:hover { border-color:var(--steel); }
+  .role { display:inline-block; font-size:11px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; padding:3px 8px; border-radius:6px; background:rgba(229,72,77,.15); color:#ff9a9d; margin-left:8px; vertical-align:2px; }
+  .pw { max-width:440px; }
+  .pwbox { position:relative; }
+  .pwbox input { padding-right:74px; }
+  .pwbox .eye { position:absolute; right:6px; top:50%; transform:translateY(-50%); background:transparent; color:var(--steel); border:0; padding:8px 10px; font-size:11px; letter-spacing:.12em; border-radius:8px; }
+  .pwbox .eye:hover { color:var(--bone); }
+  .linkbtn { background:none; border:0; padding:0; color:var(--bone); font:inherit; font-size:14px; font-weight:600; letter-spacing:0; text-transform:none; text-decoration:underline; text-underline-offset:3px; cursor:pointer; }
+  .row2 { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-top:14px; flex-wrap:wrap; }
+  .meter { height:4px; border-radius:4px; background:var(--line); margin-top:8px; overflow:hidden; }
+  .meter i { display:block; height:100%; width:0; background:var(--red); transition:width .2s, background .2s; }
+  .hint2 { font-size:12px; color:var(--steel); margin-top:6px; }
+  .note { margin-top:16px; padding:14px 16px; border:1px dashed var(--line); border-radius:12px; font-size:13px; color:var(--steel); line-height:1.5; }
+  .note b { color:var(--bone); }
+  .pw button[type=submit] { margin-top:18px; }
+  /* NOCTRA touches: star in the logo, red label over each heading, glow behind the login card */
+  .brand::before { content:"✦"; color:var(--red); margin-right:.5em; font-size:.85em; text-shadow:0 0 12px rgba(229,72,77,.7); }
+  h1::before { content:"✦ NOCTRA · STAFF"; display:block; font-size:11px; font-weight:600; font-stretch:100%; letter-spacing:.32em; color:var(--red); margin-bottom:14px; }
+  .auth .card { position:relative; background:radial-gradient(90% 60% at 50% 0%, rgba(229,72,77,.12), transparent 70%), var(--coal); box-shadow:0 30px 80px -30px rgba(0,0,0,.8); }
+  .auth .card::before { content:""; position:absolute; left:24px; right:24px; top:-1px; height:2px; border-radius:2px; background:linear-gradient(90deg, transparent, var(--red), transparent); }
+  input:focus { box-shadow:0 0 0 3px rgba(229,72,77,.18); }
+  button { letter-spacing:.14em; border-radius:12px; }
+  button:not(.ghost):not(.eye):not(.linkbtn) { box-shadow:0 12px 30px -14px rgba(229,72,77,.7); }
+  .go a:hover { border-color:var(--red); box-shadow:0 0 0 1px var(--red), 0 14px 40px -16px rgba(229,72,77,.55); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a class="brand" href="/">NOCTRA</a>
+    <nav><a href="/">Main site</a></nav>
+  </header>
+
+  <p class="msg" id="loading">Loading…</p>
+
+  <!-- logged out -->
+  <section id="out" hidden>
+    <h1>Staff login</h1>
+    <p class="sub">For the NOCTRA crew. New here? Press "Ask to join" below.</p>
+    <div class="auth">
+      <form class="card" id="login" novalidate>
+        <label for="l-email">Email</label><input id="l-email" type="email" autocomplete="username" required maxlength="120">
+        <label for="l-pass">Password</label><input id="l-pass" type="password" autocomplete="current-password" required maxlength="200">
+        <button type="submit" id="l-go">Log in</button>
+        <p class="msg" id="l-msg" role="alert"></p>
+        <div class="row2"><button type="button" class="linkbtn" id="to-forgot">Forgot password?</button><button type="button" class="linkbtn" id="to-new">New? Ask to join</button></div>
+      </form>
+    </div>
+  </section>
+
+  <!-- ask to join -->
+  <section id="join" hidden>
+    <h1>Ask to join</h1>
+    <p class="sub">New to the NOCTRA crew? Send a request. An admin checks it, and once they approve you, you get an email to pick your password.</p>
+    <div class="auth">
+      <form class="card" id="joinform" novalidate>
+        <label for="j-name">Your name</label><input id="j-name" autocomplete="name" required maxlength="60">
+        <label for="j-email">Email (you'll log in with this)</label><input id="j-email" type="email" autocomplete="email" required maxlength="120">
+        <label for="j-note">What will you help with? (optional)</label><input id="j-note" maxlength="200" placeholder="e.g. door, box office, Mike told me to sign up">
+        <div style="position:absolute;left:-5000px" aria-hidden="true"><input id="j-web" tabindex="-1" autocomplete="off"></div>
+        <button type="submit" id="j-go">Send request</button>
+        <p class="msg" id="j-msg" role="alert"></p>
+        <div class="row2"><button type="button" class="linkbtn" data-back>Back to login</button></div>
+      </form>
+      <p class="fine">Already have a login but forgot the password? Use "Forgot password?" on the login page instead.</p>
+    </div>
+  </section>
+
+  <!-- forgot password -->
+  <section id="forgot" hidden>
+    <h1>Forgot password</h1>
+    <p class="sub">Type the email you log in with. We'll email you a link to pick a new password.</p>
+    <div class="auth">
+      <form class="card" id="forgotform" novalidate>
+        <label for="f-email">Email</label><input id="f-email" type="email" autocomplete="username" required maxlength="120">
+        <button type="submit" id="f-go">Email me a reset link</button>
+        <p class="msg" id="f-msg" role="alert"></p>
+        <div class="row2"><button type="button" class="linkbtn" data-back>Back to login</button></div>
+      </form>
+      <p class="fine">Email not coming? Look in Spam. Or ask an admin: they can make you a reset link on the admin page (Staff tab) and send it on WhatsApp.</p>
+    </div>
+  </section>
+
+  <!-- invite or reset link: pick a password -->
+  <section id="linkset" hidden>
+    <h1 id="k-title">Pick a password</h1>
+    <p class="sub" id="k-sub"></p>
+    <div class="auth">
+      <form class="card" id="linkform" novalidate>
+        <label>Your login</label><input id="k-email" type="email" autocomplete="username" readonly>
+        <label for="k-pass">New password (8 or more characters)</label><input id="k-pass" type="password" autocomplete="new-password" required minlength="8" maxlength="200">
+        <div class="meter"><i id="k-meter"></i></div><div class="hint2" id="k-hint">Tip: three or four random words make a strong password that's easy to remember.</div>
+        <button type="submit" id="k-go">Save and log in</button>
+        <p class="msg" id="k-msg" role="alert"></p>
+      </form>
+    </div>
+  </section>
+
+  <!-- the link didn't work -->
+  <section id="linkbad" hidden>
+    <h1>Link not working</h1>
+    <p class="sub" id="b-msg">This link has expired or was already used.</p>
+    <div class="auth"><div class="card">
+      <p class="sub" style="margin:0 0 14px">Forgot your password? Ask for a new reset link. Joining the crew? Ask the admin who added you to send your invite again.</p>
+      <div class="row2" style="margin:0"><button type="button" id="b-forgot">Get a new reset link</button><button type="button" class="ghost" data-back>Back to login</button></div>
+    </div></div>
+  </section>
+
+  <!-- first run: no staff login exists yet -->
+  <section id="setup" hidden>
+    <h1>Create the first admin</h1>
+    <p class="sub">There are no staff logins yet. Make yours now: it can do everything, and you add the rest of the crew from the admin page. This form disappears for good once one login exists.</p>
+    <div class="auth">
+      <form class="card" id="setupform" novalidate>
+        <label for="s-name">Your name</label><input id="s-name" autocomplete="name" required maxlength="60">
+        <label for="s-email">Email (you log in with this)</label><input id="s-email" type="email" autocomplete="username" required maxlength="120">
+        <label for="s-pass">Password (10 or more characters)</label><input id="s-pass" type="password" autocomplete="new-password" required minlength="10" maxlength="200">
+        <button type="submit" id="s-go">Create admin login</button>
+        <p class="msg" id="s-msg" role="alert"></p>
+      </form>
+    </div>
+  </section>
+
+  <!-- logged in -->
+  <section id="in" hidden>
+    <div class="me">
+      <div><h1 id="hi">Hi</h1><div class="who"><span id="who"></span><span class="role" id="role"></span></div></div>
+      <button type="button" class="ghost" id="logout">Log out</button>
+    </div>
+
+    <p class="msg ok" id="welcome" hidden></p>
+    <h2>Go to</h2>
+    <div class="go">
+      <a href="/act1/door/" id="go-door"><b>Door scanner</b><span>Scan tickets and crew passes at the door.</span></a>
+      <a href="/act1/admin/" id="go-admin"><b>Admin</b><span id="go-admin-what">Orders, guest list, crew passes, prices, the main site, staff logins.</span></a>
+      <a href="/act1/admin/tags/" id="go-tags"><b>Crew tags</b><span>Print lanyard tags for the crew.</span></a>
+      <a href="/" id="go-site"><b>Main site</b><span>The NOCTRA home page. Edit its words in Admin, Site tab.</span></a>
+    </div>
+
+    <h2>Change your password</h2>
+    <form class="card pw" id="pw" novalidate>
+      <label for="p-old">Current password</label><input id="p-old" type="password" autocomplete="current-password" required maxlength="200">
+      <label for="p-new">New password (8 or more characters)</label><input id="p-new" type="password" autocomplete="new-password" required minlength="8" maxlength="200">
+      <button type="submit" id="p-go">Change password</button>
+      <p class="msg" id="p-msg" role="alert"></p>
+      <p class="fine">Don't know your current password? Log out and use "Forgot password?".</p>
+    </form>
+  </section>
+</div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const params = new URLSearchParams(location.search);
+  // Only go back to a page on this site after logging in.
+  const next = (p => /^\/(?!\/)[\w\-\/.#?=&%]*$/.test(p) ? p : "")(params.get("next") || "");
+  const ROLE = { admin: "Admin", door: "Door", staff: "Staff" };
+  const WHAT = { find: "find tickets", edit: "edit tickets", guests: "guest list", crew: "crew passes", settings: "ticket settings", site: "main website", staff: "staff logins" };
+  const perms = u => u.perms || (u.role === "admin" ? Object.keys(WHAT).concat("door") : ["door"]);
+  // Where a login may go: the admin page needs any permission but the door one.
+  const canGo = (u, path) => path.startsWith("/act1/door/") ? perms(u).some(p => p === "door" || p === "edit") : path.startsWith("/act1/admin/tags/") ? perms(u).includes("crew") : path.startsWith("/act1/admin/") ? perms(u).some(p => p !== "door") : true;
+
+  async function call(method, body) {
+    const opt = { method, cache: "no-store", credentials: "same-origin", headers: {} };
+    if (body) { opt.headers["content-type"] = "application/json"; opt.body = JSON.stringify(body); }
+    try { const r = await fetch("/api/account", opt); return { r, d: await r.json().catch(() => ({})) }; }
+    catch { return { r: { ok: false, status: 0 }, d: { error: "No connection. Check your internet and try again." } }; }
+  }
+
+  function showIn(u) {
+    only("in");
+    $("hi").textContent = "Hi " + String(u.name || "").split(" ")[0];
+    $("who").textContent = u.email;
+    $("role").textContent = ROLE[u.role] || u.role;
+    const p = perms(u);
+    $("go-door").hidden = !canGo(u, "/act1/door/");
+    $("go-admin").hidden = !canGo(u, "/act1/admin/"); $("go-tags").hidden = !canGo(u, "/act1/admin/tags/");
+    const what = p.filter(x => WHAT[x]).map(x => WHAT[x]);
+    if (u.role !== "admin" && what.length) $("go-admin-what").textContent = what.join(", ").replace(/^./, c => c.toUpperCase()) + ".";
+  }
+  const SECTIONS = ["loading", "out", "join", "forgot", "linkset", "linkbad", "setup", "in"];
+  function only(id) { SECTIONS.forEach(s => $(s).hidden = s !== id); window.scrollTo(0, 0); }
+  function showOut() { only("out"); $("welcome").hidden = true; }
+
+  // A "Show" button inside every password box.
+  document.querySelectorAll('input[type=password]').forEach(i => {
+    const box = document.createElement("div"); box.className = "pwbox"; i.parentNode.insertBefore(box, i); box.appendChild(i);
+    const b = document.createElement("button"); b.type = "button"; b.className = "eye"; b.textContent = "Show"; b.setAttribute("aria-label", "Show password");
+    b.onclick = () => { const show = i.type === "password"; i.type = show ? "text" : "password"; b.textContent = show ? "Hide" : "Show"; b.setAttribute("aria-label", show ? "Hide password" : "Show password"); i.focus(); };
+    box.appendChild(b);
+  });
+  // A rough strength bar for a new password.
+  function strength(pw) {
+    let s = Math.min(pw.length, 20) / 20 * 60;
+    if (/[a-z]/.test(pw) && /[A-Z]/.test(pw)) s += 12; if (/\d/.test(pw)) s += 12; if (/[^A-Za-z0-9]/.test(pw)) s += 16;
+    if (/^(.)\1+$/.test(pw) || /^(password|12345678|qwerty)/i.test(pw)) s = 10;
+    return pw.length < 8 ? Math.min(s, 30) : Math.min(100, s);
+  }
+  $("k-pass").addEventListener("input", () => {
+    const pw = $("k-pass").value, v = strength(pw), m = $("k-meter");
+    m.style.width = (pw ? Math.max(8, v) : 0) + "%"; m.style.background = v < 40 ? "var(--red)" : v < 70 ? "var(--amber)" : "var(--green)";
+    $("k-hint").textContent = !pw ? "Tip: three or four random words make a strong password that's easy to remember." : pw.length < 8 ? (8 - pw.length) + " more character" + (pw.length === 7 ? "" : "s") + " to go." : v < 40 ? "OK, but a longer one is safer." : v < 70 ? "Good." : "Strong.";
+  });
+
+  $("to-forgot").onclick = () => { $("f-email").value = $("l-email").value; $("f-msg").textContent = ""; $("f-msg").className = "msg"; $("f-go").disabled = false; only("forgot"); $("f-email").focus(); };
+  $("to-new").onclick = () => { $("j-msg").textContent = ""; $("j-msg").className = "msg"; $("j-go").disabled = false; $("j-go").textContent = "Send request"; if (!$("j-email").value) $("j-email").value = $("l-email").value; only("join"); $("j-name").focus(); };
+  $("joinform").addEventListener("submit", async e => {
+    e.preventDefault(); const m = $("j-msg"); m.className = "msg"; m.textContent = "";
+    if ($("j-name").value.trim().length < 2) { m.className = "msg err"; m.textContent = "Enter your name."; return; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test($("j-email").value.trim())) { m.className = "msg err"; m.textContent = "Enter a valid email."; return; }
+    $("j-go").disabled = true;
+    const { r, d } = await call("POST", { action: "join", name: $("j-name").value, email: $("j-email").value, note: $("j-note").value, website: $("j-web").value });
+    if (!r.ok) { $("j-go").disabled = false; m.className = "msg err"; m.textContent = d.error || "Couldn't send it. Try again."; return; }
+    $("j-go").textContent = "Request sent";
+    m.className = "msg ok"; m.textContent = "Sent. An admin will look at it. When they approve you, you'll get an email called \u201cSet up your NOCTRA staff login\u201d with a link to pick your password. Check Spam if it doesn't show up.";
+  });
+  document.querySelectorAll("[data-back]").forEach(b => b.onclick = () => { history.replaceState(null, "", location.pathname + (next ? "?next=" + encodeURIComponent(next) : "")); showOut(); $("l-email").focus(); });
+  $("b-forgot").onclick = () => $("to-forgot").onclick();
+
+  $("forgotform").addEventListener("submit", async e => {
+    e.preventDefault(); const m = $("f-msg"); m.className = "msg"; m.textContent = "";
+    $("f-go").disabled = true;
+    const { r, d } = await call("POST", { action: "forgot", email: $("f-email").value });
+    if (!r.ok) { $("f-go").disabled = false; m.className = "msg err"; m.textContent = d.error || "Couldn't send it. Try again."; return; }
+    m.className = "msg ok"; m.textContent = "Done. If " + $("f-email").value.trim() + " has a staff login, a reset link is on its way. It works for 1 hour. Check Spam if you can't see it.";
+    $("f-go").textContent = "Sent";
+    $("l-email").value = $("f-email").value;
+  });
+
+  // Opened from an invite or reset email: /staff/?link=TOKEN
+  let linkToken = params.get("link") || "";
+  async function openLink() {
+    const { r, d } = await call("POST", { action: "link", token: linkToken });
+    if (!r.ok) { $("b-msg").textContent = d.error || "This link has expired or was already used."; only("linkbad"); return; }
+    const first = String(d.name || "").split(" ")[0];
+    $("k-title").textContent = d.kind === "invite" ? "Welcome, " + first : "New password";
+    $("k-sub").textContent = d.kind === "invite" ? "Pick a password for your NOCTRA staff login. You'll use it with your email to log in from now on." : "Hi " + first + ". Pick a new password and you're back in. You'll be logged out on your other phones and computers.";
+    $("k-go").textContent = d.kind === "invite" ? "Create my login" : "Save and log in";
+    $("k-email").value = d.email;
+    only("linkset"); $("k-pass").focus();
+  }
+  $("linkform").addEventListener("submit", async e => {
+    e.preventDefault(); const m = $("k-msg"); m.className = "msg"; m.textContent = "";
+    if ($("k-pass").value.length < 8) { m.className = "msg err"; m.textContent = "Use at least 8 characters."; return; }
+    $("k-go").disabled = true;
+    const { r, d } = await call("POST", { action: "link_use", token: linkToken, password: $("k-pass").value });
+    $("k-go").disabled = false;
+    if (!r.ok) { if (r.status === 410) { $("b-msg").textContent = d.error; only("linkbad"); return; } m.className = "msg err"; m.textContent = d.error || "Couldn't save it."; return; }
+    $("k-pass").value = ""; linkToken = "";
+    history.replaceState(null, "", location.pathname); // the link is used up; don't leave it in the address bar
+    showIn(d.user);
+    const w = $("welcome"); w.textContent = d.kind === "invite" ? "You're in. Your login is ready: next time, log in with your email and this password." : "Password saved. You're logged in."; w.hidden = false;
+  });
+
+  async function load() {
+    const { r, d } = await call("GET");
+    if (!r.ok) { $("loading").textContent = d.error || "Couldn't load. Refresh to try again."; $("loading").className = "msg err"; return; }
+    if (d.enabled === false) { $("loading").textContent = "Staff logins aren't switched on yet: the database isn't connected in Vercel."; return; }
+    if (linkToken) return openLink();
+    if (d.user) showIn(d.user); else if (d.setup) { only("setup"); $("s-name").focus(); } else showOut();
+  }
+
+  $("login").addEventListener("submit", async e => {
+    e.preventDefault(); const m = $("l-msg"); m.className = "msg"; m.textContent = "";
+    $("l-go").disabled = true;
+    const { r, d } = await call("POST", { action: "login", email: $("l-email").value, password: $("l-pass").value });
+    $("l-go").disabled = false;
+    if (!r.ok) { m.className = "msg err"; m.textContent = d.error || "Couldn't log in."; return; }
+    $("l-pass").value = "";
+    // Back to the page that sent them here, if their login may use it.
+    if (next && canGo(d.user, next)) { location.href = next; return; }
+    showIn(d.user);
+  });
+  $("setupform").addEventListener("submit", async e => {
+    e.preventDefault(); const m = $("s-msg"); m.className = "msg"; m.textContent = "";
+    $("s-go").disabled = true;
+    const { r, d } = await call("POST", { action: "setup", name: $("s-name").value, email: $("s-email").value, password: $("s-pass").value });
+    $("s-go").disabled = false;
+    if (!r.ok) {
+      m.className = "msg err"; m.textContent = d.error || "Couldn't create the login.";
+      if (r.status === 409) showOut();
+      return;
+    }
+    $("s-pass").value = "";
+    showIn(d.user);
+  });
+  $("logout").onclick = async () => {
+    $("logout").disabled = true;
+    await call("POST", { action: "logout" });
+    $("logout").disabled = false; showOut();
+  };
+  $("pw").addEventListener("submit", async e => {
+    e.preventDefault(); const m = $("p-msg"); m.className = "msg"; m.textContent = "";
+    if ($("p-new").value.length < 8) { m.className = "msg err"; m.textContent = "Use at least 8 characters for the new password."; return; }
+    $("p-go").disabled = true;
+    const { r, d } = await call("POST", { action: "password", old: $("p-old").value, password: $("p-new").value });
+    $("p-go").disabled = false;
+    if (!r.ok) { m.className = "msg err"; m.textContent = d.error || "Couldn't change it."; if (r.status === 401) showOut(); return; }
+    $("pw").reset(); m.className = "msg ok"; m.textContent = "Password changed. Other phones and computers were logged out.";
+  });
+  load();
+})();
+</script>
+</body>
+</html>
