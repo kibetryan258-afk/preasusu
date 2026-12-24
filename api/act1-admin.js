@@ -2,6 +2,7 @@
 // GET  -> every order with its tickets, check-ins and cancellations, plus totals.
 // POST -> { action: "uncheckin" | "void" | "unvoid" | "comp" | "edit" | "retier"
 //            | "settings" | "type_add" | "type_delete" | "crew_add" | "crew_revoke" | "crew_restore"
+//            | "promo_add" | "promo_on" | "promo_off" | "promo_delete"
 //            | "staff_add" | "staff_role" | "staff_off" | "staff_on" | "staff_password" | "staff_link" | "staff_decline" | "staff_delete", ... }
 //   staff_decline { rid } removes an "Ask to join" request; approving one is staff_add with their name and email.
 //   staff_add without a password invites them: they get an email with a link to pick their own.
@@ -13,6 +14,7 @@ import { mailConfigured, mailProviders, sendCrew, sendTest, sendStaffLink, sendT
 import { dbConfigured, PERMS, ALL_PERMS, cleanPerms, listStaff, getStaff, addStaff, setPerms, setDisabled, setPassword, removeStaff, newToken, INVITED, listRequests, getRequest, deleteRequest } from "./_db.js";
 import { loadSite, saveSite, savePoster, venueOf } from "./_site.js";
 import { loadMarketers, marketerAction, marketerStats } from "./_market.js";
+import { promoList, promoAction } from "./_promo.js";
 import { checkDatabase } from "./_check.js";
 import { listNotify, sendNotify, listNews, waitingCounts } from "./_notify.js";
 
@@ -37,6 +39,7 @@ const NEEDS = {
   db_check: "staff",
   mail_test: "settings",
   site: "site", site_poster: "site", notify_send: "site",
+  promo_add: "settings", promo_on: "settings", promo_off: "settings", promo_delete: "settings",
   mk_add: "settings", mk_edit: "settings", mk_remove: "settings", mk_reward: "settings", mk_newkey: "settings",
   lineup_save: "site", lineup_img: "site", lineup_guesses: "site", lineup_draw: "site", lineup_clear: "site",
 };
@@ -85,7 +88,7 @@ export async function GET(req) {
       return {
         ref: codeOf(refBlobs[i].pathname), status: r.status, tier: r.tier, tierName: T.name, price: T.price, multi: !one,
         paid: r.status === "done" ? live.reduce((n, t) => n + t.price, 0) : itemsOf(r).reduce((n, it) => n + (Number(it.each) || nowPrice[it.tier] || 0) * (Number(it.qty) || 0), 0),
-        qty: r.qty, name: r.name, email: r.email, phone: r.phone, at: r.at, note: r.note || "", by: r.by || "",
+        qty: r.qty, name: r.name, email: r.email, phone: r.phone, at: r.at, note: r.note || "", by: r.by || "", promo: r.promo || "",
         verified: !!r.verified, test: !!r.test, comp: !!r.comp, lucky: r.lucky || (r.gift && r.gift.n) || null, giftFor: r.giftFor || null, message: r.message || "", editedAt: r.editedAt || null, tickets: list,
       };
     }).filter(Boolean).sort((a, b) => String(b.at).localeCompare(String(a.at)));
@@ -95,13 +98,12 @@ export async function GET(req) {
     let requests = [];
     if (dbConfigured() && can(me, "staff")) { try { staff = await listStaff(); requests = await listRequests(); } catch (e) { console.error("staff list failed:", e && e.code, String((e && e.message) || e).slice(0, 200)); staff = null; } }
     const seesOrders = can(me, "find", "edit", "guests");
-    return json({ me: meView(me), perms: PERMS, logins: dbConfigured(), staff: can(me, "staff") ? staff : null, requests: can(me, "staff") ? requests : [], site: can(me, "site") ? await loadSite() : null, lineup: can(me, "site") ? await lineupView() : null, notify: can(me, "site") ? await notifyView() : null, news: can(me, "site") ? await newsView() : null, marketers: can(me, "settings") ? await marketersView() : null, summary: { tiers: s.tiers, total: s.total, milestones: cfg.milestones || [], customers: await countDocsSafe("act1/seq/"), totalSold: s.totalSold, revenue, tickets, inside, comps, test, crew: crew.filter(c => !c.revokedAt).length, crewIn, payments: paymentsMode(), mail: mailConfigured(), mailVia: mailProviders(), now: new Date().toISOString() }, orders: seesOrders ? orders : [], crew: can(me, "crew") ? crew : [] });
+    return json({ me: meView(me), perms: PERMS, logins: dbConfigured(), staff: can(me, "staff") ? staff : null, requests: can(me, "staff") ? requests : [], site: can(me, "site") ? await loadSite() : null, lineup: can(me, "site") ? await lineupView() : null, notify: can(me, "site") ? await notifyView() : null, news: can(me, "site") ? await newsView() : null, marketers: can(me, "settings") ? await marketersView() : null, promos: can(me, "settings") ? await promosView() : null, summary: { tiers: s.tiers, total: s.total, milestones: cfg.milestones || [], customers: await countDocsSafe("act1/seq/"), totalSold: s.totalSold, revenue, tickets, inside, comps, test, crew: crew.filter(c => !c.revokedAt).length, crewIn, payments: paymentsMode(), mail: mailConfigured(), mailVia: mailProviders(), now: new Date().toISOString() }, orders: seesOrders ? orders : [], crew: can(me, "crew") ? crew : [] });
   } catch {
     return json({ error: "Couldn't load the orders. Try again in a minute." }, 503);
   }
 }
 
-// The marketers and their sales, for the Marketers tab
 async function notifyView() {
   try { const l = await listNotify(); return { list: l.map(x => ({ email: x.email, at: x.at, sentAt: x.sentAt || null })), waiting: await waitingCounts() }; }
   catch (e) { console.error("notify list failed:", String((e && e.message) || e).slice(0, 160)); return { list: [], error: true }; }
@@ -110,6 +112,12 @@ async function newsView() {
   try { return { list: (await listNews()).map(x => ({ email: x.email, at: x.at, sentAt: x.sentAt || null })) }; }
   catch (e) { console.error("news list failed:", String((e && e.message) || e).slice(0, 160)); return { list: [], error: true }; }
 }
+// The promo codes and how often each was used, for the Settings tab
+async function promosView() {
+  try { return { list: await promoList() }; }
+  catch (e) { console.error("promo codes failed:", String((e && e.message) || e).slice(0, 160)); return { list: [], error: true }; }
+}
+// The marketers and their sales, for the Marketers tab
 async function marketersView() {
   try { const m = await loadMarketers(); return { reward: m.reward, list: await marketerStats(m) }; }
   catch (e) { console.error("marketers failed:", e && e.code, String((e && e.message) || e).slice(0, 200)); return { reward: "", list: [], error: true }; }
@@ -136,6 +144,10 @@ export async function POST(req) {
     }
     if (b.action === "lineup_draw") return json(...await lineupDraw(b));
     if (b.action === "lineup_clear") { await setWinner(String(b.slot || ""), null); return json({ ok: true, lineup: await lineupView() }); }
+    if (String(b.action || "").startsWith("promo_")) {
+      const r = await promoAction(b);
+      return r.error ? json(r, 400) : json({ ...r, promos: await promosView() });
+    }
     if (String(b.action || "").startsWith("mk_")) {
       const r = await marketerAction(b);
       if (r.error) return json({ error: r.error }, 400);

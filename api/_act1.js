@@ -7,6 +7,7 @@
 //   act1/used/<code>.json            written at the door when a ticket is scanned in
 //   act1/void/<tier>/<code>.json     a cancelled ticket (refunded): frees its place, the door refuses it
 //   act1/crew/<code>.json            a crew pass (CR- code): lets its holder in and out, uses no ticket place
+//   act1/promos.json, act1/promo-uses/  promo codes and the orders that used them (see _promo.js)
 //   act1/seq/<paid ref>.json         one per paying customer (real, finished orders), to number them
 //   act1/lucky/<n>.json              claimed once by the order that made the nth customer (free ticket)
 //   act1/settings.json               prices, how many of each type are on sale, on/off, end dates, event total,
@@ -19,6 +20,7 @@ import crypto from "node:crypto";
 import { currentUser, getDoc, putDoc, delDoc, listDocs, countDocs, putDocsWithin, putDocUnless } from "./_db.js";
 import { mailConfigured, sendTickets } from "./_mail.js";
 import { loadSite, venueOf } from "./_site.js";
+import { tidyPromo, checkPromo, promoForPayment, promoPrice, usePromo } from "./_promo.js";
 
 // Starting values. Staff change prices, numbers on sale and dates on the admin page (act1/settings.json).
 export const TIERS = {
@@ -315,12 +317,18 @@ export async function chargeMpesa(o) {
   if (!secret) return { status: 503, body: { error: "M-Pesa isn't set up. Pay by card instead.", card: true } };
   const cfg = await loadSettings();
   const s = await stats(cfg);
+  let promo = null;
+  if (o.promo) {
+    const p = await checkPromo(o.promo);
+    if (p.error) return { status: 409, body: { error: p.error, promo: true } };
+    promo = p.promo;
+  }
   let total = 0;
   for (const i of o.items) {
     const st = s.tiers.find(x => x.id === i.tier), nm = (cfg.tiers[i.tier] || {}).name || i.tier;
     if (!st || !st.open) return { status: 409, body: { error: `Sorry, ${nm} isn't on sale right now.` } };
     if (st.left < i.qty) return { status: 409, body: { error: `Sorry, ${nm} doesn't have ${i.qty} ticket${i.qty > 1 ? "s" : ""} left.` } };
-    total += cfg.tiers[i.tier].price * i.qty;
+    total += promoPrice(cfg.tiers[i.tier].price, cfg.tiers[i.tier].people, promo) * i.qty;
   }
   const phone = mpesaPhone(o.phone);
   if (!/^\+254[17]\d{8}$/.test(phone)) return { status: 400, body: { error: "Enter a Safaricom M-Pesa number, e.g. 0712 345 678." } };
@@ -331,8 +339,8 @@ export async function chargeMpesa(o) {
     body: JSON.stringify({
       email: o.email, amount: total * 100, currency: "KES", reference: o.ref,
       mobile_money: { phone, provider: "mpesa" },
-      metadata: { act1: { items: o.items, tier: o.items[0].tier, qty: o.qty, name: o.name, phone: o.phone, email: o.email, ...(o.by ? { by: o.by } : {}) }, first_name: first, last_name: rest.join(" "),
-        custom_fields: [{ display_name: "Event", variable_name: "event", value: "Act 1 · 17 Apr 2027" }, { display_name: "Ticket", variable_name: "ticket", value: names }, { display_name: "Phone", variable_name: "phone", value: o.phone }] },
+      metadata: { act1: { items: o.items, tier: o.items[0].tier, qty: o.qty, name: o.name, phone: o.phone, email: o.email, ...(o.by ? { by: o.by } : {}), ...(o.promo ? { promo: o.promo } : {}) }, first_name: first, last_name: rest.join(" "),
+        custom_fields: [{ display_name: "Event", variable_name: "event", value: "Act 1 · 17 Apr 2027" }, { display_name: "Ticket", variable_name: "ticket", value: names }, ...(o.promo ? [{ display_name: "Promo code", variable_name: "promo_code", value: o.promo }] : []), { display_name: "Phone", variable_name: "phone", value: o.phone }] },
     }),
   });
   const d = await r.json().catch(() => ({}));
@@ -386,7 +394,9 @@ export async function checkOrder(b, cfg) {
   // Only an active marketer's code is kept (a paused, removed or made-up code is dropped). Loaded here, not at the top: _market.js imports this file.
   let keep = false;
   if (by.length >= 2) { try { keep = !!(await (await import("./_market.js")).marketerName(by)); } catch { keep = false; } }
-  return { order: { tier: items[0].tier, qty, items, name, email, phone, ref, ...(keep ? { by } : {}) } };
+  // Whether the promo code works is checked where the order is priced (chargeMpesa and issue).
+  const promo = tidyPromo(b.promo);
+  return { order: { tier: items[0].tier, qty, items, name, email, phone, ref, ...(keep ? { by } : {}), ...(promo ? { promo } : {}) } };
 }
 
 // An order's ticket types with the price paid for each: [{tier, qty, each}]. Older orders have one type.
@@ -425,10 +435,6 @@ export async function issue(o, { paid = null, testMode = true } = {}) {
   const cfg = await loadSettings();
   const want = o.items && o.items.length ? o.items : [{ tier: o.tier, qty: o.qty }];
   if (want.some(i => !cfg.tiers[i.tier])) return { status: 400, body: { error: "That ticket type no longer exists." } };
-  const items = want.map(i => ({ tier: i.tier, qty: i.qty, each: cfg.tiers[i.tier].price, ...((cfg.tiers[i.tier].people || 1) > 1 ? { people: cfg.tiers[i.tier].people } : {}) }));
-  const total = items.reduce((a, i) => a + i.each * i.qty, 0), qty = items.reduce((a, i) => a + i.qty, 0);
-  const places = items.reduce((a, i) => a + i.qty * (i.people || 1), 0);
-  const one = items.length === 1;
   const refPath = `act1/refs/${o.ref}.json`;
   const answer = full => {
     const rec = { ...full, tickets: (full.tickets || []).filter(c => !passedOn(full, c)) };
@@ -467,12 +473,19 @@ export async function issue(o, { paid = null, testMode = true } = {}) {
   }
   const test = mode === "off" || mode === "test";
   const at = new Date().toISOString();
-  const base = { tier: items[0].tier, qty, items, ...(one ? { each: items[0].each } : {}), total, name: o.name, email: o.email, phone: o.phone, ...(o.by ? { by: o.by } : {}), at, verified, test };
+  // The price, less the promo code if it worked when they paid. The discounted price is what the order keeps.
+  const paidAt = Date.parse((tx && (tx.paid_at || tx.paidAt)) || "") || Date.now();
+  const promo = o.promo ? await promoForPayment(o.promo, paidAt) : null;
+  const items = want.map(i => { const T = cfg.tiers[i.tier]; return { tier: i.tier, qty: i.qty, each: promoPrice(T.price, T.people, promo), ...((T.people || 1) > 1 ? { people: T.people } : {}) }; });
+  const total = items.reduce((a, i) => a + i.each * i.qty, 0), qty = items.reduce((a, i) => a + i.qty, 0);
+  const places = items.reduce((a, i) => a + i.qty * (i.people || 1), 0);
+  const one = items.length === 1;
+  const base = { tier: items[0].tier, qty, items, ...(one ? { each: items[0].each } : {}), total, name: o.name, email: o.email, phone: o.phone, ...(o.by ? { by: o.by } : {}), ...(promo ? { promo: promo.code } : {}), at, verified, test };
   if (tx && (tx.currency !== "KES" || Number(tx.amount) < total * 100)) {
     // Paystack's webhook carries the order as it was paid, so keep it for a refund (the price may have changed since).
     // The page's own request isn't saved: wrong details there mustn't block the real order.
     if (paid) {
-      const message = `Paid ${tx.currency} ${(Number(tx.amount) / 100).toLocaleString("en-KE")}, but this order costs KSh ${total.toLocaleString("en-KE")} now. You were not given tickets; email noctranbo@gmail.com with reference ${o.ref} for a refund.`;
+      const message = `Paid ${tx.currency} ${(Number(tx.amount) / 100).toLocaleString("en-KE")}, but this order costs KSh ${total.toLocaleString("en-KE")} now${o.promo && !promo ? ` (the promo code ${o.promo} isn't working)` : ""}. You were not given tickets; email noctranbo@gmail.com with reference ${o.ref} for a refund.`;
       await save(refPath, { status: "problem", message, ...base });
     }
     return { status: 402, body: { error: `Payment amount does not match. Reference: ${o.ref}.` } };
@@ -599,6 +612,7 @@ async function finishOrder(ref, rec, cfg) {
     try {
       if (docs.length && !(await putDocsWithin(docs, limits))) return null;
     } catch (e) { if (tries >= 4) throw e; continue; } // a code was already taken: try with new ones
+    if (rec.promo && !rec.test) await usePromo(rec.promo, ref).catch(e => console.error("promo use not counted:", ref, String((e && e.message) || e).slice(0, 160)));
     const done = { ...rec, status: "done", tickets: codes.flat() };
     await save(`act1/refs/${ref}.json`, done, true);
     return done;

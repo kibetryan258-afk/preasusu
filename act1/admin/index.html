@@ -401,6 +401,19 @@
       </div>
       <p class="msg" id="smsg"></p>
     </form>
+    <form class="card" id="promoform" style="margin-top:14px" novalidate>
+      <b>Promo codes</b>
+      <p class="count" style="margin-top:6px">Make a code and share it. Buyers type it at checkout and pay less. A new code works straight away.</p>
+      <div class="mkgrid">
+        <div><label for="pr-code">Code</label><input id="pr-code" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="3 to 20 letters or numbers"></div>
+        <div><label for="pr-kind">Discount</label><select id="pr-kind"><option value="percent">Percent off</option><option value="amount">KSh off each ticket</option></select></div>
+        <div><label for="pr-value" id="pr-valuelab">Percent off (1 to 90)</label><input id="pr-value" type="number" min="1" step="1"></div>
+        <div><label for="pr-max">Order limit (optional)</label><input id="pr-max" type="number" min="1" step="1" placeholder="No limit"></div>
+        <div><label for="pr-until">Ends (Nairobi, optional)</label><input id="pr-until" type="datetime-local"></div>
+      </div>
+      <div class="mkrow" style="margin-top:12px"><button type="submit" id="pr-add">+ Add promo code</button><p class="count" id="pr-msg" role="status" style="margin:0"></p></div>
+    </form>
+    <div id="promolist" style="margin-top:14px; display:grid; gap:12px"></div>
    </section>
 
    <section class="pane" data-pane="site" role="tabpanel" hidden>
@@ -996,6 +1009,7 @@
     who.append(nm);
     if (o.email) who.appendChild(el("div", null, o.email));
     if (o.phone) who.appendChild(el("div", null, o.phone));
+    if (o.promo) who.appendChild(el("div", null, "Promo code " + o.promo));
     if (o.note) who.appendChild(el("div", null, "“" + o.note + "”"));
     const amount = o.comp ? "Free" : money(o.paid != null ? o.paid : o.price * (o.status === "done" ? live.length : o.qty));
     meta.append(el("b", null, amount), el("div", null, o.multi ? o.tierName : o.tierName + " × " + o.qty), el("div", null, when(o.at)), el("div", null, o.ref));
@@ -1090,11 +1104,11 @@
 
   // ---------- CSV ----------
   $("csv").onclick = () => {
-    const rows = [["Code", "Type", "Name", "Email", "Phone", "Price", "Order", "Bought", "Status", "Checked in", "Cancelled", "Note"]];
+    const rows = [["Code", "Type", "Name", "Email", "Phone", "Price", "Order", "Bought", "Status", "Checked in", "Cancelled", "Note", "Promo code"]];
     data.orders.filter(matches).forEach(o => {
-      if (!o.tickets.length) rows.push(["", o.tierName, o.name, o.email, o.phone, o.paid != null ? o.paid : o.price * o.qty, o.ref, o.at, o.status === "problem" ? "Needs refund" : o.status, "", "", o.message]);
+      if (!o.tickets.length) rows.push(["", o.tierName, o.name, o.email, o.phone, o.paid != null ? o.paid : o.price * o.qty, o.ref, o.at, o.status === "problem" ? "Needs refund" : o.status, "", "", o.message, o.promo]);
       o.tickets.forEach(t => rows.push([t.code, t.tierName, o.name, o.email, o.phone, o.comp || o.test ? 0 : (t.price != null ? t.price : o.price), o.ref, o.at,
-        o.test ? "Test" : o.comp ? "Guest list" : "Paid", t.usedAt || "", t.voidAt ? t.voidAt + (t.voidReason ? " (" + t.voidReason + ")" : "") : "", o.note]));
+        o.test ? "Test" : o.comp ? "Guest list" : "Paid", t.usedAt || "", t.voidAt ? t.voidAt + (t.voidReason ? " (" + t.voidReason + ")" : "") : "", o.note, o.promo]));
     });
     const cell = v => { let s = String(v == null ? "" : v); if (/^[=+\-@]/.test(s)) s = "'" + s; return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
     const blob = new Blob(["﻿" + rows.map(r => r.map(cell).join(",")).join("\r\n")], { type: "text/csv" });
@@ -1821,7 +1835,7 @@
   }
   // ---------- login ----------
   function render() {
-    renderSummary(); renderSettings(); renderCrew(); renderOrders(); renderOverview(); renderStaff(); renderSite(); renderLineup(); renderMarketers(); renderNotify(); renderNews(); badges();
+    renderSummary(); renderSettings(); renderCrew(); renderOrders(); renderOverview(); renderStaff(); renderSite(); renderLineup(); renderMarketers(); renderPromos(); renderNotify(); renderNews(); badges();
     // Only the tabs and buttons this login may use.
     const show = { overview: can("find", "edit", "guests"), orders: can("find", "edit", "guests"), crew: can("crew"), settings: can("settings"), site: can("site"), lineup: can("site"), marketers: can("settings"), staff: can("staff") };
     document.querySelectorAll("#tabs [data-tab]").forEach(b => b.hidden = !show[b.dataset.tab]);
@@ -2022,6 +2036,40 @@
     $("nws-last").textContent = all.length ? "Newest: " + all.slice(0, 3).map(x => x.email).join(", ") : "";
   }
   $("nws-copy").onclick = () => copy(data.news.list.map(x => x.email).join(", "));
+
+  // ---------- promo codes (Settings tab) ----------
+  function renderPromos() {
+    const box = $("promolist"), m = data.promos; box.textContent = "";
+    if (!m) return;
+    if (m.error) { box.appendChild(el("div", "card empty", "Couldn't load the promo codes. Press Refresh in a minute.")); return; }
+    if (!m.list.length) { box.appendChild(el("div", "card empty", "No promo codes yet.")); return; }
+    m.list.forEach(p => {
+      const card = el("div", "order"), head = el("div", "head"), who = el("div", "who"), meta = el("div", "meta"), foot = el("div", "ofoot");
+      const nm = el("b", null, p.code + " ");
+      nm.appendChild(el("span", "pill " + (p.state === "on" ? "p-live" : "p-void"), { on: "Working", off: "Switched off", ended: "Ended", "used up": "Used up" }[p.state]));
+      who.append(nm, el("div", null, p.label), el("div", null, p.until ? (p.state === "ended" ? "Ended " : "Ends ") + when(p.until) : "No end date"));
+      meta.append(el("b", null, p.used + (p.max ? " of " + p.max.toLocaleString("en-KE") : "")), el("div", null, p.used === 1 && !p.max ? "order used it" : "orders used it"));
+      head.append(who, meta);
+      foot.append(btn("Copy code", "ghost sm", () => copy(p.code)),
+        btn(p.off ? "Switch on" : "Switch off", "ghost sm", b => promoAct({ action: p.off ? "promo_on" : "promo_off", code: p.code }, p.code + (p.off ? " is switched on." : " is switched off."), b)));
+      if (!p.used) foot.appendChild(btn("Delete", "ghost sm danger", b => { if (confirm("Delete the promo code " + p.code + "?")) promoAct({ action: "promo_delete", code: p.code }, p.code + " deleted.", b); }));
+      card.append(head, foot); box.appendChild(card);
+    });
+  }
+  async function promoAct(body, ok, b) {
+    if (b) b.disabled = true;
+    const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify(body) });
+    if (b) b.disabled = false;
+    if (!r.ok) { if (body.action === "promo_add") $("pr-msg").textContent = d.error || "Didn't save."; else toast(d.error || "Didn't work."); return null; }
+    if (d.promos) { data.promos = d.promos; renderPromos(); }
+    toast(ok); return d;
+  }
+  $("pr-kind").onchange = () => { $("pr-valuelab").textContent = $("pr-kind").value === "percent" ? "Percent off (1 to 90)" : "KSh off each ticket"; };
+  $("promoform").addEventListener("submit", async e => {
+    e.preventDefault(); $("pr-msg").textContent = "";
+    const d = await promoAct({ action: "promo_add", code: $("pr-code").value, kind: $("pr-kind").value, value: $("pr-value").value, max: $("pr-max").value, until: fromLocal($("pr-until").value) }, "Promo code added. It works on the ticket page now.", $("pr-add"));
+    if (d) { $("promoform").reset(); $("pr-kind").onchange(); }
+  });
 
   // ---------- marketers ----------
   let mkRewardDirty = false;
