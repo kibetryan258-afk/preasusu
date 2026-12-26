@@ -22,6 +22,9 @@
   .card { background:var(--coal); border:1px solid var(--line); border-radius:14px; padding:16px; }
   label { display:block; font-size:11px; letter-spacing:.14em; text-transform:uppercase; color:var(--steel); margin-bottom:6px; }
   input, select, textarea { width:100%; font:inherit; color:var(--bone); background:var(--night); border:1px solid var(--line); border-radius:10px; padding:11px 12px; }
+  /* iPhones give date boxes their own width, which ran off the screen */
+  input[type="datetime-local"] { -webkit-appearance:none; appearance:none; display:block; min-width:0; max-width:100%; min-height:46px; text-align:left; }
+  input[type="datetime-local"]::-webkit-date-and-time-value { text-align:left; margin:0; }
   input:focus, select:focus, textarea:focus { outline:none; border-color:var(--red); }
   button { font:inherit; font-weight:700; font-size:13px; letter-spacing:.06em; text-transform:uppercase; border:0; border-radius:9px; padding:11px 14px; cursor:pointer; background:var(--red); color:#fff; white-space:nowrap; }
   button.ghost { background:transparent; color:var(--bone); border:1px solid var(--line); }
@@ -218,7 +221,8 @@
   .nfy { margin-top:16px; padding:14px; border:1px dashed var(--line); border-radius:12px; }
   .nfy-row { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; } .nfy-row button { flex:1 1 auto; }
   .mkrow { display:flex; gap:8px; align-items:center; flex-wrap:wrap; } .mkrow input { flex:1; min-width:200px; } .mkrow .count { flex:1; }
-  .mkgrid { display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:10px; margin-top:10px; }
+  .mkgrid { display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:10px; margin-top:10px; } .mkgrid > div { min-width:0; }
+  #pr-code { text-transform:uppercase; } #pr-code::placeholder { text-transform:none; } #pr-msg.err { color:#ff8f92; }
   a.btnlink.sm { font-size:11px; padding:7px 10px; border-radius:7px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--bone); }
   .mkbig { font-size:26px; font-weight:900; font-variant-numeric:tabular-nums; color:var(--bone); }
   .order.mktop { border-color:var(--red); background:linear-gradient(160deg, rgba(229,72,77,.14), var(--coal) 60%); }
@@ -405,7 +409,7 @@
       <b>Promo codes</b>
       <p class="count" style="margin-top:6px">Make a code and share it. Buyers type it at checkout and pay less. A new code works straight away.</p>
       <div class="mkgrid">
-        <div><label for="pr-code">Code</label><input id="pr-code" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="3 to 20 letters or numbers"></div>
+        <div><label for="pr-code">Code</label><input id="pr-code" maxlength="30" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="3 to 20 letters or numbers"></div>
         <div><label for="pr-kind">Discount</label><select id="pr-kind"><option value="percent">Percent off</option><option value="amount">KSh off each ticket</option></select></div>
         <div><label for="pr-value" id="pr-valuelab">Percent off (1 to 90)</label><input id="pr-value" type="number" min="1" step="1"></div>
         <div><label for="pr-max">Order limit (optional)</label><input id="pr-max" type="number" min="1" step="1" placeholder="No limit"></div>
@@ -2047,7 +2051,7 @@
     if (b) b.disabled = true;
     const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify(body) });
     if (b) b.disabled = false;
-    if (!r.ok) { if (body.action === "promo_add") $("pr-msg").textContent = d.error || "Didn't save."; else toast(d.error || "Didn't work."); return null; }
+    if (!r.ok) { if (body.action === "promo_add") { $("pr-msg").className = "count err"; $("pr-msg").textContent = d.error || "Didn't save."; } else toast(d.error || "Didn't work."); return null; }
     if (d.promos) { data.promos = d.promos; renderPromos(); }
     toast(ok); return d;
   }
@@ -2055,7 +2059,10 @@
   $("promoform").addEventListener("submit", async e => {
     e.preventDefault(); $("pr-msg").textContent = "";
     const d = await promoAct({ action: "promo_add", code: $("pr-code").value, kind: $("pr-kind").value, value: $("pr-value").value, max: $("pr-max").value, until: fromLocal($("pr-until").value) }, "Promo code added. It works on the ticket page now.", $("pr-add"));
-    if (d) { $("promoform").reset(); $("pr-kind").onchange(); }
+    if (!d) return;
+    // Signs such as @ aren't part of the code, so say what it was saved as.
+    if (/[^A-Za-z0-9\s]/.test($("pr-code").value)) { $("pr-msg").className = "count"; $("pr-msg").textContent = "Saved as " + d.code + ". It also works for buyers who type " + $("pr-code").value.trim().toUpperCase() + "."; }
+    $("promoform").reset(); $("pr-kind").onchange();
   });
 
   // ---------- marketers ----------

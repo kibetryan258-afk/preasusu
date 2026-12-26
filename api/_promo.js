@@ -72,7 +72,9 @@ export async function promoList() {
 export async function promoAction(b) {
   const list = await load(), code = tidyPromo(b.code);
   if (b.action === "promo_add") {
-    if (!/^[A-Z0-9]{3,20}$/.test(String(b.code || "").toUpperCase().replace(/[\s-]/g, ""))) return { error: "A promo code is 3 to 20 letters or numbers." };
+    // Signs such as @ or - are dropped here and at checkout, so buyers can type the code with or without them.
+    const typed = String(b.code || "").toUpperCase().replace(/[^\p{L}\p{N}]/gu, "");
+    if (!/^[A-Z0-9]{3,20}$/.test(typed)) return { error: "A promo code needs 3 to 20 letters (A to Z) or numbers." };
     if (list.some(p => p.code === code)) return { error: `There's already a code called ${code}.` };
     if (list.length >= 200) return { error: "That's the most promo codes the list can hold." };
     const kind = b.kind === "amount" ? "amount" : "percent", value = Number(b.value);

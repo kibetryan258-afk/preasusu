@@ -30,6 +30,11 @@ describe("making codes", () => {
     for (const [code, extra] of [["NOCTRA10"], ["AB"], ["A".repeat(21)], ["ZERO", { value: 0 }], ["ALL", { value: 100 }], ["HALF", { value: 1.5 }], ["WORD", { value: "x" }], ["MAX", { max: -1 }], ["PAST", { until: "2026-01-01T00:00:00+03:00" }]])
       assert.equal((await add(code, extra)).status, 400, code);
   });
+  test("signs in a code are dropped, and buyers can type it either way", async () => {
+    assert.equal((await add("NOCTRA@2026")).body.code, "NOCTRA2026");
+    for (const typed of ["NOCTRA@2026", "noctra2026"]) assert.equal((await ask(typed)).body.code, "NOCTRA2026");
+    for (const code of ["@@@", "A@B", "NOCTRÁ1"]) assert.equal((await add(code)).status, 400, code);
+  });
   test("a used code can be switched off but not deleted", async () => {
     await add("NOCTRA10"); await add("SPARE");
     await send(paid("NOCTRA10", 900));
