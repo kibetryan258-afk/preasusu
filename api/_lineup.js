@@ -110,7 +110,7 @@ export async function addGuess({ slot: slotId, name, email, guess }) {
   if (guess.length < 2) return { error: "Type the artist you think it is." };
   const path = `lineup/guess/${s.id}/${keyOf(email)}.json`, before = await readJson(path);
   await save(path, { name, email, guess, at: new Date().toISOString() }, true);
-  return { ok: true, label: s.label, changed: !!before };
+  return { ok: true, label: s.label, email, changed: !!before };
 }
 
 export async function listGuesses(slotId) {

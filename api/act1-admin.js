@@ -11,7 +11,7 @@ import crypto from "node:crypto";
 import { MAX_QTY, json, readJson, save, remove, listAll, stats, paymentsMode, tierOfCode, newCode, staffOf, loadSettings, saveSettings, addType, deleteType, isCrewCode, readCrew, saveCrew, mailOrder, isAdminRole, can, itemsOf, itemsLabel, priceIn, tierLabel } from "./_act1.js";
 import { loadLineup, saveLineup, saveImage, readImage, listGuesses, guessCounts, pickWinner, setWinner } from "./_lineup.js";
 import { mailConfigured, mailProviders, sendCrew, sendTest, sendStaffLink, sendTickets, SITE } from "./_mail.js";
-import { dbConfigured, PERMS, ALL_PERMS, cleanPerms, listStaff, getStaff, addStaff, setPerms, setDisabled, setPassword, removeStaff, newToken, INVITED, listRequests, getRequest, deleteRequest } from "./_db.js";
+import { dbConfigured, PERMS, ALL_PERMS, cleanPerms, listStaff, getStaff, addStaff, setPerms, setDisabled, setPassword, removeStaff, newToken, INVITED, permsOf, listRequests, getRequest, deleteRequest } from "./_db.js";
 import { loadSite, saveSite, savePoster, venueOf } from "./_site.js";
 import { loadMarketers, marketerAction, marketerStats } from "./_market.js";
 import { promoList, promoAction } from "./_promo.js";
@@ -296,7 +296,7 @@ async function comp(b) {
 
 // Sends an order's tickets again from the server (Gmail).
 async function resend(b) {
-  if (!mailConfigured()) return [{ error: "Server email isn't set up.", fallback: true }, 503];
+  if (!mailConfigured()) return [{ error: "Server email isn't set up." }, 503];
   const ref = String(b.ref || "");
   if (!/^(ACT1|COMP)-[A-Za-z0-9-]{6,40}$/.test(ref)) return [{ error: "Not a valid order." }, 400];
   const rec = await readJson(`act1/refs/${ref}.json`);
@@ -308,7 +308,7 @@ async function resend(b) {
 }
 // Sends a short test email and says which service took it, or why each one refused.
 async function mailTest(b) {
-  if (!mailConfigured()) return [{ error: "No email service is set up in Vercel.", fallback: true }, 503];
+  if (!mailConfigured()) return [{ error: "No email service is set up in Vercel." }, 503];
   const to = clean(b.to, 120);
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) return [{ error: "That email doesn't look right." }, 400];
   const r = await sendTest(to);
@@ -316,7 +316,7 @@ async function mailTest(b) {
   return [{ ok: true, to, via: r.via, id: r.id }, 200];
 }
 async function crewEmail(b) {
-  if (!mailConfigured()) return [{ error: "Server email isn't set up.", fallback: true }, 503];
+  if (!mailConfigured()) return [{ error: "Server email isn't set up." }, 503];
   if (!isCrewCode(b.code)) return [{ error: "Not a crew pass code." }, 400];
   const c = await readCrew(b.code);
   if (!c) return [{ error: "Crew pass not found." }, 404];
@@ -349,7 +349,7 @@ async function crewStaff(b) {
 // Emails several crew passes at once (the ticked ones). The page sends a few codes per call, so a big
 // crew doesn't run past the time limit. Revoked passes and ones without an email are skipped.
 async function crewEmailMany(b) {
-  if (!mailConfigured()) return [{ error: "Server email isn't set up, so passes can only be emailed one by one.", fallback: true }, 503];
+  if (!mailConfigured()) return [{ error: "Server email isn't set up, so passes can't be emailed." }, 503];
   const codes = [...new Set((Array.isArray(b.codes) ? b.codes : []).map(c => String(c || "").toUpperCase().trim()).filter(isCrewCode))].slice(0, 10);
   if (!codes.length) return [{ error: "Tick at least one crew pass." }, 400];
   const sent = [], skipped = [], failed = [];
@@ -499,7 +499,7 @@ const permsIn = b => cleanPerms(b.perms);
 // A one-time link for a login: invite (7 days) or reset (24 hours from the admin page). Emailed when the
 // site can send email; always returned too, so the admin can copy it into WhatsApp.
 async function staffLink(u, kind, me) {
-  const token = await newToken(u.id, kind, kind === "invite" ? 7 * 864e5 : 864e5);
+  const token = await newToken(u.id, kind, kind === "invite" ? 7 * 864e5 : 864e5, me.id);
   const link = `${SITE()}/staff/?link=${token}`;
   let emailed = false, mailError = "";
   if (mailConfigured()) {
@@ -516,11 +516,16 @@ async function staffAction(b, me) {
     await deleteRequest(String(q.id));
     return [{ ok: true, staff: await listStaff(), requests: await listRequests() }, 200];
   }
+  // Nobody can hand out access they don't have, or touch the login of someone who has more: otherwise
+  // Staff logins access alone would be enough to become an admin.
+  const within = perms => perms.every(p => can(me, p));
+  const TOO_MUCH = [{ error: "You can only give access that you have yourself." }, 403];
   if (b.action === "staff_add") {
     const name = clean(b.name, 60), email = clean(b.email, 120).toLowerCase(), pw = String(b.password || ""), perms = permsIn(b);
     if (name.length < 2) return [{ error: "Enter their name." }, 400];
     if (!emailOk(email)) return [{ error: "Enter a valid email." }, 400];
     if (!perms.length) return [{ error: "Tick at least one thing they can do." }, 400];
+    if (!within(perms)) return TOO_MUCH;
     if (pw) { const e = pwErr(pw); if (e) return [{ error: e }, 400]; }
     let id;
     try { id = await addStaff({ name, email, password: pw, perms }); }
@@ -533,6 +538,7 @@ async function staffAction(b, me) {
   }
   const u = await getStaff(b.id);
   if (!u) return [{ error: "Staff login not found." }, 404];
+  if (!within(permsOf(String(u.role), u.perms))) return [{ error: "This person has access that you don't, so you can't change their login. Ask someone with full access." }, 403];
   const self = me.via === "login" && me.id === String(u.id);
   // Stops anyone locking themselves out by accident: there is no master key to get back in.
   if (self && b.action !== "staff_password" && b.action !== "staff_link") return [{ error: "You can't change your own access. Ask another person with Staff logins access." }, 409];
@@ -540,6 +546,7 @@ async function staffAction(b, me) {
     // staff_role (older pages): "admin" = everything, "door" = scanner only.
     const perms = b.action === "staff_role" ? (b.role === "admin" ? ALL_PERMS.slice() : b.role === "door" ? ["door"] : []) : permsIn(b);
     if (!perms.length) return [{ error: "Tick at least one thing they can do, or switch the login off." }, 400];
+    if (!within(perms)) return TOO_MUCH;
     await setPerms(String(u.id), perms);
   } else if (b.action === "staff_off") {
     await setDisabled(String(u.id), true);

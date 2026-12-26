@@ -9,7 +9,7 @@
 // link_use: { token, password } -> sets the password, uses the link up and logs in.
 // join:     { name, email, note } -> an "Ask to join" request. Shows up in Admin > Staff for approval;
 //           approving sends the usual invite email. Nobody gets in without an approval.
-import { dbConfigured, sql, checkPassword, DUMMY_HASH, ROLES, permsOf, noStaffYet, addFirstAdmin, newSession, currentUser, endSession, sessionCookie, clearCookie, limited, hit, clearHits, setPassword, newToken, readToken, useToken, addRequest, approverEmails } from "./_db.js";
+import { dbConfigured, sql, checkPassword, DUMMY_HASH, ROLES, permsOf, noStaffYet, addFirstAdmin, newSession, currentUser, endSession, sessionCookie, clearCookie, take, giveBack, clearHits, setPassword, newToken, readToken, useToken, addRequest, approverEmails } from "./_db.js";
 import { mailConfigured, sendStaffLink, sendJoinRequest, SITE } from "./_mail.js";
 
 const reply = (data, status = 200, cookie) => {
@@ -54,19 +54,21 @@ export async function POST(req) {
     if (b.action === "login") {
       const email = clean(b.email, 120).toLowerCase(), pw = String(b.password || "").slice(0, 200);
       const ek = "login:" + email, ik = "loginip:" + ip;
-      if (await limited(ek, 8, 15 * MIN) || await limited(ik, 30, 15 * MIN)) return reply({ error: "Too many tries. Wait 15 minutes, then try again." }, 429);
+      // Counted before the password is checked; a right password takes its count back.
+      const slow = () => reply({ error: "Too many tries. Wait 15 minutes, then try again." }, 429);
+      if (!(await take(ik, 30, 15 * MIN))) return slow();
+      if (!(await take(ek, 8, 15 * MIN))) { await giveBack(ik); return slow(); }
       const r = await (await sql()).execute({ sql: "SELECT id, name, email, pass, role, perms, disabled_at FROM users WHERE email = ?", args: [email] });
       const u = r.rows[0];
       const good = await checkPassword(pw, u ? String(u.pass) : DUMMY_HASH);
       // Same answer for a wrong email, a wrong password, a switched-off login or a row with no staff role.
-      if (!u || !good || u.disabled_at || !ROLES.includes(String(u.role)) || !permsOf(String(u.role), u.perms).length) { await hit(ek, 15 * MIN); await hit(ik, 15 * MIN); return reply({ error: "Wrong email or password." }, 401); }
-      await clearHits(ek);
+      if (!u || !good || u.disabled_at || !ROLES.includes(String(u.role)) || !permsOf(String(u.role), u.perms).length) return reply({ error: "Wrong email or password." }, 401);
+      await clearHits(ek); await giveBack(ik);
       return reply({ ok: true, user: { name: String(u.name), email: String(u.email), role: String(u.role), perms: permsOf(String(u.role), u.perms) } }, 200, sessionCookie(await newSession(String(u.id))));
     }
 
     if (b.action === "setup") {
-      if (await limited("setup:" + ip, 10, 15 * MIN)) return reply({ error: "Too many tries. Wait 15 minutes, then try again." }, 429);
-      await hit("setup:" + ip, 15 * MIN);
+      if (!(await take("setup:" + ip, 10, 15 * MIN))) return reply({ error: "Too many tries. Wait 15 minutes, then try again." }, 429);
       const name = clean(b.name, 60), email = clean(b.email, 120).toLowerCase(), pw = String(b.password || "");
       if (name.length < 2) return reply({ error: "Enter your name." }, 400);
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return reply({ error: "Enter a valid email." }, 400);
@@ -81,8 +83,7 @@ export async function POST(req) {
     if (b.action === "forgot") {
       const email = clean(b.email, 120).toLowerCase();
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return reply({ error: "Enter the email you log in with." }, 400);
-      if (await limited("forgot:" + email, 3, 60 * MIN) || await limited("forgotip:" + ip, 10, 60 * MIN)) return reply({ error: "Too many reset emails asked for. Wait an hour, or ask an admin for a reset link." }, 429);
-      await hit("forgot:" + email, 60 * MIN); await hit("forgotip:" + ip, 60 * MIN);
+      if (!(await take("forgotip:" + ip, 10, 60 * MIN)) || !(await take("forgot:" + email, 3, 60 * MIN))) return reply({ error: "Too many reset emails asked for. Wait an hour, or ask an admin for a reset link." }, 429);
       if (!mailConfigured()) return reply({ error: "This site can't send emails yet. Ask an admin to make you a reset link on the admin page (Staff tab)." }, 503);
       const r = await (await sql()).execute({ sql: "SELECT id, name, email, role, disabled_at FROM users WHERE email = ?", args: [email] });
       const u = r.rows[0];
@@ -100,12 +101,12 @@ export async function POST(req) {
       if (name.length < 2) return reply({ error: "Enter your name." }, 400);
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return reply({ error: "Enter a valid email." }, 400);
       if (String(b.website || "")) return reply({ ok: true }); // a hidden box only bots fill in
-      if (await limited("joinip:" + ip, 5, 60 * MIN)) return reply({ error: "Too many requests from here. Try again in an hour." }, 429);
-      await hit("joinip:" + ip, 60 * MIN);
+      if (!(await take("joinip:" + ip, 5, 60 * MIN))) return reply({ error: "Too many requests from here. Try again in an hour." }, 429);
       const r = await addRequest({ name, email, note });
       if (r === "full") return reply({ error: "Too many people are waiting right now. Ask an admin to add you directly." }, 503);
       // Tell the approvers about new requests (not repeats, not people who already have a login).
-      if (r === "added" && mailConfigured()) {
+      // Once an hour and 6 times a day at most, whoever asks: a flood of fake requests mustn't use up the emails that tickets need.
+      if (r === "added" && mailConfigured() && await take("joinmail", 1, 60 * MIN) && await take("joinmailday", 6, 24 * 60 * MIN)) {
         try { for (const to of (await approverEmails()).slice(0, 15)) await sendJoinRequest({ to, name, email, note }); }
         catch (e) { console.error("join request email failed:", why(e)); }
       }
@@ -115,18 +116,21 @@ export async function POST(req) {
 
     if (b.action === "link" || b.action === "link_use") {
       const k = "link:" + ip;
-      if (await limited(k, 20, 15 * MIN)) return reply({ error: "Too many tries. Wait 15 minutes, then try again." }, 429);
+      // Only links that don't work count towards the limit.
+      if (!(await take(k, 20, 15 * MIN))) return reply({ error: "Too many tries. Wait 15 minutes, then try again." }, 429);
       const token = String(b.token || "").slice(0, 120);
       if (b.action === "link") {
         const t = await readToken(token);
-        if (!t) { await hit(k, 15 * MIN); return reply({ error: "This link has expired or was already used. Ask for a new one." }, 410); }
+        if (!t) return reply({ error: "This link has expired or was already used. Ask for a new one." }, 410);
+        await giveBack(k);
         return reply({ ok: true, kind: t.kind, name: t.name, email: t.email });
       }
       const pw = String(b.password || "");
       if (pw.length < 8) return reply({ error: "Use at least 8 characters for the password." }, 400);
       if (pw.length > 200) return reply({ error: "That password is too long." }, 400);
       const t = await useToken(token, pw);
-      if (!t) { await hit(k, 15 * MIN); return reply({ error: "This link has expired or was already used. Ask for a new one." }, 410); }
+      if (!t) return reply({ error: "This link has expired or was already used. Ask for a new one." }, 410);
+      await giveBack(k);
       await clearHits("login:" + t.email.toLowerCase());
       return reply({ ok: true, kind: t.kind, user: { name: t.name, email: t.email, role: t.role, perms: t.perms } }, 200, sessionCookie(await newSession(t.id)));
     }
@@ -142,13 +146,13 @@ export async function POST(req) {
     if (b.action === "password") {
       const old = String(b.old || "").slice(0, 200), pw = String(b.password || "");
       const k = "pw:" + user.id;
-      if (await limited(k, 8, 15 * MIN)) return reply({ error: "Too many tries. Wait 15 minutes, then try again." }, 429);
+      if (!(await take(k, 8, 15 * MIN))) return reply({ error: "Too many tries. Wait 15 minutes, then try again." }, 429);
       const r = await (await sql()).execute({ sql: "SELECT pass FROM users WHERE id = ?", args: [user.id] });
-      if (!r.rows[0] || !(await checkPassword(old, String(r.rows[0].pass)))) { await hit(k, 15 * MIN); return reply({ error: "Your current password is wrong." }, 400); }
+      if (!r.rows[0] || !(await checkPassword(old, String(r.rows[0].pass)))) return reply({ error: "Your current password is wrong." }, 400);
+      await clearHits(k);
       if (pw.length < 8) return reply({ error: "Use at least 8 characters for the new password." }, 400);
       if (pw.length > 200) return reply({ error: "That password is too long." }, 400);
       await setPassword(user.id, pw); // logs out every device, then this one gets a fresh login
-      await clearHits(k);
       return reply({ ok: true }, 200, sessionCookie(await newSession(user.id)));
     }
     return reply({ error: "Unknown action." }, 400);

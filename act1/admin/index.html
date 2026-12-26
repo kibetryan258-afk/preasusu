@@ -888,7 +888,6 @@
 
 <div id="toast" hidden></div>
 
-<script src="/act1/lib/ticket-mail.js"></script>
 <script src="/act1/lib/noctra-photo.js" defer></script>
 <script>
 (() => {
@@ -897,7 +896,6 @@
   let staff = null; // the staff login this page was opened with
   const why = () => staff ? "Your login ran out. Log in again." : "";
   sessionStorage.removeItem("noctra-door-key"); // left over from the old admin key
-  const EMAILJS = { service_id: "service_mpqcaof", template_id: "template_3bs7mzr", user_id: "OqswkUe3C76QUq_Ks" };
   const money = n => "KSh " + Number(n || 0).toLocaleString("en-KE");
   // What this login may do.
   const can = (...p) => !!data && p.some(x => ((data.me && data.me.perms) || []).includes(x));
@@ -943,7 +941,7 @@
     const kind = s.payments === "live" ? "live" : s.payments === "test" ? "test" : "off";
     m.appendChild(el("span", "pill p-" + kind, "Payments " + s.payments));
     // Which email services send tickets from the server, in the order they're tried
-    const via = s.mailVia || [], mp = el("span", "pill " + (via.length ? "p-live" : "p-off"), via.length ? "Email: " + via.join(" → ") : "Email: browser only");
+    const via = s.mailVia || [], mp = el("span", "pill " + (via.length ? "p-live" : "p-off"), via.length ? "Email: " + via.join(" → ") : "Email: off");
     mp.title = via.length ? "Tickets are emailed by the server. If the first service fails, the next one is tried." : "No email service is set up in Vercel, so tickets are emailed from the buyer's browser (less reliable). See the README.";
     mp.style.marginLeft = "6px"; m.appendChild(mp);
     if (via.length && can("settings")) { const tb = btn("Send test email", "ghost sm", b => mailTest(b)); tb.style.marginLeft = "6px"; m.appendChild(tb); }
@@ -1081,25 +1079,10 @@
     const liveT = o.tickets.filter(t => !t.voidAt), live = liveT.map(t => t.code);
     if (!confirm("Email " + live.length + " code" + (live.length === 1 ? "" : "s") + " to " + o.email + "?")) return;
     b.disabled = true;
-    // From the server (Gmail) when it's set up; EmailJS from this browser otherwise.
-    if (data.summary.mail) {
-      const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify({ action: "resend", ref: o.ref }) });
-      b.disabled = false;
-      if (r.ok) return toast("Sent to " + o.email);
-      if (!d.fallback) return d.error && d.error.length > 60 ? alert(d.error) : toast(d.error || "Email didn't send. Try again.");
-      b.disabled = true;
-    }
-    try {
-      const total = o.comp ? "Guest list" : o.test ? "" : money(o.paid != null ? o.paid : o.price * live.length);
-      const m = await ticketMail({ tickets: liveT.map(t => ({ code: t.code, tierName: t.tierName })), name: o.name, ref: o.ref, email: o.email, test: o.test, total });
-      const r = await fetch("https://api.emailjs.com/api/v1.0/email/send", { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(Object.assign({}, EMAILJS, { template_params: {
-          email: o.email, to_email: o.email, user_email: o.email, reply_to: "noctranbo@gmail.com",
-          to_name: o.name, name: o.name, subject: m.subject, order_ref: o.ref, order_id: o.ref,
-          total: total || money(0), message: m.text, order_html: m.html } })) });
-      toast(r.ok ? "Sent to " + o.email : "Email didn't send. Try again.");
-    } catch { toast("Email didn't send. Try again."); }
+    const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify({ action: "resend", ref: o.ref }) });
     b.disabled = false;
+    if (r.ok) return toast("Sent to " + o.email);
+    d.error && d.error.length > 60 ? alert(d.error) : toast(d.error || "Email didn't send. Try again.");
   }
 
   // ---------- CSV ----------
@@ -1349,7 +1332,7 @@
   $("pk-send").onclick = async () => {
     const codes = [...picked], m = $("pk-msg");
     if (!codes.length) return;
-    if (!data.summary.mail) { m.className = "msg err"; m.textContent = "Server email isn't set up, so passes can only be emailed one by one (Email pass on each card)."; return; }
+    if (!data.summary.mail) { m.className = "msg err"; m.textContent = "Server email isn't set up, so passes can't be emailed. Print the tags instead."; return; }
     if (!confirm("Email " + codes.length + " crew pass" + (codes.length === 1 ? "" : "es") + " now? Each person gets their own pass.")) return;
     sendingPasses = true; pickState();
     const sent = [], skipped = [], failed = [];
@@ -1424,39 +1407,10 @@
   async function emailCrew(c, b) {
     if (!confirm("Email the crew pass to " + c.email + "?")) return;
     b.disabled = true;
-    if (data.summary.mail) {
-      const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify({ action: "crew_email", code: c.code }) });
-      b.disabled = false;
-      if (r.ok) { toast("Sent to " + c.email); load(); return; }
-      if (!d.fallback) return d.error && d.error.length > 60 ? alert(d.error) : toast(d.error || "Email didn't send. Try again.");
-      b.disabled = true;
-    }
-    const esc = v => String(v || "").replace(/[<>&"]/g, "");
-    // Looks like the printed crew tag: night card, bold name, red lines, ACT ONE.
-    const html = '<table role="presentation" cellpadding="0" cellspacing="0" width="320" align="center" style="width:320px;margin:0 auto 18px;background:#1D2028;border:1px solid #3a3f4b;border-radius:18px;font-family:Arial,Helvetica,sans-serif">' +
-      '<tr><td style="padding:22px 24px 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>' +
-      '<td style="font-size:10px;letter-spacing:3px;color:#b9b4ab"><span style="color:#E5484D">&#10022;</span> NOCTRA&reg;</td><td align="right" style="font-size:10px;letter-spacing:3px;color:#b9b4ab">17 &middot; 04 &middot; 27</td></tr></table>' +
-      '<div style="height:2px;background:#E5484D;margin:10px 0 18px"></div></td></tr>' +
-      '<tr><td align="center" style="padding:0 24px"><div style="font-family:\'Arial Black\',Arial,Helvetica,sans-serif;font-weight:900;text-transform:uppercase;letter-spacing:.5px;font-size:26px;line-height:1.1;color:#E7E2D9">' + esc(c.name) + '</div>' +
-      '<div style="font-size:10px;letter-spacing:4px;color:#E5484D;margin:10px 0 18px">DISCIPLINE IN THE DARK</div>' +
-      '<img src="' + location.origin + '/api/qr?c=' + encodeURIComponent(c.code) + '" width="200" height="200" alt="QR code for crew pass ' + c.code + '" style="display:block;margin:0 auto;width:200px;height:200px;border:8px solid #ffffff;border-radius:10px;background:#ffffff">' +
-      '<div style="font-size:11px;letter-spacing:3px;color:#8C95A6;margin:10px 0 0">' + c.code + '</div></td></tr>' +
-      '<tr><td style="padding:16px 24px 22px"><div style="height:1px;background:#3a3f4b;margin:0 0 12px"></div>' +
-      '<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td><div style="font-size:24px;font-weight:800;letter-spacing:1px;color:#ece6dc">ACT ONE</div>' +
-      '<div style="font-size:9px;letter-spacing:3px;color:#8f97a6;margin-top:4px">CREW' + (c.role ? " &middot; " + esc(c.role).toUpperCase() : "") + '</div></td>' +
-      '<td align="right" style="font-size:9px;letter-spacing:3px;color:#8f97a6;line-height:1.7">NAIROBI<br>KENYA</td></tr></table></td></tr></table>' +
-      '<p style="text-align:center;font-family:Arial,sans-serif;font-size:12px;color:#666666">Show the QR code at the door. It gets you in and out all night. Don&#39;t share it.</p>';
-    const message = "Your NOCTRA Act 1 crew pass" + (c.role ? " (" + c.role + ")" : "") + ": " + c.code +
-      "\n\nSaturday 17 April 2027, Nairobi. Show the QR code at the door; it gets you in and out all night. Don't share it.";
-    try {
-      const r = await fetch("https://api.emailjs.com/api/v1.0/email/send", { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(Object.assign({}, EMAILJS, { template_params: {
-          email: c.email, to_email: c.email, user_email: c.email, reply_to: "noctranbo@gmail.com",
-          to_name: c.name, name: c.name, subject: "Your NOCTRA Act 1 crew pass", order_ref: c.code, order_id: c.code,
-          total: "Crew", message, order_html: html } })) });
-      toast(r.ok ? "Sent to " + c.email : "Email didn't send. Try again.");
-    } catch { toast("Email didn't send. Try again."); }
+    const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify({ action: "crew_email", code: c.code }) });
     b.disabled = false;
+    if (r.ok) { toast("Sent to " + c.email); load(); return; }
+    d.error && d.error.length > 60 ? alert(d.error) : toast(d.error || "Email didn't send. Try again.");
   }
   $("cq").addEventListener("input", () => data && renderCrew());
   // Prints the crew in the list right now (all active passes, or the ones the search found).
@@ -1533,7 +1487,8 @@
       head.append(who, meta); card.appendChild(head);
       const foot = el("div", "ofoot");
       if (can("crew") && !u.disabledAt) foot.appendChild(btn(tag && tag.emailedAt ? "Resend crew tag" : "Send crew tag", "sm", () => openStag(u)));
-      if (u.id !== meId) {
+      if (u.id !== meId && !u.perms.every(p => can(p))) foot.appendChild(el("span", "count", "Has more access than you, so only someone with full access can change this login."));
+      else if (u.id !== meId) {
         if (!u.disabledAt) {
           foot.appendChild(btn("Change access", "ghost sm", () => openStaff(u)));
           foot.appendChild(btn(u.invited ? "Resend invite" : "Send reset link", "ghost sm", b => staffLinkFor(u, b)));
@@ -1677,13 +1632,14 @@
     const box = $("f-perms"); box.textContent = "";
     Object.entries(data.perms || {}).forEach(([id, label]) => {
       const l = el("label"), i = el("input"); i.type = "checkbox"; i.value = id; i.checked = checked.includes(id);
+      if (!can(id)) { i.checked = false; i.disabled = true; l.title = "You can only give access that you have yourself."; }
       l.append(i, label); box.appendChild(l);
     });
   }
   const tickedPerms = () => [...document.querySelectorAll("#f-perms input:checked")].map(i => i.value);
   document.querySelectorAll("[data-preset]").forEach(a => a.onclick = e => {
     e.preventDefault(); const p = PRESETS[a.dataset.preset] || Object.keys(data.perms || {});
-    document.querySelectorAll("#f-perms input").forEach(i => i.checked = p.includes(i.value));
+    document.querySelectorAll("#f-perms input").forEach(i => i.checked = !i.disabled && p.includes(i.value));
   });
   // New login (u empty), or change an existing one's access.
   function openStaff(u, ask) {

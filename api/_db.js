@@ -42,7 +42,7 @@ async function setup() {
     `CREATE INDEX IF NOT EXISTS sessions_user ON sessions (user_id)`,
     `CREATE TABLE IF NOT EXISTS attempts (k TEXT PRIMARY KEY, n INTEGER NOT NULL, since INTEGER NOT NULL)`,
     `CREATE TABLE IF NOT EXISTS requests (id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE COLLATE NOCASE, name TEXT NOT NULL, note TEXT, created_at TEXT NOT NULL)`,
-    `CREATE TABLE IF NOT EXISTS tokens (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, kind TEXT NOT NULL, created_at TEXT NOT NULL, expires_at INTEGER NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS tokens (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, kind TEXT NOT NULL, created_at TEXT NOT NULL, expires_at INTEGER NOT NULL, created_by TEXT)`,
     `CREATE TABLE IF NOT EXISTS kv (path TEXT PRIMARY KEY, data TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`,
   ], "write");
   // Older databases get the newer columns. Only the missing ones are added, so a warm database
@@ -51,6 +51,8 @@ async function setup() {
   for (const col of ["role TEXT", "disabled_at TEXT", "perms TEXT"]) {
     if (!have.has(col.split(" ")[0])) { try { await c.execute(`ALTER TABLE users ADD COLUMN ${col}`); } catch {} }
   }
+  const tokenCols = (await c.execute("PRAGMA table_info(tokens)")).rows.map(r => String(r.name));
+  if (!tokenCols.includes("created_by")) { try { await c.execute("ALTER TABLE tokens ADD COLUMN created_by TEXT"); } catch {} }
   return c;
 }
 // The database, with its tables made on first use.
@@ -140,17 +142,18 @@ export const sessionCookie = token => `${COOKIE}=${token}; Path=/; HttpOnly; Sec
 export const clearCookie = () => `${COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`;
 
 // ---------- slowing down guessing ----------
-// Returns true when key k has had `max` or more hits inside the window.
-export async function limited(k, max, windowMs) {
-  const c = await sql(), r = await c.execute({ sql: "SELECT n, since FROM attempts WHERE k = ?", args: [k] });
-  const row = r.rows[0];
-  return !!row && Date.now() - Number(row.since) < windowMs && Number(row.n) >= max;
+// Counts one try for key k and says whether it's allowed: true for the first `max` inside the window. The counting
+// and the answer are one statement, so tries sent at the same moment can't all slip in before the count goes up.
+// Call it before the thing it protects, never after.
+export async function take(k, max, windowMs) {
+  const now = Date.now();
+  const r = await (await sql()).execute({ sql: `INSERT INTO attempts (k, n, since) VALUES (?, 1, ?)
+    ON CONFLICT(k) DO UPDATE SET n = CASE WHEN ? - since > ? THEN 1 ELSE n + 1 END, since = CASE WHEN ? - since > ? THEN ? ELSE since END
+    RETURNING n`, args: [k, now, now, windowMs, now, windowMs, now] });
+  return Number(r.rows[0].n) <= max;
 }
-export async function hit(k, windowMs) {
-  const c = await sql(), now = Date.now();
-  await c.execute({ sql: `INSERT INTO attempts (k, n, since) VALUES (?, 1, ?)
-    ON CONFLICT(k) DO UPDATE SET n = CASE WHEN ? - since > ? THEN 1 ELSE n + 1 END, since = CASE WHEN ? - since > ? THEN ? ELSE since END`, args: [k, now, now, windowMs, now, windowMs, now] });
-}
+// Un-counts a try that turned out right, for limits that should only count wrong ones.
+export const giveBack = async k => (await sql()).execute({ sql: "UPDATE attempts SET n = MAX(0, n - 1) WHERE k = ?", args: [k] });
 export const clearHits = async k => (await sql()).execute({ sql: "DELETE FROM attempts WHERE k = ?", args: [k] });
 
 // ---------- staff list (managed on the admin page) ----------
@@ -200,12 +203,13 @@ export async function approverEmails() {
 }
 
 // ---------- one-time links (invite and forgot password) ----------
-// Makes a new link for a login and cancels its older ones. Returns the token for the link (only its hash is kept).
-export async function newToken(userId, kind, ms) {
+// Makes a new link for a login and cancels its older ones. "by" is the staff member who made it (none for
+// "Forgot password?"), so their links can be cancelled with their access. Returns the token for the link (only its hash is kept).
+export async function newToken(userId, kind, ms, by = null) {
   const c = await sql(), token = crypto.randomBytes(32).toString("base64url"), now = Date.now();
   await c.batch([
     { sql: "DELETE FROM tokens WHERE user_id = ? OR expires_at < ?", args: [userId, now] },
-    { sql: "INSERT INTO tokens (token_hash, user_id, kind, created_at, expires_at) VALUES (?, ?, ?, ?, ?)", args: [sha(token), userId, kind, new Date(now).toISOString(), now + ms] },
+    { sql: "INSERT INTO tokens (token_hash, user_id, kind, created_at, expires_at, created_by) VALUES (?, ?, ?, ?, ?, ?)", args: [sha(token), userId, kind, new Date(now).toISOString(), now + ms, by] },
   ], "write");
   return token;
 }
@@ -227,6 +231,10 @@ export async function useToken(token, password) {
   await setPassword(t.id, password);
   return t;
 }
+// Cancels every link for a login, and the links that login made for others (only the reset ones, if asked).
+async function dropLinks(id, onlyResets = false) {
+  await (await sql()).execute({ sql: `DELETE FROM tokens WHERE user_id = ? OR (created_by = ?${onlyResets ? " AND kind = 'reset'" : ""})`, args: [id, id] });
+}
 // True while no staff login exists at all: /staff/ then offers to make the first admin.
 export async function noStaffYet() {
   const r = await (await sql()).execute("SELECT 1 FROM users WHERE role IS NOT NULL LIMIT 1");
@@ -242,6 +250,8 @@ export async function addFirstAdmin({ name, email, password }) {
 }
 export async function setPerms(id, perms) {
   await (await sql()).execute({ sql: "UPDATE users SET role = ?, perms = ? WHERE id = ?", args: [roleFor(perms), JSON.stringify(perms), id] });
+  // Without Staff logins access, the links they made for others stop working too.
+  if (!perms.includes("staff")) await (await sql()).execute({ sql: "DELETE FROM tokens WHERE created_by = ?", args: [id] });
 }
 export async function endSessionsOf(userId) {
   await (await sql()).execute({ sql: "DELETE FROM sessions WHERE user_id = ?", args: [userId] });
@@ -251,16 +261,18 @@ export async function setRole(id, role) {
 }
 export async function setDisabled(id, off) {
   await (await sql()).execute({ sql: "UPDATE users SET disabled_at = ? WHERE id = ?", args: [off ? new Date().toISOString() : null, id] });
-  if (off) await endSessionsOf(id);
+  if (off) { await endSessionsOf(id); await dropLinks(id); }
 }
-// A new password logs the person out everywhere.
+// A new password logs the person out everywhere and cancels their reset links, and any reset links made from their
+// login: whoever knew the old password could have made those.
 export async function setPassword(id, password) {
   await (await sql()).execute({ sql: "UPDATE users SET pass = ? WHERE id = ?", args: [await hashPassword(password), id] });
   await endSessionsOf(id);
+  await dropLinks(id, true);
 }
 export async function removeStaff(id) {
   await endSessionsOf(id);
-  await (await sql()).execute({ sql: "DELETE FROM tokens WHERE user_id = ?", args: [id] });
+  await dropLinks(id);
   await (await sql()).execute({ sql: "DELETE FROM users WHERE id = ?", args: [id] });
 }
 

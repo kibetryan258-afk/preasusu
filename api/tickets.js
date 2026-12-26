@@ -3,7 +3,7 @@
 import { loadSite, venueOf, fillPrice, fromPrice } from "./_site.js";
 import { marketerPage, marketerName } from "./_market.js";
 import { MAX_QTY, json, readJson, tierOfCode, isCrewCode, readCrew, crewScan, claimEntry, stats, loadSettings, countUsed, paymentsMode, checkOrder, issue, findByRef, resendByEmail, staffOf, can, chargeMpesa, payStatus } from "./_act1.js";
-import { limited, hit, dbConfigured } from "./_db.js";
+import { take, giveBack, dbConfigured } from "./_db.js";
 import { mailConfigured } from "./_mail.js";
 import { addNotify, addNews } from "./_notify.js";
 import { checkPromo, promoLabel, promoPrice } from "./_promo.js";
@@ -97,8 +97,7 @@ export async function POST(req) {
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: "Enter the email you paid with." }, 400);
       if (!mailConfigured()) return json({ error: "We can't email tickets right now. Enter the reference from your Paystack receipt too (it starts with ACT1-), or email noctranbo@gmail.com." }, 503);
       const ip = String(req.headers.get("x-forwarded-for") || "local").split(",")[0].trim().slice(0, 64);
-      if (dbConfigured() && (await limited("recover:" + email, 3, 3600e3) || await limited("recoverip:" + ip, 10, 3600e3))) return json({ error: "We've already sent these a few times. Wait an hour, check Spam, or email noctranbo@gmail.com." }, 429);
-      if (dbConfigured()) { await hit("recover:" + email, 3600e3); await hit("recoverip:" + ip, 3600e3); }
+      if (dbConfigured() && (!(await take("recoverip:" + ip, 10, 3600e3)) || !(await take("recover:" + email, 3, 3600e3)))) return json({ error: "We've already sent these a few times. Wait an hour, check Spam, or email noctranbo@gmail.com." }, 429);
       await resendByEmail(email);
       return json({ ok: true });
     }
@@ -112,14 +111,14 @@ export async function POST(req) {
     // "Tell me when tickets open" while sales are closed. Limited per connection so nobody fills the list.
     if (body.action === "notify") {
       const ip = String(req.headers.get("x-forwarded-for") || "local").split(",")[0].trim().slice(0, 64);
-      if (dbConfigured()) { if (await limited("notifyip:" + ip, 8, 3600e3)) return json({ error: "That's a lot of sign-ups. Try again in an hour." }, 429); await hit("notifyip:" + ip, 3600e3); }
+      if (dbConfigured() && !(await take("notifyip:" + ip, 8, 3600e3))) return json({ error: "That's a lot of sign-ups. Try again in an hour." }, 429);
       const r = await addNotify(body.email);
       return r.error ? json(r, 400) : json({ ok: true });
     }
     // The home page newsletter ("Claim your star"). Same limit per connection.
     if (body.action === "news") {
       const ip = String(req.headers.get("x-forwarded-for") || "local").split(",")[0].trim().slice(0, 64);
-      if (dbConfigured()) { if (await limited("newsip:" + ip, 8, 3600e3)) return json({ error: "That's a lot of sign-ups. Try again in an hour." }, 429); await hit("newsip:" + ip, 3600e3); }
+      if (dbConfigured() && !(await take("newsip:" + ip, 8, 3600e3))) return json({ error: "That's a lot of sign-ups. Try again in an hour." }, 429);
       const r = await addNews(body.email);
       return r.error ? json(r, 400) : json(r);
     }
@@ -150,9 +149,10 @@ export async function POST(req) {
     // the limit, which stops guessing; many buyers can share one connection on mobile data.
     if (body.action === "promo") {
       const ip = String(req.headers.get("x-forwarded-for") || "local").split(",")[0].trim().slice(0, 64);
-      if (await limited("promoip:" + ip, 60, 3600e3)) return json({ error: "Too many wrong promo codes. Try again in an hour." }, 429);
+      if (!(await take("promoip:" + ip, 60, 3600e3))) return json({ error: "Too many wrong promo codes. Try again in an hour." }, 429);
       const { error, promo } = await checkPromo(body.code);
-      if (error) { await hit("promoip:" + ip, 3600e3); return json({ error }, 404); }
+      if (error) return json({ error }, 404);
+      await giveBack("promoip:" + ip);
       const cfg = await loadSettings();
       const prices = Object.fromEntries(Object.entries(cfg.tiers).filter(([, t]) => !t.custom || t.on).map(([id, t]) => [id, promoPrice(t.price, t.people, promo)]));
       return json({ ok: true, code: promo.code, label: promoLabel(promo), prices });
@@ -165,8 +165,7 @@ export async function POST(req) {
       const ip = String(req.headers.get("x-forwarded-for") || "local").split(",")[0].trim().slice(0, 64);
       const tel = String(order.phone).replace(/[^\d]/g, "").slice(-9);
       if (dbConfigured()) {
-        if (await limited("mpesa:" + tel, 4, 15 * 60e3) || await limited("mpesaip:" + ip, 12, 3600e3)) return json({ error: "Too many M-Pesa prompts. Wait a few minutes, or pay by card.", card: true }, 429);
-        await hit("mpesa:" + tel, 15 * 60e3); await hit("mpesaip:" + ip, 3600e3);
+        if (!(await take("mpesaip:" + ip, 12, 3600e3)) || !(await take("mpesa:" + tel, 4, 15 * 60e3))) return json({ error: "Too many M-Pesa prompts. Wait a few minutes, or pay by card.", card: true }, 429);
       }
       const r = await chargeMpesa(order);
       return json(r.body, r.status);
