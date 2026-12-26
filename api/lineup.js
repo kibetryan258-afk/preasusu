@@ -4,7 +4,7 @@
 // POST { action: "guess", slot, name, email, guess } -> saves the guess and emails a receipt
 import { json } from "./_act1.js";
 import { loadLineup, publicLineup, readImage, addGuess } from "./_lineup.js";
-import { limited, hit, dbConfigured } from "./_db.js";
+import { take, dbConfigured } from "./_db.js";
 import { mailConfigured, sendGuessReceipt } from "./_mail.js";
 
 export async function GET(req) {
@@ -30,15 +30,14 @@ export async function POST(req) {
     if (b.action !== "guess") return json({ error: "Unknown action." }, 400);
     if (String(b.website || "")) return json({ ok: true, label: "" }); // a hidden box only bots fill in
     const ip = String(req.headers.get("x-forwarded-for") || "local").split(",")[0].trim().slice(0, 64);
-    if (dbConfigured()) {
-      if (await limited("guessip:" + ip, 30, 3600e3)) return json({ error: "Too many guesses from here. Try again in an hour." }, 429);
-      await hit("guessip:" + ip, 3600e3);
-    }
+    if (dbConfigured() && !(await take("guessip:" + ip, 30, 3600e3))) return json({ error: "Too many guesses from here. Try again in an hour." }, 429);
     const r = await addGuess(b);
     if (r.error) return json(r, 400);
     let emailed = false;
-    if (mailConfigured()) {
-      const m = await sendGuessReceipt({ to: String(b.email).trim().toLowerCase(), name: b.name, label: r.label, guess: b.guess, changed: r.changed }).catch(() => ({}));
+    // Anyone can type anyone's email here, so receipts are few: 3 a day per address and 60 a day in all, which
+    // leaves the daily emails for tickets. The guess counts either way.
+    if (mailConfigured() && await take("guessmail:" + r.email, 3, 864e5) && await take("guessmailday", 60, 864e5)) {
+      const m = await sendGuessReceipt({ to: r.email, label: r.label, changed: r.changed }).catch(() => ({}));
       emailed = !!m.sent;
     }
     return json({ ok: true, label: r.label, changed: r.changed, emailed });

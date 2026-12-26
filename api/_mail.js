@@ -7,7 +7,7 @@
 //              Needs a domain you own, checked in Resend; without one it can only email your own address.
 //   3. Gmail   GMAIL_APP_PASSWORD (+ GMAIL_USER, default noctranbo@gmail.com), about 500 a day. A 16-letter app
 //              password from Google Account > Security > 2-Step Verification > App passwords.
-// MAIL_ORDER can change the order, e.g. "gmail,brevo". With none set up, the pages fall back to EmailJS in the browser.
+// MAIL_ORDER can change the order, e.g. "gmail,brevo". With none set up, nothing is emailed: buyers see their tickets on the page.
 import qrcode from "./_qrcode.js";
 
 const env = k => String(process.env[k] || "").trim();
@@ -245,24 +245,24 @@ export function sendJoinRequest({ to, name, email, note }) {
     <tr><td style="padding:26px 26px 0;font-size:11px;letter-spacing:5px;color:${red}">&#10022; NOCTRA &middot; STAFF</td></tr>
     <tr><td style="padding:14px 26px 0;font-family:'Arial Black',Arial,Helvetica,sans-serif;font-weight:900;text-transform:uppercase;letter-spacing:.5px;font-size:24px;line-height:1.2">${esc(name)} asked to join the crew</td></tr>
     <tr><td style="padding:12px 26px 0;font-size:14px;line-height:1.6;color:#c9c4bb">Email: <b style="color:${ink}">${esc(email)}</b>${note ? `<br>What they said: &ldquo;${esc(note)}&rdquo;` : ""}</td></tr>
-    <tr><td style="padding:12px 26px 0;font-size:13px;line-height:1.6;color:${dim}">They can&rsquo;t log in until someone approves them. Only approve people you know.</td></tr>
+    <tr><td style="padding:12px 26px 0;font-size:13px;line-height:1.6;color:${dim}">They can&rsquo;t log in until someone approves them. Only approve people you know. We email about this once an hour at most, so others may be waiting too.</td></tr>
     <tr><td style="padding:20px 26px 26px"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td bgcolor="${red}" style="border-radius:12px;background:${red}">
       <a href="${esc(link)}" style="display:inline-block;padding:13px 26px;font-size:14px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:#ffffff;text-decoration:none;border-radius:12px">Approve or decline</a></td></tr></table></td></tr>
   </table></td></tr></table></body></html>`;
-  const text = `${name} (${email}) asked to join the NOCTRA crew.${note ? `\nWhat they said: "${note}"` : ""}\n\nThey can't log in until someone approves them. Approve or decline in Admin, Staff tab: ${link}`;
+  const text = `${name} (${email}) asked to join the NOCTRA crew.${note ? `\nWhat they said: "${note}"` : ""}\n\nThey can't log in until someone approves them. We email about this once an hour at most, so others may be waiting too. Approve or decline in Admin, Staff tab: ${link}`;
   return send({ to, subject: `${name} asked to join the NOCTRA crew`, text, html });
 }
 
-// "We got your guess" for the lineup game. Same look as the guess box on the ticket page.
-export function sendGuessReceipt({ to, name, label, guess, changed }) {
-  const first = String(name || "").trim().split(/\s+/)[0] || "there";
+// "We got your guess" for the lineup game. Same look as the guess box on the ticket page. The name and the guess are
+// left out on purpose: anyone can type any email there, so nothing they wrote may go to that person in our name.
+export function sendGuessReceipt({ to, label, changed }) {
   const red = "#E5484D", ink = "#E7E2D9", dim = "#8C95A6", body = "#c9c4bb", page = "#14161C", card = "#1D2028", line = "#3a3f4b", edge = "#5b3338";
   const link = `${SITE()}/act1/#lineup`, buy = `${SITE()}/act1/#buy`;
   const heavy = "font-family:'Arial Black',Arial,Helvetica,sans-serif;font-weight:900;text-transform:uppercase";
-  const L = esc(label), G = esc(guess);
+  const L = esc(label);
   const step = (n, t) => `<tr><td valign="top" width="44" style="padding:12px 0;border-top:1px solid ${line};${heavy};font-size:20px;color:${red}">${n}</td><td style="padding:13px 0 12px;border-top:1px solid ${line};font-size:14px;line-height:1.5;color:${body}">${t}</td></tr>`;
   const html = `<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><meta name="supported-color-schemes" content="dark"></head><body style="margin:0;padding:0;background:${page}">
-<div style="display:none;max-height:0;overflow:hidden">Your guess for ${L}: ${G}. If you're right, you could walk into Act 1 free.</div>
+<div style="display:none;max-height:0;overflow:hidden">Your guess for ${L} is in. If you're right, you could walk into Act 1 free.</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${page}" style="background:${page}"><tr><td align="center" style="padding:28px 12px">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${card}" style="max-width:480px;background:${card};border:1px solid ${edge};border-radius:18px;font-family:Arial,Helvetica,sans-serif;color:${ink};overflow:hidden">
     <tr><td bgcolor="#20232d" style="background:#20232d;background-image:radial-gradient(70% 90% at 90% 0%, rgba(229,72,77,.32), transparent 70%);padding:24px 26px 20px;border-bottom:1px solid ${line};border-radius:18px 18px 0 0">
@@ -270,15 +270,13 @@ export function sendGuessReceipt({ to, name, label, guess, changed }) {
         <td style="font-size:11px;letter-spacing:3px;color:${red}">&#10022; NOCTRA &middot; WHO&rsquo;S IN THE DARK</td>
         <td align="right" style="font-size:14px;color:${red}">&#10022;</td></tr></table>
       <table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:18px"><tr><td style="border:1px solid ${red};border-radius:99px;background:${page};padding:4px 11px;font-size:10px;font-weight:700;letter-spacing:3px;color:${ink}"><span style="color:${red}">&#10022;</span> ${changed ? "NEW GUESS IN" : "YOUR GUESS IS IN"}</td></tr></table>
-      <div style="${heavy};font-size:26px;line-height:1.1;letter-spacing:.5px;margin-top:14px;color:${ink}">${changed ? "Changed it" : "Locked in"}, ${esc(first)}</div>
+      <div style="${heavy};font-size:26px;line-height:1.1;letter-spacing:.5px;margin-top:14px;color:${ink}">${changed ? "Changed it" : "Locked in"}</div>
       <table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:14px"><tr><td width="34" height="2" bgcolor="${red}" style="background:${red};font-size:0;line-height:0">&nbsp;</td></tr></table>
     </td></tr>
     <tr><td style="padding:22px 26px 0">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${page}" style="background:${page};background-image:radial-gradient(80% 70% at 50% 0%, rgba(229,72,77,.22), transparent 70%);border:1px solid ${red};border-radius:16px"><tr><td align="center" style="padding:22px 18px">
         <div style="font-size:10px;letter-spacing:3px;color:${dim}">${esc(String(label).toUpperCase())} &middot; STILL IN THE DARK</div>
         <div style="${heavy};font-size:44px;line-height:1;color:${red};margin-top:12px">?</div>
-        <div style="font-size:10px;letter-spacing:4px;color:${dim};margin-top:12px">YOUR GUESS</div>
-        <div style="${heavy};font-size:28px;line-height:1.15;margin-top:6px;color:${ink};word-break:break-word">${G}</div>
       </td></tr></table>
     </td></tr>
     <tr><td style="padding:24px 26px 0">
@@ -295,9 +293,10 @@ export function sendGuessReceipt({ to, name, label, guess, changed }) {
     <tr><td align="center" style="padding:26px 26px 24px">
       <div style="font-size:14px;color:${red}">&#10022;</div>
       <div style="font-size:11px;letter-spacing:3px;color:${ink};margin-top:8px"><b>NOCTRA&reg;</b> &middot; ACT 1 &middot; SAT 17 APRIL 2027 &middot; NAIROBI</div>
-      <div style="font-size:11px;color:${dim};margin-top:8px">Discipline in the dark. Winners are also announced on our Instagram.</div></td></tr>
+      <div style="font-size:11px;color:${dim};margin-top:8px">Discipline in the dark. Winners are also announced on our Instagram.</div>
+      <div style="font-size:11px;color:${dim};margin-top:8px">Didn&rsquo;t guess? Someone typed your email by mistake. You can ignore this.</div></td></tr>
   </table></td></tr></table></body></html>`;
-  const text = `${changed ? "Changed it" : "Locked in"}, ${first}. Your guess for ${label}: "${guess}".\n\nWhat happens next\n01 When ${label} steps out of the dark, we draw from the right guesses.\n02 One winner walks into Act 1 free. The ticket comes to this email.\n03 Changed your mind? Guess again before the reveal. Your latest guess is the one that counts.\n\nSee the shadows: ${link}\nGet your ticket: ${buy}\n\nNOCTRA. Act 1, Sat 17 April 2027, Nairobi. Discipline in the dark.`;
+  const text = `${changed ? "Changed it" : "Locked in"}. Your guess for ${label} is in.\n\nWhat happens next\n01 When ${label} steps out of the dark, we draw from the right guesses.\n02 One winner walks into Act 1 free. The ticket comes to this email.\n03 Changed your mind? Guess again before the reveal. Your latest guess is the one that counts.\n\nSee the shadows: ${link}\nGet your ticket: ${buy}\n\nNOCTRA. Act 1, Sat 17 April 2027, Nairobi. Discipline in the dark.\n\nDidn't guess? Someone typed your email by mistake. You can ignore this.`;
   return send({ to, subject: `Locked in: your NOCTRA guess for ${label}`, text, html });
 }
 

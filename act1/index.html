@@ -537,7 +537,6 @@
 </div>
 
 <script src="/act1/lib/qrcode.min.js"></script>
-<script src="/act1/lib/ticket-mail.js"></script>
 <script src="/act1/lib/mailfix.js"></script>
 <script>
   // offer the fix for likely email slips (gmial.com) before anyone pays
@@ -547,7 +546,6 @@
 (() => {
   const PAYSTACK_PUBLIC_KEY = "pk_live_b2ddd012d87ec887dc2918b10543ff64462d42d8";
   const PAYSTACK_TEST = PAYSTACK_PUBLIC_KEY.indexOf("pk_test_") === 0;
-  const EMAILJS = { service_id: "service_mpqcaof", template_id: "template_3bs7mzr", user_id: "OqswkUe3C76QUq_Ks" };
   let EVENT = Date.parse("2027-04-17T11:00:00+03:00");   // doors open; staff change it on the admin page
   const PRICES = { early: 1000, regular: 1500, vip: 3000 }; // replaced by the server's prices on load
   const NAMES = { early: "Early Bird", regular: "Regular", vip: "VIP" };
@@ -980,27 +978,16 @@
       const gift = d.gift && Array.isArray(d.gift.tickets) ? d.gift.tickets.map(code => ({ code, tier: d.gift.tier, tierName: d.gift.tierName, name: d.name, at: Date.now() })) : [];
       store(gift.concat(saved, stored()));
       showMine(d.tickets.concat(gift.map(t => t.code)));
-      msg("Done. Your " + (d.qty > 1 ? d.qty + " tickets are" : "ticket is") + " below and on the way to " + o.email + ".");
-      if (gift.length) { $("msg").textContent = "✦ You're our customer no. " + Number(d.gift.n).toLocaleString("en-KE") + "! You get a free " + (NAMES[d.gift.tier] || "") + " ticket on us. It's below with your others and on the way to " + o.email + "."; $("msg").className = "msg full wait"; }
-      if (!d.emailed) emailTickets(o, d); // the server emails them when it can; this is the fallback
+      // The server emails them. When it hasn't (yet), say what to do instead of promising an email.
+      const sentTo = d.emailed ? " and on the way to " + o.email : ". Take a screenshot now. If no email comes in a few minutes, use “Paid but lost your tickets?” on this page";
+      msg("Done. Your " + (d.qty > 1 ? d.qty + " tickets are" : "ticket is") + " below" + sentTo + ".");
+      if (gift.length) { $("msg").textContent = "✦ You're our customer no. " + Number(d.gift.n).toLocaleString("en-KE") + "! You get a free " + (NAMES[d.gift.tier] || "") + " ticket on us. It's below with your others" + sentTo + "."; $("msg").className = "msg full wait"; }
       setPromo(null); promoMsg(""); form.reset(); cart = {}; firstLoad = true; loadTiers();
       $("mine").scrollIntoView({ behavior: "smooth" });
     } catch (err) {
       msg(err.message + " Your payment reference is " + o.ref + ". Keep it and email noctranbo@gmail.com.", true);
     } finally { busy(false); }
   });
-
-  // Back-up email from this browser, same pass-style cards as the server email (act1/lib/ticket-mail.js).
-  async function emailTickets(o, d) {
-    try {
-      const m = await ticketMail({ tickets: d.tickets.map(code => ({ code, tierName: (d.types && d.types[code] || {}).tierName || d.tierName })), name: o.name, ref: o.ref, email: o.email, test: d.test, total: d.test ? "" : money(d.total) });
-      await fetch("https://api.emailjs.com/api/v1.0/email/send", { method: "POST", headers: { "Content-Type": "application/json" }, keepalive: true,
-        body: JSON.stringify(Object.assign({}, EMAILJS, { template_params: {
-          email: o.email, to_email: o.email, user_email: o.email, reply_to: "noctranbo@gmail.com",
-          to_name: o.name, name: o.name, subject: m.subject, order_ref: o.ref, order_id: o.ref,
-          total: money(d.total), message: m.text, order_html: m.html } })) });
-    } catch {}
-  }
 
   // My tickets (kept on this device)
   function stored() { try { return JSON.parse(localStorage.getItem(STORE) || "[]"); } catch { return []; } }

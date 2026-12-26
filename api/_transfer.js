@@ -4,7 +4,7 @@
 // Knowing a ticket code isn't enough to move it, and the old QR code stops working straight away.
 // The new code is never shown to the person passing it on.
 import crypto from "node:crypto";
-import { sql, limited, hit } from "./_db.js";
+import { sql, take } from "./_db.js";
 import { readJson, save, remove, tierOfCode, newCode, loadSettings, tierLabel } from "./_act1.js";
 import { mailConfigured, sendTickets, sendTransferCode } from "./_mail.js";
 import { loadSite, venueOf } from "./_site.js";
@@ -68,13 +68,11 @@ export async function transferStart(b, ip) {
   if (name.length < 2) return [{ error: "Enter the name of the person getting the ticket." }, 400];
   if (!okEmail(email)) return [{ error: "Enter their email. Their new ticket is sent there." }, 400];
   if (!mailConfigured()) return [{ error: "We can't send emails right now, so tickets can't be transferred. Try again later." }, 503];
-  if (await limited("trip:" + ip, 15, HOUR)) return [{ error: "Too many tries. Wait an hour and try again." }, 429];
-  await hit("trip:" + ip, HOUR);
+  if (!(await take("trip:" + ip, 15, HOUR))) return [{ error: "Too many tries. Wait an hour and try again." }, 429];
   const x = await ticketFor(b.code);
   if (x.error) return [{ error: x.error }, x.status];
   if (email === String(x.t.email).trim().toLowerCase()) return [{ error: "This ticket is already under that email. Enter the other person's email." }, 400];
-  if (await limited("trsend:" + x.c, 4, HOUR)) return [{ error: "We've already sent codes for this ticket. Wait an hour and try again." }, 429];
-  await hit("trsend:" + x.c, HOUR);
+  if (!(await take("trsend:" + x.c, 4, HOUR))) return [{ error: "We've already sent codes for this ticket. Wait an hour and try again." }, 429];
   const pin = String(crypto.randomInt(0, 1e6)).padStart(6, "0");
   await save(pathOf(x.c), { h: hash(x.c, pin), name, email, exp: Date.now() + LIFE }, true);
   const r = await sendTransferCode({ to: x.t.email, name: x.t.name, pin, toName: name, toEmail: email, code: x.c, tierName: tierLabel(x.cfg, x.tier) });
@@ -87,8 +85,9 @@ export async function transferConfirm(b) {
   if (x.error) return [{ error: x.error }, x.status];
   const { c, tier, t, rec, cfg } = x, ask = await readJson(pathOf(c)), pin = String(b.pin || "").replace(/\D/g, "");
   if (!ask || Date.now() > ask.exp) return [{ error: "That code has run out. Start again to get a new one.", again: true }, 410];
-  if (await limited("trpin:" + c, 6, LIFE)) return [{ error: "Too many wrong codes. Wait 15 minutes and start again." }, 429];
-  if (hash(c, pin) !== ask.h) { await hit("trpin:" + c, LIFE); return [{ error: "That code isn't right. Check the email and try again." }, 400]; }
+  // Counted before the code is looked at, so a burst of guesses gets 6 tries like everyone else.
+  if (!(await take("trpin:" + c, 6, LIFE))) return [{ error: "Too many wrong codes. Wait 15 minutes and start again." }, 429];
+  if (hash(c, pin) !== ask.h) return [{ error: "That code isn't right. Check the email and try again." }, 400];
 
   const at = new Date().toISOString(), code = newCode(c.slice(0, 2)), refPath = `act1/refs/${t.ref}.json`;
   const holder = { name: ask.name, email: ask.email, phone: "", note: "", at, passed: true };
