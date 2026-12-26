@@ -59,7 +59,7 @@ export async function reset() {
   payments.clear();
   charges.length = 0;
   const c = await sql();
-  for (const t of ["kv", "users", "sessions", "attempts", "requests", "tokens"]) await c.execute("DELETE FROM " + t);
+  for (const t of ["kv", "users", "sessions", "attempts", "requests", "tokens", "staff_log"]) await c.execute("DELETE FROM " + t);
 }
 export const wait = ms => mock.timers.tick(ms);
 

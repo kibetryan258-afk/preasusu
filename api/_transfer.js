@@ -4,8 +4,8 @@
 // Knowing a ticket code isn't enough to move it, and the old QR code stops working straight away.
 // The new code is never shown to the person passing it on.
 import crypto from "node:crypto";
-import { sql, take } from "./_db.js";
-import { readJson, save, remove, tierOfCode, newCode, loadSettings, tierLabel } from "./_act1.js";
+import { take } from "./_db.js";
+import { readJson, save, remove, swapTicket, tierOfCode, newCode, loadSettings, tierLabel } from "./_act1.js";
 import { mailConfigured, sendTickets, sendTransferCode } from "./_mail.js";
 import { loadSite, venueOf } from "./_site.js";
 
@@ -56,6 +56,11 @@ export async function ticketStates(codes) {
       c = v.movedTo; tier = nextTier;
     }
     const [t, used] = await Promise.all([readJson(`act1/tickets/${tier}/${c}.json`), readJson(`act1/used/${c}.json`)]);
+    // Staff gave the new ticket to someone else: it isn't shown to whoever still has the old code.
+    if (t && c !== first) {
+      const old = await readJson(`act1/tickets/${from}/${first}.json`), low = e => String(e || "").trim().toLowerCase();
+      if (old && low(old.email) !== low(t.email)) { out[first] = { state: "passed" }; return; }
+    }
     if (!t) return; // not known here: the phone keeps what it has
     out[first] = { state: c === first ? "ok" : "changed", tier, tierName: cfg.tiers[tier].name, usedAt: used ? used.at : null, left: leftOf(t),
       ...(c === first ? {} : { code: c, from: cfg.tiers[from].name, up: cfg.tiers[tier].price > cfg.tiers[from].price }) };
@@ -89,26 +94,12 @@ export async function transferConfirm(b) {
   if (!(await take("trpin:" + c, 6, LIFE))) return [{ error: "Too many wrong codes. Wait 15 minutes and start again." }, 429];
   if (hash(c, pin) !== ask.h) return [{ error: "That code isn't right. Check the email and try again." }, 400];
 
-  const at = new Date().toISOString(), code = newCode(c.slice(0, 2)), refPath = `act1/refs/${t.ref}.json`;
+  const at = new Date().toISOString(), code = newCode(c.slice(0, 2));
   const holder = { name: ask.name, email: ask.email, phone: "", note: "", at, passed: true };
   const next = { ...t, code, name: ask.name, email: ask.email, phone: "", movedFrom: c, movedAt: at, transfers: (Number(t.transfers) || 0) + 1 }; delete next.note; delete next.editedAt;
-  const put = "INSERT INTO kv (path, data, created_at, updated_at) VALUES (?, ?, ?, ?)";
-  // All or nothing. The order is changed in place, so two friends' tickets can move at the same moment.
-  try {
-    await (await sql()).batch([
-      { sql: put, args: [`act1/void/${tier}/${c}.json`, JSON.stringify({ at, reason: `Transferred to ${ask.name}: ${code}`, movedTo: code, passed: true }), at, at] },
-      { sql: put, args: [`act1/tickets/${tier}/${code}.json`, JSON.stringify(next), at, at] },
-      { sql: `UPDATE kv SET data = json_set(data, '$.tickets[#]', ?, '$.holders."${code}"', json(?)), updated_at = ? WHERE path = ?`, args: [code, JSON.stringify(holder), at, refPath] },
-    ], "write");
-  } catch (e) {
-    if (await readJson(`act1/void/${tier}/${c}.json`)) return [{ error: "This ticket was already transferred." }, 409]; // pressed twice
-    throw e;
-  }
-  // Scanned at the door in the same moment: the old ticket got someone in, so the new one mustn't.
-  if (await readJson(`act1/used/${c}.json`)) {
-    await save(`act1/void/${tier}/${code}.json`, { at, reason: "The first ticket was used at the door" }, true);
-    return [{ error: "This ticket was just used at the door." }, 409];
-  }
+  const did = await swapTicket({ ref: t.ref, old: c, tier, next: code, nextTier: tier, ticket: next, holder, voided: { at, reason: `Transferred to ${ask.name}: ${code}`, movedTo: code, passed: true } });
+  if (did === "gone") return [{ error: "This ticket was already transferred." }, 409];
+  if (did === "used") return [{ error: "This ticket was just used at the door." }, 409];
   await remove(pathOf(c)).catch(() => {});
   let emailed = false;
   try {

@@ -684,7 +684,7 @@
       <p class="count">People who filled in "Ask to join" on the staff login page. They can't log in until you approve them. Only approve people you know.</p>
       <div class="orders" id="joinlist"></div>
     </div>
-    <div class="stafftools"><button type="button" id="tagall" hidden>Send crew tags to everyone</button><button type="button" class="ghost" id="dbcheck">Check database</button></div>
+    <div class="stafftools"><button type="button" id="tagall" hidden>Send crew tags to everyone</button><button type="button" class="ghost" id="dbcheck">Check database</button><button type="button" class="ghost" id="stafflog">Staff log</button></div>
     <p class="count" id="staffcount"></p>
     <div class="orders" id="stafflist"></div>
    </section>
@@ -701,6 +701,7 @@
         <option value="notin">Not in yet</option>
         <option value="void">Has cancelled tickets</option>
         <option value="problem">Needs a refund</option>
+        <option value="back">Refunded or disputed</option>
         <option value="test">Test</option>
       </select></div>
       <button type="button" class="ghost" id="refresh">Refresh</button>
@@ -829,6 +830,13 @@
   <div class="drow"><button type="button" class="ghost" id="ck-again">Check again</button><button type="button" id="ck-close">Close</button></div>
 </dialog>
 
+<dialog id="logdlg">
+  <h3>Staff log</h3>
+  <p class="count" id="log-sum" role="status"></p>
+  <div class="lu-table" id="log-rows"></div>
+  <div class="drow"><button type="button" id="log-close">Close</button></div>
+</dialog>
+
 <dialog id="stagdlg">
   <form id="stagform" method="dialog">
     <h3 id="st-title">Send crew tag</h3>
@@ -926,14 +934,14 @@
   function renderSummary() {
     const s = data.summary;
     const paidOrders = data.orders.filter(o => o.status === "done" && !o.test && !o.comp);
-    $("k-rev").textContent = money(s.revenue);
+    $("k-rev").textContent = money(s.revenue || 0);
     $("k-rev2").textContent = paidOrders.length + " paid order" + (paidOrders.length === 1 ? "" : "s");
     $("k-sold").textContent = s.tickets;
     $("k-sold2").textContent = s.comps ? "incl. " + s.comps + " guest list" : "no guest list yet";
     $("k-in").textContent = s.inside;
     $("k-in2").textContent = s.tickets ? Math.round(100 * s.inside / s.tickets) + "% of tickets" : "doors not open";
     $("k-orders").textContent = data.orders.filter(o => !o.test).length;
-    const probs = data.orders.filter(o => o.status === "problem").length;
+    const probs = data.orders.filter(o => o.status === "problem" && !o.refund).length;
     $("k-orders2").textContent = probs ? probs + " need a refund" : "updated " + when(s.now);
     $("k-orders2").style.color = probs ? "#ff8f92" : "";
 
@@ -976,6 +984,7 @@
     if (fs === "comp" && !o.comp) return false;
     if (fs === "test" && !o.test) return false;
     if (fs === "problem" && o.status !== "problem") return false;
+    if (fs === "back" && !o.refund && !o.dispute) return false;
     if (fs === "in" && !live.some(t => t.usedAt)) return false;
     if (fs === "notin" && !live.some(t => !t.usedAt)) return false;
     if (fs === "void" && !o.tickets.some(t => t.voidAt)) return false;
@@ -1001,7 +1010,9 @@
     const nm = el("b", null, o.name + " ");
     if (o.comp) nm.appendChild(el("span", "pill p-comp", "Guest list"));
     if (o.test) nm.appendChild(el("span", "pill p-test", "Test"));
-    if (o.status === "problem") nm.appendChild(el("span", "pill p-prob", "Refund"));
+    if (o.status === "problem" && !o.refund) nm.appendChild(el("span", "pill p-prob", "Refund"));
+    if (o.refund) nm.appendChild(el("span", "pill p-void", "Refunded"));
+    if (o.dispute && !o.dispute.over) nm.appendChild(el("span", "pill p-prob", "Disputed"));
     if (o.status === "issuing") nm.appendChild(el("span", "pill p-test", "Issuing"));
     if (o.lucky) nm.appendChild(el("span", "pill p-comp", o.giftFor ? "Free · lucky no. " + o.lucky : "✦ Lucky customer no. " + o.lucky));
     who.append(nm);
@@ -1013,7 +1024,9 @@
     meta.append(el("b", null, amount), el("div", null, o.multi ? o.tierName : o.tierName + " × " + o.qty), el("div", null, when(o.at)), el("div", null, o.ref));
     if (o.editedAt) meta.appendChild(el("div", null, "Edited " + when(o.editedAt)));
     head.append(who, meta); card.appendChild(head);
-    if (o.status === "problem") card.appendChild(el("div", "warn", o.message || "Paid but no tickets were made. Refund this payment in Paystack."));
+    if (o.refund) card.appendChild(el("div", "warn", "Paystack refunded " + (o.refund.kes ? money(o.refund.kes) : "this payment") + " on " + when(o.refund.at) + "." + (live.length ? " Tickets that aren't cancelled still work at the door." : "")));
+    if (o.dispute) card.appendChild(el("div", "warn", o.dispute.over ? "The dispute on this payment ended on " + when(o.dispute.at) + ". Paystack shows who won." : "The buyer disputed this payment with their bank. Answer it in Paystack before its deadline."));
+    if (o.status === "problem" && !o.refund) card.appendChild(el("div", "warn", o.message || "Paid but no tickets were made. Refund this payment in Paystack."));
     if (o.status === "done" && !o.verified && !o.comp && !o.test) card.appendChild(el("div", "warn", "Payment wasn't checked with Paystack. Confirm it there before the door."));
 
     if (o.tickets.length) {
@@ -1093,7 +1106,7 @@
       o.tickets.forEach(t => rows.push([t.code, t.tierName, o.name, o.email, o.phone, o.comp || o.test ? 0 : (t.price != null ? t.price : o.price), o.ref, o.at,
         o.test ? "Test" : o.comp ? "Guest list" : "Paid", t.usedAt || "", t.voidAt ? t.voidAt + (t.voidReason ? " (" + t.voidReason + ")" : "") : "", o.note, o.promo]));
     });
-    const cell = v => { let s = String(v == null ? "" : v); if (/^[=+\-@]/.test(s)) s = "'" + s; return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+    const cell = v => { let s = String(v == null ? "" : v); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
     const blob = new Blob(["﻿" + rows.map(r => r.map(cell).join(",")).join("\r\n")], { type: "text/csv" });
     const a = el("a"); a.href = URL.createObjectURL(blob); a.download = "noctra-act1-tickets-" + new Date().toISOString().slice(0, 10) + ".csv";
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
@@ -1581,6 +1594,23 @@
   }
   $("dbcheck").onclick = () => { $("ckdlg").showModal(); runCheck(); };
   $("ck-again").onclick = runCheck; $("ck-close").onclick = () => $("ckdlg").close();
+  // Who did what on this page, newest first.
+  const DID = { void: "Cancelled a ticket", unvoid: "Brought a ticket back", uncheckin: "Undid a check-in", edit: "Edited an order", ticket_edit: "Edited a ticket", retier: "Changed a ticket's type", resend: "Resent tickets", comp: "Made a guest ticket",
+    settings: "Saved ticket settings", type_add: "Added a ticket type", type_delete: "Deleted a ticket type", crew_add: "Made a crew pass", crew_revoke: "Revoked a crew pass", crew_restore: "Restored a crew pass", crew_email: "Emailed a crew pass", crew_email_many: "Emailed crew passes", crew_staff: "Sent a crew tag",
+    mail_test: "Sent a test email", site: "Saved the website", site_poster: "Changed the poster", notify_send: "Emailed the waiting list", promo_add: "Made a promo code", promo_on: "Switched on a promo code", promo_off: "Switched off a promo code", promo_delete: "Deleted a promo code",
+    mk_add: "Added a marketer", mk_edit: "Edited a marketer", mk_remove: "Removed a marketer", mk_reward: "Changed the marketers' reward", mk_newkey: "Made a new marketer link", lineup_save: "Saved the lineup", lineup_img: "Changed a lineup photo", lineup_draw: "Drew a lineup winner", lineup_clear: "Cleared a lineup winner",
+    staff_add: "Added a staff login", staff_perms: "Changed access", staff_role: "Changed access", staff_off: "Switched off a login", staff_on: "Switched on a login", staff_password: "Set someone's password", staff_link: "Made a login link", staff_decline: "Declined a request", staff_delete: "Deleted a login" };
+  $("stafflog").onclick = async () => {
+    $("log-rows").textContent = ""; $("log-sum").textContent = "Loading…"; $("logdlg").showModal();
+    const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify({ action: "staff_log" }) });
+    if (!r.ok) { $("log-sum").textContent = d.error || "Couldn't load the log. Try again."; return; }
+    $("log-sum").textContent = d.rows.length ? "The latest " + d.rows.length + ", newest first." : "Nothing yet. Everything staff change on this page is written here.";
+    if (!d.rows.length) return;
+    const t = el("table"), hd = el("tr"); ["When", "Who", "What", "Details"].forEach(h => hd.appendChild(el("th", null, h))); t.appendChild(hd);
+    d.rows.forEach(x => { const tr = el("tr"); [when(x.at), x.who, DID[x.action] || x.action, x.target].forEach(v => tr.appendChild(el("td", null, v))); t.appendChild(tr); });
+    $("log-rows").appendChild(t);
+  };
+  $("log-close").onclick = () => $("logdlg").close();
   $("st-role").addEventListener("input", stagHint);
   $("st-close").onclick = () => $("stagdlg").close();
   $("stagform").addEventListener("submit", async e => {
@@ -1713,7 +1743,7 @@
       const st = el("div", "lu-stats"), gs = sl.guesses || { total: 0, right: 0 };
       st.appendChild(el("span", null, gs.total + " guess" + (gs.total === 1 ? "" : "es") + (sl.name ? " · " + gs.right + " right" : "")));
       if (gs.total) st.appendChild(btn("See guesses", "ghost sm", () => luGuesses(sl)));
-      if (sl.revealed && !sl.winner) {
+      if (sl.revealed && !sl.winner && can("guests")) {
         const sel = el("select"); (data.summary.tiers || []).forEach(t => { const o = el("option", null, t.name); o.value = t.id; sel.appendChild(o); });
         sel.setAttribute("aria-label", "Ticket type for the winner");
         st.append(el("span", null, "Free ticket:"), sel, btn("Draw a winner", "sm", b => luDraw(sl, sel.value, b)));
@@ -1721,7 +1751,7 @@
       right.append(g, sw, st);
       if (sl.winner) {
         const w = el("div", "lu-win", "Winner: " + sl.winner.name + " (" + sl.winner.email + ")" + (sl.winner.ref ? " · ticket " + sl.winner.ref : "") + " · drawn " + when(sl.winner.at) + " ");
-        w.appendChild(btn("Clear winner", "ghost sm", () => { if (confirm("Clear the winner for " + sl.label + "? Their free ticket stays valid: cancel it in Orders if needed.")) luPost({ action: "lineup_clear", slot: sl.id }, "Winner cleared"); }));
+        if (can("guests")) w.appendChild(btn("Clear winner", "ghost sm", () => { if (confirm("Clear the winner for " + sl.label + "? Their free ticket stays valid: cancel it in Orders if needed.")) luPost({ action: "lineup_clear", slot: sl.id }, "Winner cleared"); }));
         right.appendChild(w);
       }
       const rm = btn("Remove act", "ghost sm", () => { if (confirm("Remove " + (sl.label || "this act") + " and its photo? Guesses for it are kept but no longer shown.")) { lu.slots.splice(i, 1); drawLineup(); luMark(true); } });
@@ -1777,7 +1807,8 @@
   }
   $("lud-csv").onclick = () => {
     const rows = [["Guess", "Right", "Name", "Email", "When"], ...luRows.map(x => [x.guess, x.right ? "yes" : "no", x.name, x.email, x.at])];
-    const csv = rows.map(r => r.map(v => '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"').join(",")).join("\n");
+    // A guess that starts like a formula is kept as text, so a spreadsheet doesn't run it.
+    const csv = rows.map(r => r.map(v => '"' + String(v == null ? "" : v).replace(/^(?=[=+\-@\t\r])/, "'").replace(/"/g, '""') + '"').join(",")).join("\n");
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = "lineup-guesses.csv"; a.click();
   };
   async function luDraw(sl, tier, b) {
@@ -2113,7 +2144,7 @@
 
   function badges() {
     if (!data) return;
-    const orders = data.orders.filter(o => !o.test), probs = data.orders.filter(o => o.status === "problem").length;
+    const orders = data.orders.filter(o => !o.test), probs = data.orders.filter(o => o.status === "problem" && !o.refund).length;
     const bo = $("b-orders"); bo.textContent = probs || orders.length || ""; bo.className = probs ? "alert" : "";
     bo.title = probs ? probs + " need" + (probs === 1 ? "s" : "") + " a refund" : orders.length + " orders";
     const crew = (data.crew || []).filter(c => !c.revokedAt).length;
@@ -2138,11 +2169,13 @@
       a.onclick = e => { e.preventDefault(); go(); };
       return a;
     };
-    const probs = data.orders.filter(o => o.status === "problem");
+    const probs = data.orders.filter(o => o.status === "problem" && !o.refund);
     const unchecked = data.orders.filter(o => o.status === "done" && !o.verified && !o.comp && !o.test);
     const issuing = data.orders.filter(o => o.status === "issuing");
     if (probs.length) attn.appendChild(row(probs.length + " paid but got no tickets", "Refund these in Paystack", "Open →", () => openOrders("", "problem"), true));
     if (unchecked.length) attn.appendChild(row(unchecked.length + " payment" + (unchecked.length > 1 ? "s" : "") + " not checked with Paystack", "Confirm before the door", "Open →", () => unchecked.length === 1 ? openOrders(unchecked[0].ref) : openOrders("", "paid"), true));
+    const back = data.orders.filter(o => (o.refund || (o.dispute && !o.dispute.over)) && o.tickets.some(t => !t.voidAt));
+    if (back.length) attn.appendChild(row(back.length + " refunded or disputed payment" + (back.length > 1 ? "s" : "") + " with working tickets", "Cancel the tickets if they shouldn't get in", "Open →", () => openOrders(back.length === 1 ? back[0].ref : "", back.length === 1 ? "" : "back"), true));
     if (issuing.length) attn.appendChild(row(issuing.length + " order" + (issuing.length > 1 ? "s" : "") + " still being made", "Usually clears in a minute", "Open →", () => openOrders(issuing[0].ref)));
     data.summary.tiers.filter(t => t.on && t.open && t.left > 0 && t.left <= Math.max(5, Math.round(t.cap * 0.1)))
       .forEach(t => attn.appendChild(row(t.name + ": only " + t.left + " left", "Raise the number in Settings if you want to sell more", "Settings →", () => showTab("settings"))));
@@ -2170,7 +2203,8 @@
   }
   $("out").onclick = e => {
     e.preventDefault();
-    fetch("/api/account", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "logout" }) }).catch(() => {}).then(() => lock("Logged out."));
+    fetch("/api/account", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "logout" }) })
+      .then(r => r.ok, () => false).then(ok => ok ? lock("Logged out.") : toast("You're still logged in: no connection. Try again."));
   };
   $("refresh").onclick = () => load().then(ok => ok && toast("Up to date"));
   ["q", "ft", "fs"].forEach(id => $(id).addEventListener("input", () => data && renderOrders()));

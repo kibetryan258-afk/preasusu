@@ -3,15 +3,15 @@
 // POST -> { action: "uncheckin" | "void" | "unvoid" | "comp" | "edit" | "retier"
 //            | "settings" | "type_add" | "type_delete" | "crew_add" | "crew_revoke" | "crew_restore"
 //            | "promo_add" | "promo_on" | "promo_off" | "promo_delete"
-//            | "staff_add" | "staff_role" | "staff_off" | "staff_on" | "staff_password" | "staff_link" | "staff_decline" | "staff_delete", ... }
+//            | "staff_add" | "staff_role" | "staff_off" | "staff_on" | "staff_password" | "staff_link" | "staff_decline" | "staff_delete" | "staff_log", ... }
 //   staff_decline { rid } removes an "Ask to join" request; approving one is staff_add with their name and email.
 //   staff_add without a password invites them: they get an email with a link to pick their own.
 //   staff_link makes a new invite or reset link (emailed, and returned so it can be sent by WhatsApp too).
 import crypto from "node:crypto";
-import { MAX_QTY, json, readJson, save, remove, listAll, stats, paymentsMode, tierOfCode, newCode, staffOf, loadSettings, saveSettings, addType, deleteType, isCrewCode, readCrew, saveCrew, mailOrder, isAdminRole, can, itemsOf, itemsLabel, priceIn, tierLabel } from "./_act1.js";
+import { MAX_QTY, json, readJson, save, remove, listAll, stats, paymentsMode, tierOfCode, newCode, swapTicket, staffOf, loadSettings, saveSettings, addType, deleteType, isCrewCode, readCrew, saveCrew, mailOrder, isAdminRole, can, itemsOf, itemsLabel, priceIn, tierLabel } from "./_act1.js";
 import { loadLineup, saveLineup, saveImage, readImage, listGuesses, guessCounts, pickWinner, setWinner } from "./_lineup.js";
 import { mailConfigured, mailProviders, sendCrew, sendTest, sendStaffLink, sendTickets, SITE } from "./_mail.js";
-import { dbConfigured, PERMS, ALL_PERMS, cleanPerms, listStaff, getStaff, addStaff, setPerms, setDisabled, setPassword, removeStaff, newToken, INVITED, permsOf, listRequests, getRequest, deleteRequest } from "./_db.js";
+import { take, addLog, listLog, dbConfigured, PERMS, ALL_PERMS, cleanPerms, listStaff, getStaff, addStaff, setPerms, setDisabled, setPassword, removeStaff, newToken, INVITED, permsOf, listRequests, getRequest, deleteRequest } from "./_db.js";
 import { loadSite, saveSite, savePoster, venueOf } from "./_site.js";
 import { loadMarketers, marketerAction, marketerStats } from "./_market.js";
 import { promoList, promoAction } from "./_promo.js";
@@ -89,7 +89,7 @@ export async function GET(req) {
         ref: codeOf(refBlobs[i].pathname), status: r.status, tier: r.tier, tierName: T.name, price: T.price, multi: !one,
         paid: r.status === "done" ? live.reduce((n, t) => n + t.price, 0) : itemsOf(r).reduce((n, it) => n + (Number(it.each) || nowPrice[it.tier] || 0) * (Number(it.qty) || 0), 0),
         qty: r.qty, name: r.name, email: r.email, phone: r.phone, at: r.at, note: r.note || "", by: r.by || "", promo: r.promo || "",
-        verified: !!r.verified, test: !!r.test, comp: !!r.comp, lucky: r.lucky || (r.gift && r.gift.n) || null, giftFor: r.giftFor || null, message: r.message || "", editedAt: r.editedAt || null, tickets: list,
+        verified: !!r.verified, test: !!r.test, comp: !!r.comp, lucky: r.lucky || (r.gift && r.gift.n) || null, giftFor: r.giftFor || null, refund: r.refund || null, dispute: r.dispute || null, message: r.message || "", editedAt: r.editedAt || null, tickets: list,
       };
     }).filter(Boolean).sort((a, b) => String(b.at).localeCompare(String(a.at)));
 
@@ -98,7 +98,7 @@ export async function GET(req) {
     let requests = [];
     if (dbConfigured() && can(me, "staff")) { try { staff = await listStaff(); requests = await listRequests(); } catch (e) { console.error("staff list failed:", e && e.code, String((e && e.message) || e).slice(0, 200)); staff = null; } }
     const seesOrders = can(me, "find", "edit", "guests");
-    return json({ me: meView(me), perms: PERMS, logins: dbConfigured(), staff: can(me, "staff") ? staff : null, requests: can(me, "staff") ? requests : [], site: can(me, "site") ? await loadSite() : null, lineup: can(me, "site") ? await lineupView() : null, notify: can(me, "site") ? await notifyView() : null, news: can(me, "site") ? await newsView() : null, marketers: can(me, "settings") ? await marketersView() : null, promos: can(me, "settings") ? await promosView() : null, summary: { tiers: s.tiers, total: s.total, milestones: cfg.milestones || [], customers: await countDocsSafe("act1/seq/"), totalSold: s.totalSold, revenue, tickets, inside, comps, test, crew: crew.filter(c => !c.revokedAt).length, crewIn, payments: paymentsMode(), mail: mailConfigured(), mailVia: mailProviders(), now: new Date().toISOString() }, orders: seesOrders ? orders : [], crew: can(me, "crew") ? crew : [] });
+    return json({ me: meView(me), perms: PERMS, logins: dbConfigured(), staff: can(me, "staff") ? staff : null, requests: can(me, "staff") ? requests : [], site: can(me, "site") ? await loadSite() : null, lineup: can(me, "site") ? await lineupView() : null, notify: can(me, "site") ? await notifyView() : null, news: can(me, "site") ? await newsView() : null, marketers: can(me, "settings") ? await marketersView() : null, promos: can(me, "settings") ? await promosView() : null, summary: { tiers: s.tiers, total: s.total, milestones: cfg.milestones || [], customers: await countDocsSafe("act1/seq/"), totalSold: s.totalSold, ...(seesOrders ? { revenue } : {}), tickets, inside, comps, test, crew: crew.filter(c => !c.revokedAt).length, crewIn, payments: paymentsMode(), mail: mailConfigured(), mailVia: mailProviders(), now: new Date().toISOString() }, orders: seesOrders ? orders : [], crew: can(me, "crew") ? crew : [] });
   } catch {
     return json({ error: "Couldn't load the orders. Try again in a minute." }, 503);
   }
@@ -127,6 +127,22 @@ async function marketersView() {
 async function countDocsSafe(prefix) { try { return (await listAll(prefix)).length; } catch { return null; } }
 const clean = (s, n) => String(s || "").replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, n);
 
+// What goes in the staff log for an action: who or what it was done to. Never passwords or links.
+const NOT_LOGGED = ["lineup_guesses", "db_check", "staff_log"];
+async function targetOf(b) {
+  const a = String(b.action);
+  let s;
+  if (a.startsWith("staff_") || a === "crew_staff") {
+    const u = b.id ? await getStaff(b.id) : b.rid ? await getRequest(b.rid) : null, perms = Array.isArray(b.perms) ? cleanPerms(b.perms) : null;
+    s = (u ? u.name + " (" + u.email + ")" : clean(b.name, 60) + " (" + clean(b.email, 120) + ")") + (perms ? ": " + perms.join(", ") : "");
+  } else if (a === "comp") s = [`${b.qty} × ${b.tier}`, b.name, b.email].filter(Boolean).join(", ");
+  else if (a === "crew_email_many") s = (Array.isArray(b.codes) ? b.codes : []).join(", ");
+  else if (a === "settings") s = [b.total !== undefined && "total " + b.total, ...Object.entries(b.tiers || {}).map(([k, t]) => t && `${k}: ${t.price} × ${t.cap}${t.on === false ? " off" : ""}`)].filter(Boolean).join("; ");
+  else if (a === "site") s = b.ticketsClosed === undefined ? "" : b.ticketsClosed ? "sales closed" : "sales open";
+  else s = [b.code || b.ref || b.slot || b.id, a === "retier" && "to " + b.tier, b.name, b.reason, b.to].filter(Boolean).join(", ");
+  return clean(s, 300);
+}
+
 export async function POST(req) {
   const { res, me } = await gate(req);
   if (res) return res;
@@ -135,6 +151,13 @@ export async function POST(req) {
   const need = String(b.action || "").startsWith("staff_") ? "staff" : NEEDS[b.action];
   if (!need) return json({ error: "Unknown action." }, 400);
   if (!can(me, need)) return json({ error: "Your login doesn't have " + PERMS[need] + " access. Ask someone with Staff logins access." }, 403);
+  // Read before the action: a deleted login or request is gone afterwards.
+  const log = !NOT_LOGGED.includes(b.action), target = log ? await targetOf(b).catch(() => "") : "";
+  const out = await act(b, me);
+  if (log && out.status === 200) await addLog(me, String(b.action), target).catch(e => console.error("staff log not saved:", b.action, String((e && e.message) || e).slice(0, 160)));
+  return out;
+}
+async function act(b, me) {
   try {
     if (b.action === "lineup_save") { const r = await saveLineup(b); return r.error ? json(r, 400) : json({ ok: true, lineup: await lineupView() }); }
     if (b.action === "lineup_img") { const r = await saveImage(String(b.slot || ""), b.data); return r.error ? json(r, 400) : json({ ok: true, lineup: await lineupView() }); }
@@ -142,6 +165,8 @@ export async function POST(req) {
       const r = await listGuesses(String(b.slot || ""));
       return r ? json({ ok: true, label: r.slot.label, rows: r.rows }) : json({ error: "That act isn't in the lineup." }, 404);
     }
+    // A draw makes a free ticket, and clearing the winner allows another one, so both need that access too.
+    if ((b.action === "lineup_draw" || b.action === "lineup_clear") && !can(me, "guests")) return json({ error: "Your login doesn't have " + PERMS.guests + " access, which free tickets need." }, 403);
     if (b.action === "lineup_draw") return json(...await lineupDraw(b));
     if (b.action === "lineup_clear") { await setWinner(String(b.slot || ""), null); return json({ ok: true, lineup: await lineupView() }); }
     if (String(b.action || "").startsWith("promo_")) {
@@ -198,6 +223,7 @@ export async function POST(req) {
     // Uses the staff list, so it needs that access as well as Crew passes.
     if (b.action === "crew_staff") return can(me, "staff") ? json(...await crewStaff(b)) : json({ error: "Your login doesn't have " + PERMS.staff + " access." }, 403);
     if (b.action === "db_check") return dbConfigured() ? json(await checkDatabase()) : json({ error: "The database isn't set up." }, 503);
+    if (b.action === "mail_test" && !(await take("mailtest:" + me.id, 5, 3600e3))) return json({ error: "That's 5 test emails this hour. Try again later." }, 429);
     if (b.action === "mail_test") return json(...await mailTest(b));
     if (b.action === "crew_revoke" || b.action === "crew_restore") {
       if (!isCrewCode(b.code)) return json({ error: "Not a crew pass code." }, 400);
@@ -449,22 +475,15 @@ async function retier(b) {
   if (!t) return [{ error: "Ticket not found." }, 404];
   if (await readJson(`act1/void/${from}/${c}.json`)) return [{ error: "This ticket is cancelled." }, 409];
   if (await readJson(`act1/used/${c}.json`)) return [{ error: "This ticket was already used at the door. Undo the check-in first." }, 409];
-  const refPath = `act1/refs/${t.ref}.json`;
-  const rec = t.ref && await readJson(refPath);
+  const rec = t.ref && await readJson(`act1/refs/${t.ref}.json`);
   if (!rec || rec.status !== "done") return [{ error: "Couldn't find this ticket's order." }, 404];
   const st = (await stats(cfg)).tiers.find(x => x.id === to);
   if (st.left < 1) return [{ error: `${T.name} is full.` }, 409];
 
-  let code, tries = 0;
-  for (;;) {
-    code = newCode(T.prefix);
-    try { await save(`act1/tickets/${to}/${code}.json`, { ...t, code, tier: to, group: undefined, movedFrom: c, movedAt: new Date().toISOString() }); break; }
-    catch (e) { if (++tries > 4) throw e; }
-  }
-  const holders = { ...(rec.holders || {}) };
-  if (holders[c]) holders[code] = holders[c]; // the new code keeps the person it was given to
-  await save(refPath, { ...rec, tickets: [...(rec.tickets || []), code], holders }, true);
-  await save(`act1/void/${from}/${c}.json`, { at: new Date().toISOString(), reason: `Changed to ${T.name}: ${code}`, movedTo: code });
+  const at = new Date().toISOString(), code = newCode(T.prefix), holder = (rec.holders || {})[c]; // the new code keeps the person it was given to
+  const did = await swapTicket({ ref: t.ref, old: c, tier: from, next: code, nextTier: to, ticket: { ...t, code, tier: to, group: undefined, movedFrom: c, movedAt: at }, holder, voided: { at, reason: `Changed to ${T.name}: ${code}`, movedTo: code } });
+  if (did === "gone") return [{ error: "This ticket was already changed or cancelled. Refresh the page." }, 409];
+  if (did === "used") return [{ error: "This ticket was just used at the door, so it wasn't changed." }, 409];
   return [{ ok: true, from: c, code, tier: to, tierName: T.name }, 200];
 }
 
@@ -510,6 +529,7 @@ async function staffLink(u, kind, me) {
 }
 async function staffAction(b, me) {
   if (!dbConfigured()) return [{ error: "Staff logins aren't switched on. Add TURSO_DATABASE_URL and TURSO_AUTH_TOKEN in Vercel." }, 503];
+  if (b.action === "staff_log") return [{ ok: true, rows: await listLog() }, 200];
   if (b.action === "staff_decline") {
     const q = await getRequest(b.rid);
     if (!q) return [{ error: "That request is already gone." }, 404];
@@ -541,7 +561,8 @@ async function staffAction(b, me) {
   if (!within(permsOf(String(u.role), u.perms))) return [{ error: "This person has access that you don't, so you can't change their login. Ask someone with full access." }, 403];
   const self = me.via === "login" && me.id === String(u.id);
   // Stops anyone locking themselves out by accident: there is no master key to get back in.
-  if (self && b.action !== "staff_password" && b.action !== "staff_link") return [{ error: "You can't change your own access. Ask another person with Staff logins access." }, 409];
+  // Their own password needs the old one, so it's changed at /staff/: a login left open mustn't be enough to take it over.
+  if (self) return [{ error: b.action === "staff_password" || b.action === "staff_link" ? "Change your own password at /staff/." : "You can't change your own access. Ask another person with Staff logins access." }, 409];
   if (b.action === "staff_perms" || b.action === "staff_role") {
     // staff_role (older pages): "admin" = everything, "door" = scanner only.
     const perms = b.action === "staff_role" ? (b.role === "admin" ? ALL_PERMS.slice() : b.role === "door" ? ["door"] : []) : permsIn(b);

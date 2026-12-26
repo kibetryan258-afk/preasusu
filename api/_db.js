@@ -8,6 +8,7 @@
 //   attempts     counters that slow down password guessing
 //   requests     "Ask to join" requests from /staff/, waiting for someone with Staff logins access to approve or decline
 //   tokens       one-time links: "invite" (a new login picks its password) and "reset" (forgot password); only a SHA-256 is stored
+//   staff_log    who did what on the admin page; rows are only ever added
 //   kv           tickets, orders, crew passes and settings, one JSON row per path (was Vercel Blob)
 import crypto from "node:crypto";
 
@@ -43,6 +44,8 @@ async function setup() {
     `CREATE TABLE IF NOT EXISTS attempts (k TEXT PRIMARY KEY, n INTEGER NOT NULL, since INTEGER NOT NULL)`,
     `CREATE TABLE IF NOT EXISTS requests (id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE COLLATE NOCASE, name TEXT NOT NULL, note TEXT, created_at TEXT NOT NULL)`,
     `CREATE TABLE IF NOT EXISTS tokens (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, kind TEXT NOT NULL, created_at TEXT NOT NULL, expires_at INTEGER NOT NULL, created_by TEXT)`,
+    `CREATE TABLE IF NOT EXISTS staff_log (at TEXT NOT NULL, user_id TEXT, who TEXT NOT NULL, action TEXT NOT NULL, target TEXT NOT NULL)`,
+    `CREATE INDEX IF NOT EXISTS staff_log_at ON staff_log (at)`,
     `CREATE TABLE IF NOT EXISTS kv (path TEXT PRIMARY KEY, data TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`,
   ], "write");
   // Older databases get the newer columns. Only the missing ones are added, so a warm database
@@ -156,6 +159,9 @@ export async function take(k, max, windowMs) {
 export const giveBack = async k => (await sql()).execute({ sql: "UPDATE attempts SET n = MAX(0, n - 1) WHERE k = ?", args: [k] });
 export const clearHits = async k => (await sql()).execute({ sql: "DELETE FROM attempts WHERE k = ?", args: [k] });
 
+// Waits at least this long, so an answer that sends an email first isn't slower than one that has nobody to email.
+export const evenTime = async (work, ms = 1500) => (await Promise.all([work, new Promise(r => setTimeout(r, ms))]))[0];
+
 // ---------- staff list (managed on the admin page) ----------
 export async function listStaff() {
   const r = await (await sql()).execute("SELECT id, email, name, role, perms, created_at, disabled_at, pass = 'invited' AS invited, (SELECT MAX(created_at) FROM sessions WHERE user_id = users.id) AS last_login FROM users WHERE role IS NOT NULL ORDER BY created_at");
@@ -203,12 +209,13 @@ export async function approverEmails() {
 }
 
 // ---------- one-time links (invite and forgot password) ----------
-// Makes a new link for a login and cancels its older ones. "by" is the staff member who made it (none for
+// Makes a new link for a login and cancels its older ones. "Forgot password?" (no "by") only cancels links asked for
+// the same way: anyone can press it, so it mustn't kill an invite or a link an admin made. "by" is the staff member who made it (none for
 // "Forgot password?"), so their links can be cancelled with their access. Returns the token for the link (only its hash is kept).
 export async function newToken(userId, kind, ms, by = null) {
   const c = await sql(), token = crypto.randomBytes(32).toString("base64url"), now = Date.now();
   await c.batch([
-    { sql: "DELETE FROM tokens WHERE user_id = ? OR expires_at < ?", args: [userId, now] },
+    { sql: `DELETE FROM tokens WHERE expires_at < ? OR (user_id = ?${by ? "" : " AND kind = 'reset' AND created_by IS NULL"})`, args: [now, userId] },
     { sql: "INSERT INTO tokens (token_hash, user_id, kind, created_at, expires_at, created_by) VALUES (?, ?, ?, ?, ?, ?)", args: [sha(token), userId, kind, new Date(now).toISOString(), now + ms, by] },
   ], "write");
   return token;
@@ -276,10 +283,21 @@ export async function removeStaff(id) {
   await (await sql()).execute({ sql: "DELETE FROM users WHERE id = ?", args: [id] });
 }
 
+// ---------- what staff did ----------
+export async function addLog(me, action, target) {
+  await (await sql()).execute({ sql: "INSERT INTO staff_log (at, user_id, who, action, target) VALUES (?, ?, ?, ?, ?)", args: [new Date().toISOString(), me.id || null, `${me.name} (${me.email})`, action, target] });
+}
+export async function listLog(n = 300) {
+  const r = await (await sql()).execute({ sql: "SELECT at, who, action, target FROM staff_log ORDER BY at DESC, rowid DESC LIMIT ?", args: [n] });
+  return r.rows.map(x => ({ at: String(x.at), who: String(x.who), action: String(x.action), target: String(x.target) }));
+}
+
 // ---------- tickets, orders and settings (the kv table) ----------
 // Works like the old Blob store: one JSON document per path, listed by path prefix.
 // putDoc without overwrite fails when the path exists, which is how a payment or a code is claimed once.
-const prefixArgs = prefix => [prefix.length, prefix];
+// The paths that start with a prefix, as a range, so the database goes straight to them instead of reading every row.
+const UNDER = "path >= ? AND path < ?";
+const prefixArgs = prefix => [prefix, prefix.slice(0, -1) + String.fromCharCode(prefix.charCodeAt(prefix.length - 1) + 1)];
 export async function getDoc(path) {
   const r = await (await sql()).execute({ sql: "SELECT data FROM kv WHERE path = ?", args: [path] });
   return r.rows[0] ? JSON.parse(String(r.rows[0].data)) : null;
@@ -292,19 +310,32 @@ export async function putDoc(path, data, overwrite = false) {
 }
 // Adds all of these documents ([{ path, data }]) or none of them, and only while there is room. Checked and saved in
 // one statement, so two orders can't both take the last place. Each limit is { made, gone, per, add, max }: the documents
-// under "made" minus those under "gone", counted in groups of "per", plus "add", may not pass max. Returns false when there's no
-// room; throws when a path is already taken.
-export async function putDocsWithin(docs, limits) {
+// under "made" minus those under "gone", counted in groups of "per", plus "add", may not pass max. With order ({ path, claim }), also only while
+// that order is still being made by whoever holds that claim (see claimOrder). Returns false when there's no
+// room or the claim is gone; throws when a path is already taken.
+const CLAIM = "json_extract(data, '$.status') = 'issuing' AND COALESCE(json_extract(data, '$.claimedAt'), json_extract(data, '$.at')) = ?";
+export async function putDocsWithin(docs, limits, order = null) {
   const now = new Date().toISOString(), args = [], checks = [];
-  const count = "(SELECT COUNT(*) FROM kv WHERE substr(path, 1, ?) = ?)";
+  const count = `(SELECT COUNT(*) FROM kv WHERE ${UNDER})`;
   for (const d of docs) args.push(d.path, JSON.stringify(d.data), now, now);
   for (const l of limits) {
     // CAST: numbers arrive as decimals, and this division has to be a whole one.
     checks.push(`(MAX(0, ${count} - ${count}) + CAST(? AS INTEGER) - 1) / CAST(? AS INTEGER) + ? <= ?`);
     args.push(...prefixArgs(l.made), ...prefixArgs(l.gone), l.per, l.per, l.add, l.max);
   }
+  if (order) { checks.push(`EXISTS (SELECT 1 FROM kv WHERE path = ? AND ${CLAIM})`); args.push(order.path, order.claim); }
   const r = await (await sql()).execute({ sql: `INSERT INTO kv (path, data, created_at, updated_at)
     SELECT * FROM (VALUES ${docs.map(() => "(?, ?, ?, ?)").join(", ")}) WHERE ${checks.join(" AND ") || "1"}`, args });
+  return r.rowsAffected > 0;
+}
+// Takes over an order that was left half-way, if its claim is still the one we saw. Only one caller can: the others get false.
+export async function claimOrder(path, seen, at) {
+  const r = await (await sql()).execute({ sql: `UPDATE kv SET data = json_set(data, '$.claimedAt', ?), updated_at = ? WHERE path = ? AND ${CLAIM}`, args: [at, at, path, seen] });
+  return r.rowsAffected > 0;
+}
+// Notes something on a document that exists, leaving the rest of it as it is. False when it isn't there.
+export async function setInDoc(path, key, value) {
+  const r = await (await sql()).execute({ sql: "UPDATE kv SET data = json_set(data, ?, json(?)), updated_at = ? WHERE path = ?", args: ["$." + key, JSON.stringify(value), new Date().toISOString(), path] });
   return r.rowsAffected > 0;
 }
 // Saves a document once, and only while another path doesn't exist, in one statement. False when either is there already.
@@ -319,10 +350,10 @@ export async function delDoc(path) {
 }
 // [{ pathname, uploadedAt }] under a prefix, or with data too ([{ pathname, uploadedAt, data }]).
 export async function listDocs(prefix, withData = false) {
-  const r = await (await sql()).execute({ sql: `SELECT path, created_at${withData ? ", data" : ""} FROM kv WHERE substr(path, 1, ?) = ? ORDER BY path`, args: prefixArgs(prefix) });
+  const r = await (await sql()).execute({ sql: `SELECT path, created_at${withData ? ", data" : ""} FROM kv WHERE ${UNDER} ORDER BY path`, args: prefixArgs(prefix) });
   return r.rows.map(x => ({ pathname: String(x.path), uploadedAt: String(x.created_at), ...(withData ? { data: JSON.parse(String(x.data)) } : {}) }));
 }
 export async function countDocs(prefix) {
-  const r = await (await sql()).execute({ sql: "SELECT COUNT(*) AS n FROM kv WHERE substr(path, 1, ?) = ?", args: prefixArgs(prefix) });
+  const r = await (await sql()).execute({ sql: `SELECT COUNT(*) AS n FROM kv WHERE ${UNDER}`, args: prefixArgs(prefix) });
   return Number(r.rows[0].n);
 }

@@ -164,6 +164,7 @@
         <label for="s-name">Your name</label><input id="s-name" autocomplete="name" required maxlength="60">
         <label for="s-email">Email (you log in with this)</label><input id="s-email" type="email" autocomplete="username" required maxlength="120">
         <label for="s-pass">Password (10 or more characters)</label><input id="s-pass" type="password" autocomplete="new-password" required minlength="10" maxlength="200">
+        <label for="s-code">Setup code (SETUP_CODE in Vercel)</label><input id="s-code" type="password" autocomplete="off" required maxlength="200">
         <button type="submit" id="s-go">Create admin login</button>
         <p class="msg" id="s-msg" role="alert"></p>
       </form>
@@ -323,20 +324,21 @@
   $("setupform").addEventListener("submit", async e => {
     e.preventDefault(); const m = $("s-msg"); m.className = "msg"; m.textContent = "";
     $("s-go").disabled = true;
-    const { r, d } = await call("POST", { action: "setup", name: $("s-name").value, email: $("s-email").value, password: $("s-pass").value });
+    const { r, d } = await call("POST", { action: "setup", name: $("s-name").value, email: $("s-email").value, password: $("s-pass").value, code: $("s-code").value });
     $("s-go").disabled = false;
     if (!r.ok) {
       m.className = "msg err"; m.textContent = d.error || "Couldn't create the login.";
       if (r.status === 409) showOut();
       return;
     }
-    $("s-pass").value = "";
+    $("s-pass").value = ""; $("s-code").value = "";
     showIn(d.user);
   });
   $("logout").onclick = async () => {
-    $("logout").disabled = true;
-    await call("POST", { action: "logout" });
-    $("logout").disabled = false; showOut();
+    $("logout").disabled = true; $("logout").textContent = "Log out";
+    const { r } = await call("POST", { action: "logout" });
+    $("logout").disabled = false;
+    if (r.ok) showOut(); else { $("logout").textContent = "Not logged out. Try again"; }
   };
   $("pw").addEventListener("submit", async e => {
     e.preventDefault(); const m = $("p-msg"); m.className = "msg"; m.textContent = "";

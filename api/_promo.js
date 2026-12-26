@@ -46,6 +46,16 @@ export async function promoForPayment(code, paidAt) {
   const c = tidyPromo(code), p = c && (await load()).find(x => x.code === c);
   return p && !(await whyNot(p, paidAt - GRACE_MS) && await whyNot(p, paidAt)) ? p : null;
 }
+// What to save together with an order's tickets to count its use of a code, and the most uses allowed.
+// A limited code lets in a few extra (1 to 5): people who were already paying when the last use went.
+const EXTRA = max => Math.min(5, Math.max(1, Math.ceil(max / 10)));
+export async function promoUse(code, ref) {
+  const p = (await load()).find(x => x.code === code), under = USES + code + "/";
+  return { doc: { path: under + ref + ".json", data: { at: new Date().toISOString() } },
+    limit: p && p.max ? { made: under, gone: "act1/none/", per: 1, add: 1, max: p.max + EXTRA(p.max) } : null };
+}
+// True when a code has no uses left, not even the few extra.
+export async function promoFull(use) { return !!use.limit && await countDocs(use.limit.made) >= use.limit.max; }
 // Notes that an order used a code. Saving it twice counts once.
 export const usePromo = (code, ref) => putDoc(USES + code + "/" + ref + ".json", { at: new Date().toISOString() }, true);
 
