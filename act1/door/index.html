@@ -161,7 +161,7 @@
   $("refresh").onclick = loadStats;
   $("out").onclick = () => {
     stopScan();
-    fetch("/api/account", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "logout" }) }).catch(() => {}).then(() => lock("Logged out."));
+    api("/api/account", { method: "POST", body: JSON.stringify({ action: "logout" }) }).then(({ r }) => r.ok ? lock("Logged out.") : show("warn", "STILL LOGGED IN", ["No connection, so you weren't logged out. Try again."]));
   };
 
   // ---------- QR scanner ----------

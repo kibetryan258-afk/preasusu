@@ -17,10 +17,10 @@
 //   site/settings.json               the main site's words, countdown and ticket sales open/closed (see _site.js)
 // Tickets used to live in Vercel Blob; that store was suspended, so nothing could be saved after a payment.
 import crypto from "node:crypto";
-import { currentUser, getDoc, putDoc, delDoc, listDocs, countDocs, putDocsWithin, putDocUnless } from "./_db.js";
+import { currentUser, getDoc, putDoc, delDoc, listDocs, countDocs, putDocsWithin, putDocUnless, claimOrder, sql, take } from "./_db.js";
 import { mailConfigured, sendTickets } from "./_mail.js";
-import { loadSite, venueOf } from "./_site.js";
-import { tidyPromo, checkPromo, promoForPayment, promoPrice, usePromo } from "./_promo.js";
+import { loadSite, venueOf, salesClosed } from "./_site.js";
+import { GRACE_MS, tidyPromo, checkPromo, promoForPayment, promoPrice, promoUse, promoFull, usePromo } from "./_promo.js";
 
 // Starting values. Staff change prices, numbers on sale and dates on the admin page (act1/settings.json).
 export const TIERS = {
@@ -64,8 +64,8 @@ export const tierOfCode = (code, cfg) => {
 export const listAll = (prefix, withData = false) => listDocs(prefix, withData);
 const countPrefix = prefix => countDocs(prefix);
 export const remove = p => delDoc(p);
-// Marks a ticket used at the door. False when it was already used, or was cancelled or transferred a moment ago.
-export const claimEntry = (tier, code, at) => putDocUnless(`act1/used/${code}.json`, { at }, `act1/void/${tier}/${code}.json`);
+// Marks a ticket used at the door (and by whose login). False when it was already used, or was cancelled or transferred a moment ago.
+export const claimEntry = (tier, code, at, by) => putDocUnless(`act1/used/${code}.json`, { at, ...(by ? { by } : {}) }, `act1/void/${tier}/${code}.json`);
 
 // Who is asking (a staff login), with what they may do ({ perms }), or null. There is no master key:
 // everyone logs in at /staff/. Logins only count on GETs and JSON posts, so a form on another site can't use them.
@@ -315,6 +315,7 @@ export const mpesaPhone = p => "+254" + String(p || "").replace(/[^\d]/g, "").re
 export async function chargeMpesa(o) {
   const secret = secretKey();
   if (!secret) return { status: 503, body: { error: "M-Pesa isn't set up. Pay by card instead.", card: true } };
+  if ((await loadSite()).ticketsClosed) return { status: 409, body: { error: "Ticket sales are closed right now." } };
   const cfg = await loadSettings();
   const s = await stats(cfg);
   let promo = null;
@@ -421,7 +422,8 @@ export function priceIn(rec, tier, cfg) {
   return Math.round(its.reduce((a, i) => a + each(i) * (Number(i.qty) || 0), 0) / n);
 }
 
-const sameEmail = (a, b) => String(a || "").trim().toLowerCase() === String(b || "").trim().toLowerCase();
+// No email never matches, so a guest order without one can't be opened with just its reference.
+const sameEmail = (a, b) => { const x = String(a || "").trim().toLowerCase(); return !!x && x === String(b || "").trim().toLowerCase(); };
 // The order's current email, or the one it was paid with if staff changed it since.
 const emailOk = (rec, email) => sameEmail(rec.email, email) || (!!rec.payEmail && sameEmail(rec.payEmail, email));
 
@@ -435,7 +437,7 @@ export async function issue(o, { paid = null, testMode = true } = {}) {
   const cfg = await loadSettings();
   const want = o.items && o.items.length ? o.items : [{ tier: o.tier, qty: o.qty }];
   if (want.some(i => !cfg.tiers[i.tier])) return { status: 400, body: { error: "That ticket type no longer exists." } };
-  const refPath = `act1/refs/${o.ref}.json`;
+  const refPath = `act1/refs/${o.ref}.json`, BUSY = { status: 503, body: { error: "Finishing your tickets…" } };
   const answer = full => {
     const rec = { ...full, tickets: (full.tickets || []).filter(c => !passedOn(full, c)) };
     const its = itemsOf(rec), types = {};
@@ -446,7 +448,8 @@ export async function issue(o, { paid = null, testMode = true } = {}) {
   // Makes the tickets, emails them and answers; or, when someone else took the last places first, says so.
   const complete = async rec => {
     const done = await finishOrder(o.ref, rec, cfg);
-    if (!done) return refuse(o.ref, rec, "the last tickets just went to someone else");
+    if (done.busy) return BUSY;
+    if (done.why) return refuse(o.ref, rec, done.why);
     return answer(await luckyCheck(o.ref, await mailOrder(o.ref, done, cfg), cfg));
   };
 
@@ -454,8 +457,12 @@ export async function issue(o, { paid = null, testMode = true } = {}) {
   if (prev) {
     if (prev.status === "done" && emailOk(prev, o.email)) return answer(prev);
     // A claim left half-way (the function stopped mid-order) is finished here instead of blocking the buyer for good.
-    if (prev.status === "issuing" && Date.now() - Date.parse(prev.at) > STUCK_MS && emailOk(prev, o.email)) return complete(prev);
-    if (prev.status === "issuing") return { status: 503, body: { error: "Finishing your tickets…" } };
+    // Only one caller can take it over, and whoever had it before can't add tickets after that.
+    if (prev.status === "issuing") {
+      const seen = prev.claimedAt || prev.at, now = new Date().toISOString();
+      if (!(Date.now() - Date.parse(seen) > STUCK_MS) || !emailOk(prev, o.email) || !(await claimOrder(refPath, seen, now))) return BUSY;
+      return complete({ ...prev, claimedAt: now });
+    }
     if (prev.status === "problem") return { status: 409, body: { error: prev.message } };
     return { status: 409, body: { error: "This payment has already been used." } };
   }
@@ -475,6 +482,8 @@ export async function issue(o, { paid = null, testMode = true } = {}) {
   const at = new Date().toISOString();
   // The price, less the promo code if it worked when they paid. The discounted price is what the order keeps.
   const paidAt = Date.parse((tx && (tx.paid_at || tx.paidAt)) || "") || Date.now();
+  // The page can ask again with another promo code for the same payment, so the tries are counted.
+  if (o.promo && !paid && verified && !(await take("promoref:" + o.ref, 10, 3600e3))) return { status: 429, body: { error: `Too many tries. Email noctranbo@gmail.com with reference ${o.ref}.` } };
   const promo = o.promo ? await promoForPayment(o.promo, paidAt) : null;
   const items = want.map(i => { const T = cfg.tiers[i.tier]; return { tier: i.tier, qty: i.qty, each: promoPrice(T.price, T.people, promo), ...((T.people || 1) > 1 ? { people: T.people } : {}) }; });
   const total = items.reduce((a, i) => a + i.each * i.qty, 0), qty = items.reduce((a, i) => a + i.qty, 0);
@@ -493,12 +502,13 @@ export async function issue(o, { paid = null, testMode = true } = {}) {
 
   // Claim the payment reference first, so the same payment can't make tickets twice.
   try { await save(refPath, { status: "issuing", ...base }); }
-  catch { return { status: 503, body: { error: "Finishing your tickets…" } }; }
+  catch { return BUSY; }
 
   const s = await stats(cfg);
   const room = Math.max(0, s.total - s.totalSold);
-  let why = "";
-  for (const i of items) {
+  // Someone who was already paying when sales closed still gets their tickets.
+  let why = salesClosed(await loadSite(), paidAt, GRACE_MS) ? "ticket sales had closed when you paid" : "";
+  if (!why) for (const i of items) {
     const st = s.tiers.find(x => x.id === i.tier), nm = cfg.tiers[i.tier].name;
     if (!st.open) { why = `${nm} isn't on sale right now`; break; }
     if (st.left < i.qty) { why = `${nm} doesn't have ${i.qty} ticket${i.qty > 1 ? "s" : ""} left`; break; }
@@ -585,15 +595,19 @@ async function luckyCheck(ref, rec, cfg) {
 
 const STUCK_MS = 90e3;
 // Makes the tickets an order still lacks (all of them, or the rest after a stop half-way) and marks it done.
-// Returns null, with no tickets made, when there's no longer room for the whole order.
+// With no tickets made: { why } when there's no longer room for the whole order or its promo code is used up,
+// or { busy } when someone else took the order over in the meantime.
 async function finishOrder(ref, rec, cfg) {
   const parts = [];
   for (const it of itemsOf(rec)) {
     const need = it.qty * (Number(it.people) || 1);
     parts.push({ it, need, made: (await listAll(`act1/tickets/${it.tier}/`, true)).filter(b => b.data && b.data.ref === ref).map(b => b.data.code).slice(0, need) });
   }
-  // Places are taken in one go. An order that already has some of its tickets keeps its place.
-  const limits = parts.some(p => p.made.length) ? [] : [
+  // Places, and the use of a limited promo code, are taken in one go. An order that already has some of its tickets keeps its place.
+  const started = parts.some(p => p.made.length), use = rec.promo && !rec.test ? await promoUse(rec.promo, ref) : null;
+  const order = { path: `act1/refs/${ref}.json`, claim: rec.claimedAt || rec.at };
+  const limits = started ? [] : [
+    ...(use && use.limit ? [use.limit] : []),
     ...parts.map(({ it }) => ({ made: `act1/tickets/${it.tier}/`, gone: `act1/void/${it.tier}/`, per: cfg.tiers[it.tier].people || 1, add: it.qty, max: cfg.tiers[it.tier].cap })),
     { made: "act1/tickets/", gone: "act1/void/", per: 1, add: parts.reduce((n, p) => n + p.need, 0), max: cfg.total },
   ];
@@ -609,14 +623,40 @@ async function finishOrder(ref, rec, cfg) {
       }
       return all;
     });
+    if (use && !started) docs.push(use.doc);
     try {
-      if (docs.length && !(await putDocsWithin(docs, limits))) return null;
+      if (docs.length && !(await putDocsWithin(docs, limits, order))) {
+        const now = await readJson(order.path);
+        if (!now || now.status !== "issuing" || (now.claimedAt || now.at) !== order.claim) return { busy: true };
+        return { why: use && await promoFull(use) ? `the promo code ${rec.promo} was used up just before you paid` : "the last tickets just went to someone else" };
+      }
     } catch (e) { if (tries >= 4) throw e; continue; } // a code was already taken: try with new ones
-    if (rec.promo && !rec.test) await usePromo(rec.promo, ref).catch(e => console.error("promo use not counted:", ref, String((e && e.message) || e).slice(0, 160)));
-    const done = { ...rec, status: "done", tickets: codes.flat() };
+    if (use && started) await usePromo(rec.promo, ref).catch(e => console.error("promo use not counted:", ref, String((e && e.message) || e).slice(0, 160)));
+    const { claimedAt, ...kept } = rec, done = { ...kept, status: "done", tickets: codes.flat() };
     await save(`act1/refs/${ref}.json`, done, true);
     return done;
   }
+}
+
+// Replaces one ticket with a new one on the same order: cancels the old code, saves the new ticket and adds it to the
+// order, all or nothing. The order is changed in place, so two of its tickets can change at the same moment.
+// Returns "ok", "gone" (the old one was already cancelled) or "used" (it got someone in at the same moment).
+export async function swapTicket({ ref, old, tier, next, nextTier, ticket, voided, holder }) {
+  const put = "INSERT INTO kv (path, data, created_at, updated_at) VALUES (?, ?, ?, ?)", at = voided.at;
+  const oldVoid = `act1/void/${tier}/${old}.json`;
+  try {
+    await (await sql()).batch([
+      { sql: put, args: [oldVoid, JSON.stringify(voided), at, at] },
+      { sql: put, args: [`act1/tickets/${nextTier}/${next}.json`, JSON.stringify(ticket), at, at] },
+      { sql: `UPDATE kv SET data = json_set(data, '$.tickets[#]', ?${holder ? `, '$.holders."${next}"', json(?)` : ""}), updated_at = ? WHERE path = ?`, args: [next, ...(holder ? [JSON.stringify(holder)] : []), at, `act1/refs/${ref}.json`] },
+    ], "write");
+  } catch (e) {
+    if (await readJson(oldVoid)) return "gone"; // pressed twice
+    throw e;
+  }
+  if (!(await readJson(`act1/used/${old}.json`))) return "ok";
+  await save(`act1/void/${nextTier}/${next}.json`, { at, reason: "The first ticket was used at the door" }, true);
+  return "used";
 }
 
 // Finds the tickets of a payment, for a buyer who lost them (needs the email used to pay).

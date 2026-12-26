@@ -31,13 +31,20 @@ describe("try limits hold when tries arrive at the same moment", () => {
     await giveBack("k"); await giveBack("k");
     assert.equal((await many(9, () => take("k", 5, HOUR))).filter(Boolean).length, 5);
   });
-  test("staff passwords: 8 guesses, even from many connections", async () => {
+  test("staff passwords: 8 guesses from one connection, without locking the owner out", async () => {
     await staff("Owner", ALL_PERMS, "correct horse");
-    const rs = await many(40, i => login("owner@example.com", "wrong" + i, i));
+    const rs = await many(28, i => login("owner@example.com", "wrong" + i, 1));
     assert.equal(count(rs, 401), 8);
-    assert.equal(count(rs, 429), 32);
+    assert.equal(count(rs, 429), 20);
+    assert.equal((await login("owner@example.com", "correct horse", 2)).status, 200);
     wait(16 * MINUTE);
-    assert.equal((await login("owner@example.com", "correct horse")).status, 200);
+    assert.equal((await login("owner@example.com", "correct horse", 1)).status, 200);
+  });
+  test("staff passwords: 100 guesses from everywhere together", async () => {
+    await staff("Owner", ALL_PERMS, "correct horse");
+    const rs = await many(120, i => login("owner@example.com", "wrong" + i, i));
+    assert.equal(count(rs, 401), 100);
+    assert.equal(count(rs, 429), 20);
   });
   test("right passwords don't use up a shared connection's tries", async () => {
     await staff("Owner", ALL_PERMS, "correct horse");
@@ -60,7 +67,7 @@ describe("try limits hold when tries arrive at the same moment", () => {
     await many(30, i => post(tickets, { action: "mpesa", items: [{ tier: "early", qty: 1 }], name: "Amina", email: "a@example.com", phone: "0712345678", ref: "ACT1-BURST-" + String(i).padStart(6, "0") }, from(i)));
     assert.equal(charges.length, 4);
   });
-  test("lost tickets and forgotten passwords: 3 emails each", async () => {
+  test("lost tickets: 3 emails; forgotten passwords: 3 from one connection, 10 from all", async () => {
     const raw = JSON.stringify({ event: "charge.success", data: payment() });
     await post(webhook, raw, signed(raw));
     await staff("Owner", ALL_PERMS, "correct horse");
@@ -68,8 +75,10 @@ describe("try limits hold when tries arrive at the same moment", () => {
     await many(30, i => post(tickets, { action: "recover", email: "amina@example.com" }, from(i)));
     assert.equal(emails.length, 3);
     emails.length = 0;
-    await many(30, i => post(account, { action: "forgot", email: "owner@example.com" }, from(i)));
+    await many(9, () => post(account, { action: "forgot", email: "owner@example.com" }, from(1)));
     assert.equal(emails.length, 3);
+    await many(30, i => post(account, { action: "forgot", email: "owner@example.com" }, from(i + 2)));
+    assert.equal(emails.length, 10);
   });
   test("right promo codes don't count as wrong ones", async () => {
     await putDoc("act1/promos.json", { list: [] }, true);

@@ -164,6 +164,8 @@ export async function saveSite(b, by) {
   if (!next.headline || next.headline.length < 2) return { error: "The headline needs at least 2 letters." };
   if (!next.eventName) return { error: "The event needs a name." };
   for (const [k] of SWITCHES) if (b[k] !== undefined) next[k] = !!b[k];
+  // When sales closed, so people who were already paying still get their tickets (see salesClosed).
+  next.ticketsClosedAt = !next.ticketsClosed ? "" : cur.ticketsClosed ? closedSince(cur) : new Date().toISOString();
   if (b.venueShow !== undefined) {
     if (!VENUE_SHOW.includes(b.venueShow)) return { error: "Choose who can see the venue." };
     next.venueShow = b.venueShow;
@@ -174,6 +176,10 @@ export async function saveSite(b, by) {
   await putDoc(PATH, next, true);
   return { site: next };
 }
+
+const closedSince = s => s.ticketsClosedAt || s.updatedAt || "";
+// Whether ticket sales were closed at a moment (ms). Until slack ms after closing it still counts as open.
+export const salesClosed = (s, at, slack) => !!s.ticketsClosed && !(at < Date.parse(closedSince(s)) + slack);
 
 // The venue for someone who may see it ("holders": people with tickets, "everyone": anyone), or null.
 export function venueOf(s, who) {

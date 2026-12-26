@@ -24,7 +24,7 @@ describe("a good ticket", () => {
     assert.equal(r.status, 200);
     assert.equal(r.body.ok, true);
     assert.equal(r.body.name, "Amina Otieno");
-    assert.deepEqual(await getDoc(USED), { at });
+    assert.deepEqual(await getDoc(USED), { at, by: "Door Staff" });
   });
   test("works typed in small letters with spaces around it", async () => {
     assert.equal((await scan("  eb-abcd-2345 ")).body.ok, true);
@@ -45,7 +45,7 @@ describe("a ticket scanned twice", () => {
     assert.equal(r.body.ok, false);
     assert.equal(r.body.already, true);
     assert.equal(r.body.usedAt, at);
-    assert.deepEqual(await getDoc(USED), { at });
+    assert.deepEqual(await getDoc(USED), { at, by: "Door Staff" });
   });
   test("by several scanners at the same moment lets one person in", async () => {
     const all = await Promise.all([scan(), scan(), scan(), scan()]);
