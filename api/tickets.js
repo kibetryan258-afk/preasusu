@@ -1,9 +1,9 @@
 // NOCTRA Act 1 tickets (17 April 2027): the page's API. Logic lives in _act1.js.
 // Prices and caps live on the server; the browser never decides what a ticket costs.
 import { loadSite, venueOf, fillPrice, fromPrice } from "./_site.js";
-import { marketerPage, marketerName } from "./_market.js";
+import { marketerPage, marketerName, organizerPage, eventInfo } from "./_market.js";
 import { MAX_QTY, json, readJson, tierOfCode, isCrewCode, readCrew, crewScan, claimEntry, stats, loadSettings, countUsed, paymentsMode, checkOrder, issue, findByRef, resendByEmail, staffOf, can, chargeMpesa, payStatus } from "./_act1.js";
-import { take, giveBack, dbConfigured, evenTime } from "./_db.js";
+import { take, giveBack, dbConfigured, evenTime, currentLogin, ORGANIZER } from "./_db.js";
 import { mailConfigured } from "./_mail.js";
 import { addNotify, addNews } from "./_notify.js";
 import { checkPromo, promoLabel, promoPrice } from "./_promo.js";
@@ -48,6 +48,13 @@ export async function GET(req) {
     if (u.searchParams.has("mk")) {
       const d = await marketerPage(u.searchParams.get("mk"));
       return d ? json(d) : json({ error: "This link isn't on our list. Ask NOCTRA for your link." }, 404);
+    }
+    // ?organizer: the logged-in organizer's own sales, and the event's details
+    if (u.searchParams.has("organizer")) {
+      const me = await currentLogin(req);
+      if (!me || me.role !== ORGANIZER) return json({ error: "Please log in." }, 401);
+      const d = await organizerPage(me.id);
+      return d ? json({ ...d, event: await eventInfo() }) : json({ error: "Your organizer page isn't there any more. Ask NOCTRA about it." }, 404);
     }
     if (u.searchParams.has("by")) return json({ name: await marketerName(u.searchParams.get("by")) });
     // ?venue&code=…: the venue for someone holding a real ticket (when staff share it with ticket holders)

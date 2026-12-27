@@ -10,10 +10,10 @@
 import crypto from "node:crypto";
 import { MAX_QTY, json, readJson, save, remove, listAll, stats, paymentsMode, tierOfCode, newCode, swapTicket, staffOf, loadSettings, saveSettings, addType, deleteType, isCrewCode, readCrew, saveCrew, mailOrder, isAdminRole, can, itemsOf, itemsLabel, priceIn, tierLabel } from "./_act1.js";
 import { loadLineup, saveLineup, saveImage, readImage, listGuesses, guessCounts, pickWinner, setWinner } from "./_lineup.js";
-import { mailConfigured, mailProviders, sendCrew, sendTest, sendStaffLink, sendTickets, SITE } from "./_mail.js";
-import { take, addLog, listLog, dbConfigured, PERMS, ALL_PERMS, cleanPerms, listStaff, getStaff, addStaff, setPerms, setDisabled, setPassword, removeStaff, newToken, INVITED, permsOf, listRequests, getRequest, deleteRequest } from "./_db.js";
+import { mailConfigured, mailProviders, sendCrew, sendTest, sendStaffLink, sendOrganizerWelcome, sendTickets, SITE } from "./_mail.js";
+import { addOrganizerLogin, organizerLogins, renameOrganizer, moveOrganizer, take, addLog, listLog, dbConfigured, PERMS, ALL_PERMS, cleanPerms, listStaff, getStaff, addStaff, setPerms, setDisabled, setPassword, removeStaff, newToken, INVITED, permsOf, listRequests, getRequest, deleteRequest } from "./_db.js";
 import { loadSite, saveSite, savePoster, venueOf } from "./_site.js";
-import { loadMarketers, marketerAction, marketerStats } from "./_market.js";
+import { loadMarketers, marketerAction, marketerStats, findOrganizer, linkOrganizer, saveWelcome, eventInfo } from "./_market.js";
 import { promoList, promoAction } from "./_promo.js";
 import { checkDatabase } from "./_check.js";
 import { listNotify, sendNotify, listNews, waitingCounts } from "./_notify.js";
@@ -44,6 +44,7 @@ const NEEDS = {
   promo_add: "settings", promo_on: "settings", promo_off: "settings", promo_delete: "settings",
   mk_add: "settings", mk_edit: "settings", mk_remove: "settings", mk_reward: "settings", mk_newkey: "settings",
   org_add: "staff", org_edit: "staff", org_remove: "staff", org_newkey: "staff",
+  org_login: "staff", org_invite: "staff", org_login_off: "staff", org_login_on: "staff", org_welcome: "staff",
   lineup_save: "site", lineup_img: "site", lineup_guesses: "site", lineup_draw: "site", lineup_clear: "site",
 };
 
@@ -125,8 +126,8 @@ async function marketersView(me) {
   const mk = can(me, "settings"), org = isAdmin(me);
   if (!mk) return { marketers: null, organizers: null };
   try {
-    const m = await loadMarketers(), rows = await marketerStats(m);
-    return { marketers: { reward: m.reward, list: rows.filter(x => !x.org) }, organizers: org ? { list: rows.filter(x => x.org) } : null };
+    const m = await loadMarketers(), rows = await marketerStats(m), logins = org ? await organizerLogins() : null;
+    return { marketers: { reward: m.reward, list: rows.filter(x => !x.org) }, organizers: org ? { welcome: m.welcome, list: rows.filter(x => x.org).map(x => ({ ...x, login: logins.get(x.uid) || null })) } : null };
   } catch (e) { console.error("marketers failed:", e && e.code, String((e && e.message) || e).slice(0, 200)); return { marketers: { reward: "", list: [], error: true }, organizers: org ? { list: [], error: true } : null }; }
 }
 
@@ -181,7 +182,8 @@ async function act(b, me) {
       const r = await promoAction(b);
       return r.error ? json(r, 400) : json({ ...r, promos: await promosView() });
     }
-    if (/^(mk|org)_/.test(String(b.action || ""))) {
+    if (String(b.action || "").startsWith("org_")) return json(...await organizerAction(b, me));
+    if (String(b.action || "").startsWith("mk_")) {
       const r = await marketerAction(b);
       if (r.error) return json({ error: r.error }, 400);
       return json({ ok: true, code: r.code, ...(await marketersView(me)) });
@@ -512,6 +514,62 @@ async function crewAdd(b) {
     codes.push(code);
   }
   return [{ ok: true, codes, name, role, email }, 200];
+}
+
+// ---------- organizers (admins only, checked in POST) ----------
+// org_add { name, email } makes the organizer and their login, and emails the welcome. org_login { code, email } gives one
+// a login or moves it to another email. org_invite sends the welcome again. The rest is in _market.js.
+async function organizerAction(b, me) {
+  const done = async (extra = {}) => [{ ok: true, ...extra, ...(await marketersView(me)) }, 200];
+  const email = clean(b.email, 120).toLowerCase();
+  const TAKEN = [{ error: "Someone already logs in with that email. Use a different one." }, 409];
+  const unique = err => { if (/UNIQUE/i.test(String(err && err.message))) return TAKEN; throw err; };
+  if (b.action === "org_welcome") { await saveWelcome(b.text); return done(); }
+  if (b.action === "org_add") {
+    const name = clean(b.name, 60);
+    if (name.length < 2) return [{ error: "Type the organizer's name." }, 400];
+    if (!emailOk(email)) return [{ error: "Type the organizer's email. They log in with it." }, 400];
+    let uid;
+    try { uid = await addOrganizerLogin({ name, email }); } catch (err) { return unique(err); }
+    let r;
+    try { r = await marketerAction({ action: "org_add", name, email, uid }); } catch (err) { await removeStaff(uid); throw err; }
+    if (r.error) { await removeStaff(uid); return [{ error: r.error }, 400]; }
+    return done({ code: r.code, sent: await organizerWelcome(await findOrganizer(r.code), me) });
+  }
+  const rec = await findOrganizer(b.code);
+  if (!rec) return [{ error: "That organizer isn't on the list." }, 400];
+  if (b.action === "org_login") {
+    if (!emailOk(email)) return [{ error: "Type a valid email." }, 400];
+    let uid = rec.uid;
+    try { if (uid) await moveOrganizer(uid, email); else uid = await addOrganizerLogin({ name: rec.name, email }); } catch (err) { return unique(err); }
+    try { await linkOrganizer(rec.code, uid, email); } catch (err) { if (!rec.uid) await removeStaff(uid); throw err; }
+    return done({ sent: await organizerWelcome({ ...rec, uid, email }, me) });
+  }
+  if (["org_invite", "org_login_off", "org_login_on"].includes(b.action)) {
+    const login = rec.uid && (await organizerLogins()).get(rec.uid);
+    if (!login) return [{ error: "They have no login yet. Add their email first." }, 400];
+    if (b.action !== "org_invite") { await setDisabled(rec.uid, b.action === "org_login_off"); return done(); }
+    if (login.off) return [{ error: "Their login is switched off. Switch it on first." }, 409];
+    return done({ sent: await organizerWelcome(rec, me) });
+  }
+  const r = await marketerAction({ action: b.action, code: b.code, name: b.name, note: b.note, off: b.off });
+  if (r.error) return [{ error: r.error }, 400];
+  if (rec.uid && b.action === "org_remove") await removeStaff(rec.uid);
+  if (rec.uid && b.action === "org_edit" && b.name !== undefined) await renameOrganizer(rec.uid, clean(b.name, 60));
+  return done();
+}
+// Emails the welcome. Until they have a password it carries a one-time link to pick one, also returned for WhatsApp.
+async function organizerWelcome(rec, me) {
+  const login = (await organizerLogins()).get(rec.uid), fresh = login.invited;
+  const link = `${SITE()}/organizer/` + (fresh ? "?link=" + await newToken(rec.uid, "invite", 7 * 864e5, me.id) : "");
+  let emailed = false, mailError = "";
+  if (mailConfigured()) {
+    try {
+      const r = await sendOrganizerWelcome({ to: login.email, name: rec.name, message: (await loadMarketers()).welcome, link, fresh, sale: `${SITE()}/act1/?m=${rec.code}`, ev: await eventInfo() });
+      emailed = !!r.sent; mailError = (r.errors || []).join(" · ");
+    } catch (e) { console.error("organizer welcome failed:", String((e && e.message) || e).slice(0, 160)); }
+  }
+  return { link, kind: fresh ? "orginvite" : "orginfo", emailed, mailError, to: login.email, name: rec.name };
 }
 
 // ---------- staff logins ----------

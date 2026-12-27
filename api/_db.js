@@ -3,7 +3,8 @@
 // TURSO_DATABASE_URL / TURSO_AUTH_TOKEN (the noctranbo database); the Vercel integration's NOCTRA_TURSO_* are a fallback.
 // There is no public sign-up: an admin adds staff on the admin page.
 // Tables:
-//   users        one row per staff member (email + scrypt password hash, role admin|door|staff, perms)
+//   users        one row per staff member (email + scrypt password hash, role admin|door|staff, perms).
+//                Organizers log in from here too, with role "organizer": they are not staff, and currentUser never returns them.
 //   sessions     logged-in browsers; only a SHA-256 of the cookie token is stored
 //   attempts     counters that slow down password guessing
 //   requests     "Ask to join" requests from /staff/, waiting for someone with Staff logins access to approve or decline
@@ -125,16 +126,23 @@ export function permsOf(role, perms) {
 // The role stored with a set of permissions, so older pages keep working.
 export const roleFor = perms => perms.length === ALL_PERMS.length ? "admin" : perms.length === 1 && perms[0] === "door" ? "door" : "staff";
 export const cleanPerms = list => ALL_PERMS.filter(p => Array.isArray(list) && list.includes(p));
-// The logged-in staff member for this request, or null. Switched-off staff and rows with no role don't count.
+// Organizers (Admin > Organizers): a login that only opens their own sales page at /organizer/.
+export const ORGANIZER = "organizer";
+export const mayLogIn = (role, perms) => role === ORGANIZER || (ROLES.includes(role) && permsOf(role, perms).length > 0);
+// The logged-in staff member for this request, or null. Organizers, switched-off staff and rows with no role don't count.
 export async function currentUser(req) {
+  const u = await currentLogin(req);
+  return u && u.role !== ORGANIZER ? u : null;
+}
+// Whoever is logged in, staff or organizer. Only for things every login may do; anything for staff uses currentUser.
+export async function currentLogin(req) {
   const token = cookieOf(req);
   if (!token || !dbConfigured()) return null;
   const c = await sql();
   const r = await c.execute({ sql: "SELECT u.id, u.email, u.name, u.created_at, u.role, u.perms FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ? AND u.disabled_at IS NULL", args: [sha(token), Date.now()] });
   const u = r.rows[0];
-  if (!u || !ROLES.includes(String(u.role))) return null;
-  const perms = permsOf(String(u.role), u.perms);
-  if (!perms.length) return null;
+  if (!u || !mayLogIn(String(u.role), u.perms)) return null;
+  const perms = u.role === ORGANIZER ? [] : permsOf(String(u.role), u.perms);
   return { id: String(u.id), email: String(u.email), name: String(u.name), createdAt: String(u.created_at), role: String(u.role), perms };
 }
 export async function endSession(req) {
@@ -164,11 +172,11 @@ export const evenTime = async (work, ms = 1500) => (await Promise.all([work, new
 
 // ---------- staff list (managed on the admin page) ----------
 export async function listStaff() {
-  const r = await (await sql()).execute("SELECT id, email, name, role, perms, created_at, disabled_at, pass = 'invited' AS invited, (SELECT MAX(created_at) FROM sessions WHERE user_id = users.id) AS last_login FROM users WHERE role IS NOT NULL ORDER BY created_at");
+  const r = await (await sql()).execute("SELECT id, email, name, role, perms, created_at, disabled_at, pass = 'invited' AS invited, (SELECT MAX(created_at) FROM sessions WHERE user_id = users.id) AS last_login FROM users WHERE role IS NOT NULL AND role != 'organizer' ORDER BY created_at");
   return r.rows.map(u => ({ id: String(u.id), email: String(u.email), name: String(u.name), role: String(u.role), perms: permsOf(String(u.role), u.perms), createdAt: String(u.created_at), disabledAt: u.disabled_at ? String(u.disabled_at) : null, lastLogin: u.last_login ? String(u.last_login) : null, invited: !!Number(u.invited) }));
 }
 export async function getStaff(id) {
-  const r = await (await sql()).execute({ sql: "SELECT id, email, name, role, perms, disabled_at, pass FROM users WHERE id = ? AND role IS NOT NULL", args: [String(id || "")] });
+  const r = await (await sql()).execute({ sql: "SELECT id, email, name, role, perms, disabled_at, pass FROM users WHERE id = ? AND role IS NOT NULL AND role != 'organizer'", args: [String(id || "")] });
   return r.rows[0] || null;
 }
 // Without a password the login is "invited": it can't log in until the person opens their invite link
@@ -179,6 +187,27 @@ export async function addStaff({ name, email, password, perms }) {
   await (await sql()).execute({ sql: "INSERT INTO users (id, email, name, pass, created_at, role, perms) VALUES (?, ?, ?, ?, ?, ?, ?)", args: [id, email, name, password ? await hashPassword(password) : INVITED, new Date().toISOString(), roleFor(perms), JSON.stringify(perms)] });
   await (await sql()).execute({ sql: "DELETE FROM requests WHERE email = ?", args: [email] }); // approved: the request is done
   return id;
+}
+
+// ---------- organizer logins ----------
+// Made without a password: their welcome email has a link to pick one.
+export async function addOrganizerLogin({ name, email }) {
+  const id = "o_" + crypto.randomBytes(9).toString("base64url");
+  await (await sql()).execute({ sql: "INSERT INTO users (id, email, name, pass, created_at, role, perms) VALUES (?, ?, ?, ?, ?, ?, '[]')", args: [id, email, name, INVITED, new Date().toISOString(), ORGANIZER] });
+  return id;
+}
+export async function organizerLogins() {
+  const r = await (await sql()).execute({ sql: "SELECT id, email, disabled_at, pass = 'invited' AS invited, (SELECT MAX(created_at) FROM sessions WHERE user_id = users.id) AS last_login FROM users WHERE role = ?", args: [ORGANIZER] });
+  return new Map(r.rows.map(u => [String(u.id), { email: String(u.email), off: !!u.disabled_at, invited: !!Number(u.invited), lastLogin: u.last_login ? String(u.last_login) : null }]));
+}
+export async function renameOrganizer(id, name) {
+  await (await sql()).execute({ sql: "UPDATE users SET name = ? WHERE id = ? AND role = ?", args: [name, id, ORGANIZER] });
+}
+// A different email means a different inbox, so the old password, logins and links all stop working.
+export async function moveOrganizer(id, email) {
+  await (await sql()).execute({ sql: "UPDATE users SET email = ?, pass = ? WHERE id = ? AND role = ?", args: [email, INVITED, id, ORGANIZER] });
+  await endSessionsOf(id);
+  await dropLinks(id);
 }
 
 // ---------- "Ask to join" requests ----------
@@ -225,7 +254,7 @@ export async function readToken(token) {
   if (!/^[A-Za-z0-9_-]{30,100}$/.test(String(token || ""))) return null;
   const r = await (await sql()).execute({ sql: "SELECT t.kind, t.expires_at, u.id, u.name, u.email, u.role, u.perms, u.disabled_at FROM tokens t JOIN users u ON u.id = t.user_id WHERE t.token_hash = ?", args: [sha(String(token))] });
   const t = r.rows[0];
-  if (!t || Number(t.expires_at) < Date.now() || t.disabled_at || !ROLES.includes(String(t.role))) return null;
+  if (!t || Number(t.expires_at) < Date.now() || t.disabled_at || !mayLogIn(String(t.role), t.perms)) return null;
   return { id: String(t.id), name: String(t.name), email: String(t.email), kind: String(t.kind), role: String(t.role), perms: permsOf(String(t.role), t.perms) };
 }
 // Sets the password from a link, once: the link (and any other for this login) stops working.
@@ -244,14 +273,14 @@ async function dropLinks(id, onlyResets = false) {
 }
 // True while no staff login exists at all: /staff/ then offers to make the first admin.
 export async function noStaffYet() {
-  const r = await (await sql()).execute("SELECT 1 FROM users WHERE role IS NOT NULL LIMIT 1");
+  const r = await (await sql()).execute("SELECT 1 FROM users WHERE role IS NOT NULL AND role != 'organizer' LIMIT 1");
   return !r.rows.length;
 }
 // Makes the first admin login, only if there is still no staff login. Returns the new id, or null if
 // someone already exists (the check and the insert are one statement, so two people can't both do it).
 export async function addFirstAdmin({ name, email, password }) {
   const id = "u_" + crypto.randomBytes(9).toString("base64url");
-  const r = await (await sql()).execute({ sql: "INSERT INTO users (id, email, name, pass, created_at, role, perms) SELECT ?, ?, ?, ?, ?, 'admin', ? WHERE NOT EXISTS (SELECT 1 FROM users WHERE role IS NOT NULL)",
+  const r = await (await sql()).execute({ sql: "INSERT INTO users (id, email, name, pass, created_at, role, perms) SELECT ?, ?, ?, ?, ?, 'admin', ? WHERE NOT EXISTS (SELECT 1 FROM users WHERE role IS NOT NULL AND role != 'organizer')",
     args: [id, email, name, await hashPassword(password), new Date().toISOString(), JSON.stringify(ALL_PERMS)] });
   return r.rowsAffected ? id : null;
 }

@@ -298,6 +298,7 @@
     if (!r.ok) { if (r.status === 410) { $("b-msg").textContent = d.error; only("linkbad"); return; } m.className = "msg err"; m.textContent = d.error || "Couldn't save it."; return; }
     $("k-pass").value = ""; linkToken = "";
     history.replaceState(null, "", location.pathname); // the link is used up; don't leave it in the address bar
+    if (d.organizer) { location.replace("/organizer/"); return; }
     showIn(d.user);
     const w = $("welcome"); w.textContent = d.kind === "invite" ? "You're in. Your login is ready: next time, log in with your email and this password." : "Password saved. You're logged in."; w.hidden = false;
   });
@@ -307,6 +308,7 @@
     if (!r.ok) { $("loading").textContent = d.error || "Couldn't load. Refresh to try again."; $("loading").className = "msg err"; return; }
     if (d.enabled === false) { $("loading").textContent = "Staff logins aren't switched on yet: the database isn't connected in Vercel."; return; }
     if (linkToken) return openLink();
+    if (d.organizer) return location.replace("/organizer/");
     if (d.user) showIn(d.user); else if (d.setup) { only("setup"); $("s-name").focus(); } else if (params.has("join")) $("to-new").onclick(); // the sign-up link: /staff/?join
     else showOut();
   }
@@ -318,6 +320,7 @@
     $("l-go").disabled = false;
     if (!r.ok) { m.className = "msg err"; m.textContent = d.error || "Couldn't log in."; return; }
     $("l-pass").value = "";
+    if (d.organizer) { location.href = "/organizer/"; return; }
     // Back to the page that sent them here, if their login may use it.
     if (next && canGo(d.user, next)) { location.href = next; return; }
     showIn(d.user);

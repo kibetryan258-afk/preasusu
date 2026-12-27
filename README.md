@@ -30,6 +30,10 @@ Made on the admin page, **Settings** tab, by anyone with **Ticket settings** acc
 
 `npm ci`, then `npm test`. The tests cover payments, promo codes, ticket transfers, door check-in and abuse such as password guessing (`test/`). They use a throwaway database file and fake Paystack and email services, so they never touch the live ones.
 
+## Organizers
+
+Full admins add organizers in the admin page's Organizers tab. Each one gets a login (role `organizer` in the `users` table) and a welcome email, and sees only their own sales at `/organizer/`. They are not staff: `currentUser` never returns them, so staff pages and actions refuse them.
+
 ## Staff logins
 
 There is no master key: everyone logs in at `/staff/`. On a new database, `/staff/` shows **Create the first admin** until one login exists. It asks for the `SETUP_CODE` set in Vercel. That admin then adds the rest of the crew in the admin page's Staff tab, ticking what each person can do. Nobody can give access they don't have themselves, or change the login of someone with more access than theirs. Adding someone sends them an invite email with a link to pick their own password (the link also shows on screen to send by WhatsApp; it works for 7 days, once). Anyone who forgets their password presses **Forgot password?** on `/staff/` and gets a reset link by email (works for 1 hour), or an admin presses **Send reset link** on their card. New people can also press **New? Ask to join** on `/staff/`: the request shows under **Asked to join** in the Staff tab (and people with Staff logins access get an email). **Approve** sends them the invite email; **Decline** removes the request. Nobody can log in until someone approves them. **Staff log** in the Staff tab shows who changed what on the admin page. Every word on the home page, the countdown and which sections show are edited in the admin page's **Site** tab (needs **Main website** ticked). The old `ADMIN_KEY` variable is no longer used and can be deleted in Vercel.

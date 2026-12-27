@@ -79,6 +79,7 @@
   if (!key) return fail("Open this page with the link NOCTRA gave you.");
   fetch("/api/tickets?mk=" + encodeURIComponent(key), { cache: "no-store" }).then(r => r.json().then(d => ({ r, d }))).then(({ r, d }) => {
     if (!r.ok) return fail(d.error || "Couldn't load your sales.");
+    if (d.login) return location.replace("/organizer/"); // organizers with a login see their sales there
     $("name").textContent = d.name; $("paused").hidden = !d.off;
     $("tickets").textContent = d.tickets; $("money").textContent = money(d.money);
     $("rank").textContent = d.rank ? "#" + d.rank : "–"; $("rankof").textContent = d.rank ? "of " + d.of + " selling" : "Not ranked yet";

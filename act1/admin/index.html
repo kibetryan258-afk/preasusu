@@ -678,10 +678,14 @@
    <section class="pane" data-pane="organizers" role="tabpanel" hidden>
     <div class="card">
       <b>Add an organizer</b>
-      <p class="count" style="margin-top:6px">Each organizer gets their own private page with their Act 1 ticket link, the tickets they sold and the money made. Buyers pay NOCTRA, and you pay the organizer yourself. Only admins see this tab.</p>
-      <div style="margin-top:10px"><label for="org-name">Name</label>
-      <div class="mkrow"><input id="org-name" maxlength="60" autocomplete="off" placeholder="e.g. Zawadi Events"><button type="button" id="org-add">+ Add organizer</button></div></div>
-      <p class="count" id="org-amsg" style="margin-top:8px"></p>
+      <p class="count" style="margin-top:6px">They get a welcome email with your message, a link to set their password, their ticket link and the event details. They log in at <a href="/organizer/" target="_blank" rel="noopener" style="color:var(--bone)">/organizer/</a> and see only their own sales, never this page. Buyers pay NOCTRA, and you pay the organizer yourself.</p>
+      <div style="margin-top:10px"><label for="org-name">Name and email</label>
+      <div class="mkrow"><input id="org-name" maxlength="60" autocomplete="off" placeholder="e.g. Zawadi Events"><input id="org-email" type="email" maxlength="120" autocomplete="off" placeholder="Their email" aria-label="Email"><button type="button" id="org-add">+ Add organizer</button></div></div>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <label for="org-welcome">Welcome message (in every welcome email)</label>
+      <textarea id="org-welcome" rows="3" maxlength="1000" style="width:100%"></textarea>
+      <button type="button" class="ghost" id="org-wsave" style="margin-top:8px">Save message</button>
     </div>
     <p class="count" id="orgcount" style="margin-top:14px"></p>
     <div class="orders" id="orglist"></div>
@@ -1612,7 +1616,7 @@
   const DID = { void: "Cancelled a ticket", unvoid: "Brought a ticket back", uncheckin: "Undid a check-in", edit: "Edited an order", ticket_edit: "Edited a ticket", retier: "Changed a ticket's type", resend: "Resent tickets", comp: "Made a guest ticket",
     settings: "Saved ticket settings", type_add: "Added a ticket type", type_delete: "Deleted a ticket type", crew_add: "Made a crew pass", crew_revoke: "Revoked a crew pass", crew_restore: "Restored a crew pass", crew_email: "Emailed a crew pass", crew_email_many: "Emailed crew passes", crew_staff: "Sent a crew tag",
     mail_test: "Sent a test email", site: "Saved the website", site_poster: "Changed the poster", notify_send: "Emailed the waiting list", promo_add: "Made a promo code", promo_on: "Switched on a promo code", promo_off: "Switched off a promo code", promo_delete: "Deleted a promo code",
-    mk_add: "Added a marketer", mk_edit: "Edited a marketer", mk_remove: "Removed a marketer", mk_reward: "Changed the marketers' reward", mk_newkey: "Made a new marketer link", org_add: "Added an organizer", org_edit: "Edited an organizer", org_remove: "Removed an organizer", org_newkey: "Made a new organizer page link", lineup_save: "Saved the lineup", lineup_img: "Changed a lineup photo", lineup_draw: "Drew a lineup winner", lineup_clear: "Cleared a lineup winner",
+    mk_add: "Added a marketer", mk_edit: "Edited a marketer", mk_remove: "Removed a marketer", mk_reward: "Changed the marketers' reward", mk_newkey: "Made a new marketer link", org_add: "Added an organizer", org_edit: "Edited an organizer", org_remove: "Removed an organizer", org_newkey: "Made a new organizer page link", org_login: "Set an organizer's login email", org_invite: "Sent an organizer the welcome email", org_login_off: "Switched off an organizer's login", org_login_on: "Switched on an organizer's login", org_welcome: "Changed the organizers' welcome message", lineup_save: "Saved the lineup", lineup_img: "Changed a lineup photo", lineup_draw: "Drew a lineup winner", lineup_clear: "Cleared a lineup winner",
     staff_add: "Added a staff login", staff_perms: "Changed access", staff_role: "Changed access", staff_off: "Switched off a login", staff_on: "Switched on a login", staff_password: "Set someone's password", staff_link: "Made a login link", staff_decline: "Declined a request", staff_delete: "Deleted a login" };
   $("stafflog").onclick = async () => {
     $("log-rows").textContent = ""; $("log-sum").textContent = "Loading…"; $("logdlg").showModal();
@@ -1649,14 +1653,14 @@
     data.staff = d.staff; renderStaff(); showLink(d);
   }
   function showLink(d) {
-    const invite = d.kind === "invite", first = String(d.name || "").split(" ")[0];
-    $("ld-title").textContent = invite ? "Invite for " + d.name : "Reset link for " + d.name;
+    const org = d.kind.startsWith("org"), info = d.kind === "orginfo", invite = d.kind === "invite" || org, first = org ? d.name : String(d.name || "").split(" ")[0];
+    $("ld-title").textContent = info ? "Login page for " + d.name : invite ? "Invite for " + d.name : "Reset link for " + d.name;
     $("ld-msg").textContent = d.emailed ? "Emailed to " + d.to + ". If it doesn't arrive (tell them to check Spam), send them this link yourself."
       : data.summary.mail ? "The email didn't send" + (d.mailError ? " (" + d.mailError + ")" : "") + ". Send " + first + " this link yourself."
       : "This site can't send emails yet, so send " + first + " this link yourself.";
     $("ld-link").value = d.link;
-    $("ld-life").textContent = (invite ? "Works for 7 days" : "Works for 24 hours") + ", once. Anyone with the link can set the password, so only send it to " + first + ".";
-    const msg = (invite ? "Hi " + first + ", here's your NOCTRA staff login. Open this link and pick a password: " : "Hi " + first + ", here's a link to reset your NOCTRA staff password: ") + d.link;
+    $("ld-life").textContent = info ? "They log in here with " + d.to + "." : (invite ? "Works for 7 days" : "Works for 24 hours") + ", once. Anyone with the link can set the password, so only send it to " + first + ".";
+    const msg = (info ? "Hi " + first + ", log in to your NOCTRA organizer page here: " : org ? "Hi " + first + ", welcome to NOCTRA! Open this link and pick a password for your organizer login: " : invite ? "Hi " + first + ", here's your NOCTRA staff login. Open this link and pick a password: " : "Hi " + first + ", here's a link to reset your NOCTRA staff password: ") + d.link;
     $("ld-wa").onclick = () => window.open("https://wa.me/?text=" + encodeURIComponent(msg), "_blank", "noopener");
     $("ld-copy").onclick = async () => { try { await navigator.clipboard.writeText(d.link); toast("Link copied"); } catch { $("ld-link").select(); document.execCommand("copy"); toast("Link copied"); } };
     $("linkdlg").showModal(); $("ld-link").select();
@@ -2129,40 +2133,53 @@
   };
 
   // ---------- organizers (admins only) ----------
+  let orgDirty = false;
   function renderOrganizers() {
     const box = $("orglist"), o = data.organizers; box.textContent = "";
     if (!o) return;
+    if (!orgDirty) $("org-welcome").value = o.welcome || "";
     const list = o.list, sold = list.reduce((a, x) => a + x.tickets, 0);
     $("orgcount").textContent = list.length ? list.length + " organizer" + (list.length === 1 ? "" : "s") + " · " + sold + " ticket" + (sold === 1 ? "" : "s") + " sold · " + money(list.reduce((a, x) => a + x.money, 0)) : "";
     $("b-org").textContent = list.length || "";
     if (o.error) { box.appendChild(el("div", "card empty", "Couldn't load the organizers. Press Refresh in a minute.")); return; }
-    if (!list.length) { box.appendChild(el("div", "card empty", "No organizers yet. Add one above, then send them their page.")); return; }
+    if (!list.length) { box.appendChild(el("div", "card empty", "No organizers yet. Add one above and they get a welcome email with their login.")); return; }
     list.forEach(x => {
-      const card = el("div", "order"), head = el("div", "head"), who = el("div", "who"), meta = el("div", "meta"), foot = el("div", "ofoot");
+      const card = el("div", "order"), head = el("div", "head"), who = el("div", "who"), meta = el("div", "meta"), foot = el("div", "ofoot"), l = x.login;
       const nm = el("b", null, x.name + " "); nm.appendChild(el("span", "pill " + (x.off ? "p-void" : "p-live"), x.off ? "Paused" : "Selling")); who.append(nm);
+      who.appendChild(el("div", null, l ? l.email : "No login yet"));
+      if (l) who.appendChild(el("div", null, l.off ? "Login switched off" : l.invited ? "Hasn't set a password yet" : l.lastLogin ? "Last login " + when(l.lastLogin) : "Login ready"));
       if (x.note) who.appendChild(el("div", null, x.note));
       meta.append(el("div", "mkbig", money(x.money)), el("div", null, x.tickets + (x.tickets === 1 ? " ticket · " : " tickets · ") + x.orders + (x.orders === 1 ? " order" : " orders")), el("div", null, x.last ? "Last sale " + when(x.last) : "No sales yet"));
       head.append(who, meta);
-      const page = location.origin + "/act1/m/?k=" + x.key, sale = location.origin + "/act1/?m=" + x.code;
-      foot.appendChild(btn("Copy their page link", "sm", () => copy(page)));
-      const a = el("a", "ghost btnlink sm", "Send on WhatsApp"); a.href = "https://wa.me/?text=" + encodeURIComponent("Hi " + x.name + "! This is your private NOCTRA Act 1 organizer page: " + page + "\nIt has your ticket link to share, and shows what you've sold. Keep this page to yourself."); a.target = "_blank"; a.rel = "noopener"; foot.appendChild(a);
-      foot.appendChild(btn("Copy ticket link", "ghost sm", () => copy(sale)));
+      const setEmail = async b => {
+        const email = prompt(l ? "New email for " + x.name + ". Their old password stops working, and the welcome email goes to the new address." : "Email for " + x.name + ". They log in with it, and get the welcome email there.", l ? l.email : "");
+        if (email === null || !email.trim() || (l && email.trim().toLowerCase() === l.email.toLowerCase())) return;
+        orgSent(await mkAct({ action: "org_login", code: x.code, email }, "Saved.", b));
+      };
+      if (!l) foot.appendChild(btn("Add login", "sm", setEmail));
+      else if (!l.off) foot.appendChild(btn("Send welcome email", "sm", async b => { if (confirm("Send the welcome email to " + l.email + "?" + (l.invited ? " It has a new link to set their password; the old link stops working." : ""))) orgSent(await mkAct({ action: "org_invite", code: x.code }, "Done.", b)); }));
+      foot.appendChild(btn("Copy ticket link", "ghost sm", () => copy(location.origin + "/act1/?m=" + x.code)));
       foot.appendChild(btn("Edit", "ghost sm", () => {
         const name = prompt("Name", x.name); if (name === null) return;
         const note = prompt("Note (only admins see it)", x.note || ""); if (note === null) return;
         mkAct({ action: "org_edit", code: x.code, name, note }, "Saved.");
       }));
+      if (l) foot.appendChild(btn("Change email", "ghost sm", setEmail));
       foot.appendChild(btn(x.off ? "Resume link" : "Pause link", "ghost sm", () => mkAct({ action: "org_edit", code: x.code, off: !x.off }, x.off ? "Link working again." : "Link paused: new sales won't count.")));
-      foot.appendChild(btn("New page link", "ghost sm", () => { if (confirm("Make a new page link for " + x.name + "? The old one stops working. Their ticket link stays the same.")) mkAct({ action: "org_newkey", code: x.code }, "New page link made. Copy it and send it."); }));
-      if (!x.tickets) foot.appendChild(btn("Remove", "ghost sm danger", () => { if (confirm("Remove " + x.name + "? Their page and ticket link stop working for them.")) mkAct({ action: "org_remove", code: x.code }, "Removed."); }));
+      if (l) foot.appendChild(btn(l.off ? "Switch login on" : "Switch login off", "ghost sm", () => { if (l.off || confirm("Switch off " + x.name + "'s login? They're logged out and can't see their page. Their ticket link keeps working: use Pause link to stop that.")) mkAct({ action: l.off ? "org_login_on" : "org_login_off", code: x.code }, l.off ? "Login switched on." : "Login switched off."); }));
+      if (!x.tickets) foot.appendChild(btn("Remove", "ghost sm danger", () => { if (confirm("Remove " + x.name + "? Their login and ticket link stop working for them.")) mkAct({ action: "org_remove", code: x.code }, "Removed."); }));
       card.append(head, foot); box.appendChild(card);
     });
   }
-  $("org-name").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); $("org-add").click(); } });
+  const orgSent = d => { if (d && d.sent) showLink(d.sent); };
+  $("org-welcome").addEventListener("input", () => orgDirty = true);
+  $("org-wsave").onclick = async () => { const d = await mkAct({ action: "org_welcome", text: $("org-welcome").value }, "Welcome message saved.", $("org-wsave")); if (d) { orgDirty = false; renderOrganizers(); } };
+  ["org-name", "org-email"].forEach(id => $(id).addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); $("org-add").click(); } }));
   $("org-add").onclick = async () => {
-    const name = $("org-name").value.trim(), d = await mkAct({ action: "org_add", name }, "Organizer added.", $("org-add"));
+    if (orgDirty) { toast("Save your welcome message first."); $("org-welcome").focus(); return; }
+    const d = await mkAct({ action: "org_add", name: $("org-name").value, email: $("org-email").value }, "Organizer added.", $("org-add"));
     if (!d) return;
-    $("org-name").value = ""; $("org-amsg").textContent = name + " is added. Send them their page link below.";
+    $("org-name").value = $("org-email").value = ""; orgSent(d);
   };
 
   // ---------- tabs ----------

@@ -210,20 +210,20 @@ export function sendTransferCode({ to, name, pin, toName, toEmail, code, tierNam
 }
 
 // A staff link: "invite" (a new login picks its password) or "reset" (forgot password).
-export function sendStaffLink({ to, name, link, kind, by }) {
+export function sendStaffLink({ to, name, link, kind, by, org }) {
   const invite = kind === "invite", first = String(name || "").trim().split(/\s+/)[0] || "there";
   const red = "#E5484D", ink = "#E7E2D9", dim = "#8C95A6", page = "#14161C", card = "#1D2028";
   const title = invite ? "You&rsquo;re on the NOCTRA crew" : "Reset your password";
   const lead = invite
     ? `${by ? esc(by) + " added you" : "You&rsquo;ve been added"} as NOCTRA staff. Pick a password to finish setting up your login.`
-    : "Someone asked to reset the password for your NOCTRA staff login. Pick a new one below.";
+    : "Someone asked to reset the password for your NOCTRA " + (org ? "organizer" : "staff") + " login. Pick a new one below.";
   const button = invite ? "Set my password" : "Pick a new password";
   const life = invite ? "This link works for 7 days, once." : "This link works for 1 hour, once. If you didn&rsquo;t ask for it, ignore this email: your password stays the same.";
   const html = `<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark light"></head>
 <body style="margin:0;padding:0;background:${page}">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${page}" style="background:${page}"><tr><td align="center" style="padding:28px 12px">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${card}" style="max-width:460px;background:${card};border:1px solid #3a3f4b;border-radius:18px;font-family:Arial,Helvetica,sans-serif;color:${ink}">
-    <tr><td style="padding:26px 26px 0;font-size:11px;letter-spacing:5px;color:${red}">&#10022; NOCTRA &middot; STAFF</td></tr>
+    <tr><td style="padding:26px 26px 0;font-size:11px;letter-spacing:5px;color:${red}">&#10022; NOCTRA &middot; ${org ? "ORGANIZER" : "STAFF"}</td></tr>
     <tr><td style="padding:14px 26px 0;font-family:'Arial Black',Arial,Helvetica,sans-serif;font-weight:900;text-transform:uppercase;letter-spacing:.5px;font-size:26px;line-height:1.2">${title}</td></tr>
     <tr><td style="padding:12px 26px 0;font-size:14px;line-height:1.6;color:#c9c4bb">Hi ${esc(first)}, ${lead}</td></tr>
     <tr><td style="padding:22px 26px 0"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td bgcolor="${red}" style="border-radius:12px;background:${red}">
@@ -232,8 +232,34 @@ export function sendStaffLink({ to, name, link, kind, by }) {
     <tr><td style="padding:14px 26px 0;font-size:12px;line-height:1.6;color:${dim}">You log in with this email address: <b style="color:${ink}">${esc(to)}</b></td></tr>
     <tr><td style="padding:14px 26px 26px;font-size:11px;line-height:1.6;color:${dim};word-break:break-all">Button not working? Copy this into your browser:<br>${esc(link)}</td></tr>
   </table></td></tr></table></body></html>`;
-  const text = `Hi ${first},\n\n${invite ? (by ? by + " added you" : "You've been added") + " as NOCTRA staff. Pick a password to finish setting up your login" : "Someone asked to reset the password for your NOCTRA staff login. Pick a new one"} here:\n\n${link}\n\n${invite ? "This link works for 7 days, once." : "This link works for 1 hour, once. If you didn't ask for it, ignore this email."}\nYou log in with: ${to}`;
-  return send({ to, subject: invite ? "Set up your NOCTRA staff login" : "Reset your NOCTRA staff password", text, html });
+  const text = `Hi ${first},\n\n${invite ? (by ? by + " added you" : "You've been added") + " as NOCTRA staff. Pick a password to finish setting up your login" : `Someone asked to reset the password for your NOCTRA ${org ? "organizer" : "staff"} login. Pick a new one`} here:\n\n${link}\n\n${invite ? "This link works for 7 days, once." : "This link works for 1 hour, once. If you didn't ask for it, ignore this email."}\nYou log in with: ${to}`;
+  return send({ to, subject: invite ? "Set up your NOCTRA staff login" : `Reset your NOCTRA ${org ? "organizer" : "staff"} password`, text, html });
+}
+
+// The organizer's welcome email: the admin's message, how to log in, their ticket link and the event's details.
+// fresh = they haven't picked a password yet, so "link" is a one-time link. ev = { name, date, place, prices: [{ name, price }] }.
+export function sendOrganizerWelcome({ to, name, message, link, fresh, sale, ev = {} }) {
+  const red = "#E5484D", ink = "#E7E2D9", dim = "#8C95A6", body = "#c9c4bb", page = "#14161C", card = "#1D2028", line = "#3a3f4b";
+  const event = ev.name || "Act 1", where = [ev.date, ev.place].filter(Boolean).join(" · "), home = `${SITE()}/organizer/`;
+  const prices = (ev.prices || []).map(p => [p.name, "KSh " + Number(p.price).toLocaleString("en-KE")]);
+  const label = t => `<div style="font-size:11px;letter-spacing:3px;color:${red};margin-bottom:8px">${t}</div>`;
+  const html = `<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><meta name="supported-color-schemes" content="dark"></head><body style="margin:0;padding:0;background:${page}">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${page}" style="background:${page}"><tr><td align="center" style="padding:28px 12px">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${card}" style="max-width:480px;background:${card};border:1px solid ${line};border-radius:18px;font-family:Arial,Helvetica,sans-serif;color:${ink}">
+    <tr><td style="padding:26px 26px 0;font-size:11px;letter-spacing:4px;color:${red}">&#10022; NOCTRA &middot; ORGANIZER</td></tr>
+    <tr><td style="padding:14px 26px 0;font-family:'Arial Black',Arial,Helvetica,sans-serif;font-weight:900;text-transform:uppercase;letter-spacing:.5px;font-size:26px;line-height:1.2">Welcome, ${esc(name)}</td></tr>
+    <tr><td style="padding:12px 26px 0;font-size:15px;line-height:1.6;color:${body}">${esc(message).replace(/\n/g, "<br>")}</td></tr>
+    <tr><td style="padding:22px 26px 0"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td bgcolor="${red}" style="border-radius:12px;background:${red}">
+      <a href="${esc(link)}" style="display:inline-block;padding:13px 26px;font-size:14px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:#ffffff;text-decoration:none;border-radius:12px">${fresh ? "Set my password" : "Log in"}</a></td></tr></table></td></tr>
+    <tr><td style="padding:14px 26px 0;font-size:12px;line-height:1.6;color:${dim}">${fresh ? "This button works for 7 days, once. After that, log" : "Log"} in at <a href="${esc(home)}" style="color:${ink}">${esc(home.replace(/^https?:\/\//, ""))}</a> with <b style="color:${ink}">${esc(to)}</b>.</td></tr>
+    <tr><td style="padding:24px 26px 0">${label("YOUR TICKET LINK")}<a href="${esc(sale)}" style="font-size:15px;color:${ink};word-break:break-all">${esc(sale)}</a>
+      <div style="font-size:13px;line-height:1.6;color:${dim};margin-top:8px">Share this one with buyers. Tickets bought through it count as yours. Buyers pay NOCTRA and get their tickets by email.</div></td></tr>
+    <tr><td style="padding:24px 26px 0">${label("THE EVENT")}<div style="font-size:15px;line-height:1.6;color:${ink}"><b>NOCTRA ${esc(event)}</b>${where ? `<br><span style="color:${body}">${esc(where)}</span>` : ""}</div>
+      ${prices.length ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:10px">${prices.map(([n, p]) => `<tr><td style="padding:8px 0;border-top:1px solid ${line};font-size:14px;color:${body}">${esc(n)}</td><td align="right" style="padding:8px 0;border-top:1px solid ${line};font-size:14px;font-weight:700;color:${ink}">${p}</td></tr>`).join("")}</table><div style="font-size:12px;color:${dim};margin-top:6px">On sale when this email was sent. The ticket page always has the latest prices.</div>` : ""}</td></tr>
+    <tr><td style="padding:20px 26px 26px;font-size:11px;line-height:1.6;color:${dim};word-break:break-all">Button not working? Copy this into your browser:<br>${esc(link)}</td></tr>
+  </table></td></tr></table></body></html>`;
+  const text = `Welcome, ${name}\n\n${message}\n\n${fresh ? "Set your password (works for 7 days, once)" : "Log in"}: ${link}\nYou log in at ${home} with: ${to}\n\nYour ticket link: ${sale}\nShare this one with buyers. Tickets bought through it count as yours. Buyers pay NOCTRA and get their tickets by email.\n\nNOCTRA ${event}${where ? "\n" + where : ""}${prices.length ? "\n" + prices.map(p => p.join(": ")).join("\n") : ""}`;
+  return send({ to, subject: `Welcome to NOCTRA ${event}: your organizer login`, text, html });
 }
 
 // Tells the people who can approve that someone asked to join.

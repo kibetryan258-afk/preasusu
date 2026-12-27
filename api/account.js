@@ -1,4 +1,6 @@
 // Staff logins (Turso): log in, log out, change your own password, forgot password, invite links.
+// Organizers log in here too, from /organizer/. They always come back as "organizer" and never as "user", so no staff
+// page takes one for staff.
 // GET  -> { user: { name, email, role, perms }, enabled, setup, mail } for the logged-in browser, or { user: null }
 // POST -> { action: "login" | "logout" | "password" | "setup" | "forgot" | "link" | "link_use", ... }
 // No open sign-up (anyone could make themselves staff): people with Staff logins access invite staff on
@@ -10,7 +12,7 @@
 // join:     { name, email, note } -> an "Ask to join" request. Shows up in Admin > Staff for approval;
 //           approving sends the usual invite email. Nobody gets in without an approval.
 import crypto from "node:crypto";
-import { evenTime, dbConfigured, sql, checkPassword, DUMMY_HASH, INVITED, ROLES, permsOf, noStaffYet, addFirstAdmin, newSession, currentUser, endSession, sessionCookie, clearCookie, take, giveBack, clearHits, setPassword, newToken, readToken, useToken, addRequest, approverEmails } from "./_db.js";
+import { evenTime, dbConfigured, sql, checkPassword, DUMMY_HASH, INVITED, ORGANIZER, mayLogIn, permsOf, noStaffYet, addFirstAdmin, newSession, currentLogin, endSession, sessionCookie, clearCookie, take, giveBack, clearHits, setPassword, newToken, readToken, useToken, addRequest, approverEmails } from "./_db.js";
 import { mailConfigured, sendStaffLink, sendJoinRequest, SITE } from "./_mail.js";
 
 const reply = (data, status = 200, cookie) => {
@@ -26,18 +28,20 @@ const MIN = 60e3;
 const sha = s => crypto.createHash("sha256").update(String(s || "").trim()).digest();
 const setupCodeOk = code => String(process.env.SETUP_CODE || "").trim().length >= 8 && crypto.timingSafeEqual(sha(code), sha(process.env.SETUP_CODE));
 const view = u => ({ name: u.name, email: u.email, role: u.role, perms: u.perms });
+const who = u => u.role === ORGANIZER ? { organizer: { name: u.name, email: u.email } } : { user: view(u) };
 
 // The error's code and a short reason, for logs and the health check. Never the URL or token.
 const why = e => [e && e.code, (e && e.message) || String(e), e && e.cause && (e.cause.code || e.cause.message)]
   .filter(Boolean).join(": ").replace(/(libsql|https?|wss?):\/\/\S+/g, "[url]").slice(0, 240);
 
-// Only real, switched-on staff logins get an email.
+// Only real, switched-on logins get an email.
 async function sendReset(email) {
-  const r = await (await sql()).execute({ sql: "SELECT id, name, email, role, disabled_at FROM users WHERE email = ?", args: [email] });
+  const r = await (await sql()).execute({ sql: "SELECT id, name, email, role, perms, disabled_at FROM users WHERE email = ?", args: [email] });
   const u = r.rows[0];
-  if (!u || u.disabled_at || !ROLES.includes(String(u.role))) return;
+  if (!u || u.disabled_at || !mayLogIn(String(u.role), u.perms)) return;
+  const org = u.role === ORGANIZER;
   const token = await newToken(String(u.id), "reset", 60 * MIN);
-  const sent = await sendStaffLink({ to: String(u.email), name: String(u.name), link: `${SITE()}/staff/?link=${token}`, kind: "reset" });
+  const sent = await sendStaffLink({ to: String(u.email), name: String(u.name), link: `${SITE()}/${org ? "organizer" : "staff"}/?link=${token}`, kind: "reset", org });
   if (!sent.sent) console.error("reset email failed for", email.replace(/^(.).*@/, "$1***@"), (sent.errors || []).join(" · "));
 }
 
@@ -49,8 +53,8 @@ export async function GET(req) {
     catch (e) { console.error("staff db check failed:", why(e)); return reply({ db: "error" }, 503); }
   }
   try {
-    const user = await currentUser(req);
-    return reply({ user: user ? view(user) : null, enabled: true, setup: user ? false : await noStaffYet(), mail: mailConfigured() });
+    const user = await currentLogin(req);
+    return reply({ user: null, ...(user ? who(user) : {}), enabled: true, setup: user ? false : await noStaffYet(), mail: mailConfigured() });
   } catch (e) {
     console.error("staff GET failed:", why(e));
     return reply({ error: "Couldn't check your login. Try again in a minute." }, 503);
@@ -79,9 +83,9 @@ export async function POST(req) {
       const u = r.rows[0];
       const good = await checkPassword(pw, u && String(u.pass) !== INVITED ? String(u.pass) : DUMMY_HASH);
       // Same answer for a wrong email, a wrong password, a switched-off login or a row with no staff role.
-      if (!u || !good || u.disabled_at || !ROLES.includes(String(u.role)) || !permsOf(String(u.role), u.perms).length) return reply({ error: "Wrong email or password." }, 401);
+      if (!u || !good || u.disabled_at || !mayLogIn(String(u.role), u.perms)) return reply({ error: "Wrong email or password." }, 401);
       await clearHits(ek); await giveBack(ak); await giveBack(ik);
-      return reply({ ok: true, user: { name: String(u.name), email: String(u.email), role: String(u.role), perms: permsOf(String(u.role), u.perms) } }, 200, sessionCookie(await newSession(String(u.id))));
+      return reply({ ok: true, ...who({ name: String(u.name), email: String(u.email), role: String(u.role), perms: permsOf(String(u.role), u.perms) }) }, 200, sessionCookie(await newSession(String(u.id))));
     }
 
     if (b.action === "setup") {
@@ -144,7 +148,7 @@ export async function POST(req) {
       if (!t) return reply({ error: "This link has expired or was already used. Ask for a new one." }, 410);
       await giveBack(k);
       await clearHits("login:" + t.email.toLowerCase() + "|" + ip); await clearHits("loginall:" + t.email.toLowerCase());
-      return reply({ ok: true, kind: t.kind, user: { name: t.name, email: t.email, role: t.role, perms: t.perms } }, 200, sessionCookie(await newSession(t.id)));
+      return reply({ ok: true, kind: t.kind, ...who(t) }, 200, sessionCookie(await newSession(t.id)));
     }
 
     if (b.action === "logout") {
@@ -152,7 +156,7 @@ export async function POST(req) {
       return reply({ ok: true }, 200, clearCookie());
     }
 
-    const user = await currentUser(req);
+    const user = await currentLogin(req);
     if (!user) return reply({ error: "Log in first." }, 401);
 
     if (b.action === "password") {

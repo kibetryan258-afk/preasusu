@@ -3,19 +3,23 @@
 // Stored at act1/marketers.json: { reward, list: [{ code, name, phone, email, note, key, at, off, org }] }.
 // Organizers (org: true) are in the same list, so their links work the same way, but only an admin manages them (the
 // org_ actions) and they are left out of the marketers' board and reward. Their page shows only their own sales.
+// "uid" is an organizer's login (users table); with one, their page is /organizer/ and the private key opens nothing.
+// "welcome" is the admin's message in the organizers' welcome email.
 // "key" is a private code for the marketer's own stats page (/act1/m/?k=KEY): it shows their sales and rank.
 import crypto from "node:crypto";
-import { readJson, save, listAll, loadSettings, priceIn, tierOfCode } from "./_act1.js";
+import { readJson, save, listAll, loadSettings, priceIn, tierOfCode, stats } from "./_act1.js";
+import { loadSite } from "./_site.js";
 
 const PATH = "act1/marketers.json";
 const clean = (s, n) => String(s || "").replace(/[\u0000-\u001f<>]/g, "").replace(/\s+/g, " ").trim().slice(0, n);
 export const tidyMk = c => String(c || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 16);
 export const okMk = c => /^[A-Z0-9]{2,16}$/.test(c);
+const DEFAULT_WELCOME = "We're glad to have you with us for Act 1. Your login, your ticket link and the event details are all here.";
 const DEFAULT_REWARD = "The marketer who sells the most tickets wins a reward from NOCTRA.";
 
 export async function loadMarketers() {
   const d = (await readJson(PATH)) || {};
-  const m = { reward: typeof d.reward === "string" ? d.reward : DEFAULT_REWARD, list: Array.isArray(d.list) ? d.list : [] };
+  const m = { reward: typeof d.reward === "string" ? d.reward : DEFAULT_REWARD, welcome: typeof d.welcome === "string" && d.welcome ? d.welcome : DEFAULT_WELCOME, list: Array.isArray(d.list) ? d.list : [] };
   // Links used to be made from the first name (KIBET, KIBET2). Give those a random code; sales under the old code still count.
   let moved = false;
   for (const x of m.list) {
@@ -51,7 +55,7 @@ export async function marketerAction(b) {
     if (b.code && !okMk(tidyMk(b.code))) return { error: "A link code is 2 to 16 letters or numbers." };
     if (b.code && m.list.some(x => x.code === tidyMk(b.code))) return { error: "That link code is taken. Choose another." };
     if (m.list.length >= 300) return { error: "That's the most people the list can hold." };
-    const rec = { rnd: true, code: codeFor(m, name, b.code), name, phone: clean(b.phone, 20), email: clean(b.email, 120), note: clean(b.note, 120), key: crypto.randomBytes(12).toString("base64url"), at: new Date().toISOString(), off: false, ...(org ? { org: true } : {}) };
+    const rec = { rnd: true, code: codeFor(m, name, b.code), name, phone: clean(b.phone, 20), email: clean(b.email, 120), note: clean(b.note, 120), key: crypto.randomBytes(12).toString("base64url"), at: new Date().toISOString(), off: false, ...(org ? { org: true, ...(b.uid ? { uid: b.uid } : {}) } : {}) };
     m.list.push(rec); await store(m); return { ok: true, code: rec.code };
   }
   const rec = m.list.find(x => x.code === tidyMk(b.code) && !!x.org === org);
@@ -69,6 +73,19 @@ export async function marketerAction(b) {
   if (b.action === "mk_remove" && org && (await marketerStats(m)).find(x => x.code === rec.code).tickets) return { error: "They have sales, so they can't be removed. Pause their link instead." };
   if (b.action === "mk_remove") { m.list = m.list.filter(x => x !== rec); await store(m); return { ok: true }; }
   return { error: "Unknown action." };
+}
+
+// For the server only (act1-admin.js checks who is asking): sets an organizer's login, and the welcome message.
+export const findOrganizer = async code => (await loadMarketers()).list.find(x => x.org && x.code === tidyMk(code)) || null;
+export async function linkOrganizer(code, uid, email) {
+  const m = await loadMarketers(), rec = m.list.find(x => x.org && x.code === tidyMk(code));
+  if (!rec) throw new Error("organizer gone");
+  Object.assign(rec, { uid, email }); await store(m);
+}
+export async function saveWelcome(text) {
+  const m = await loadMarketers();
+  m.welcome = String(text || "").replace(/\r/g, "").replace(/[\u0000-\u0009\u000b-\u001f<>]/g, "").trim().slice(0, 1000) || DEFAULT_WELCOME;
+  await store(m);
 }
 
 // Who sold what: real paid orders only (no test orders, no guest list), cancelled tickets left out.
@@ -103,15 +120,28 @@ export async function marketerPage(key) {
   const m = await loadMarketers();
   const me = m.list.find(x => x.key === key);
   if (!me) return null;
+  if (me.uid) return { login: true };
   const rows = await marketerStats(m);
   const mine = rows.find(r => r.code === me.code);
-  if (me.org) return { org: true, name: me.name, code: me.code, off: !!me.off, tickets: mine.tickets, orders: mine.orders, money: mine.money, last: mine.last };
+  if (me.org) return orgView(mine);
   const others = rows.filter(r => !r.org && r.tickets);
   return {
     name: me.name, code: me.code, off: !!me.off, reward: m.reward,
     tickets: mine.tickets, orders: mine.orders, money: mine.money, rank: mine.rank, of: others.length,
     board: others.slice(0, 10).map(r => ({ name: r.name.split(" ")[0], tickets: r.tickets, rank: r.rank, me: r.code === me.code })),
   };
+}
+
+const orgView = x => ({ org: true, name: x.name, code: x.code, off: !!x.off, tickets: x.tickets, orders: x.orders, money: x.money, last: x.last });
+// The same for an organizer who logged in.
+export async function organizerPage(uid) {
+  const mine = (await marketerStats()).find(x => x.org && x.uid && x.uid === uid);
+  return mine ? orgView(mine) : null;
+}
+// The event as organizers see it, in their welcome email and on their page.
+export async function eventInfo() {
+  const [st, s] = await Promise.all([loadSite(), stats()]);
+  return { name: st.eventName, date: st.eventDate, place: st.eventPlace, prices: st.ticketsClosed ? [] : s.tiers.filter(t => t.open && t.left > 0).map(t => ({ name: t.name, price: t.price })) };
 }
 
 // The first name on a link, for "You're buying through Kibet's link" on the ticket page. Paused links show nothing.

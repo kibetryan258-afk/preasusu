@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>NOCTRA · Organizer</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#14161C">
+<link rel="icon" type="image/png" href="/icon-256.png">
+<style>
+  @font-face { font-family:"Archivo"; src:url("/act1/lib/fonts/archivo-latin-wdth-normal.woff2") format("woff2"); font-weight:100 900; font-stretch:62% 125%; font-display:swap; }
+  :root { --night:#14161C; --coal:#1D2028; --coal2:#252933; --bone:#E7E2D9; --steel:#8C95A6; --red:#E5484D; --line:#3a3f4b; --green:#34c759; --amber:#d9a441; }
+  * { box-sizing:border-box; margin:0; }
+  html { background:var(--night); color:var(--bone); font-family:"Archivo","Helvetica Neue",Arial,sans-serif; -webkit-text-size-adjust:100%; }
+  body { min-height:100vh; background:radial-gradient(120% 70% at 50% 0%, #1f2330 0%, var(--night) 60%); }
+  a { color:inherit; }
+  [hidden] { display:none !important; }
+  .wrap { width:min(960px, 100% - 36px); margin:0 auto; padding-bottom:70px; }
+  header { display:flex; align-items:center; justify-content:space-between; padding:18px 0; gap:12px; }
+  .brand { font-weight:900; font-stretch:125%; letter-spacing:.18em; text-decoration:none; font-size:15px; }
+  header nav { display:flex; gap:16px; }
+  header nav a { font-size:13px; color:var(--steel); text-decoration:none; letter-spacing:.06em; }
+  header nav a:hover { color:var(--bone); }
+  h1 { font-weight:900; font-stretch:122%; text-transform:uppercase; font-size:clamp(34px, 8vw, 64px); line-height:.95; margin:26px 0 10px; }
+  h2 { font-weight:800; font-stretch:115%; text-transform:uppercase; font-size:20px; letter-spacing:.03em; margin:34px 0 8px; }
+  .sub { color:var(--steel); font-size:15px; line-height:1.5; }
+  .card { background:var(--coal); border:1px solid var(--line); border-radius:16px; padding:20px; }
+  label { display:block; font-size:11px; letter-spacing:.16em; text-transform:uppercase; color:var(--steel); margin:14px 0 6px; }
+  input { width:100%; font:inherit; font-size:16px; color:var(--bone); background:var(--night); border:1px solid var(--line); border-radius:11px; padding:13px 14px; }
+  input:focus { outline:none; border-color:var(--red); }
+  button { font:inherit; font-weight:800; font-size:14px; letter-spacing:.08em; text-transform:uppercase; border:0; border-radius:11px; padding:14px 18px; cursor:pointer; background:var(--red); color:#fff; }
+  button:disabled { opacity:.6; cursor:wait; }
+  button.ghost { background:transparent; color:var(--bone); border:1px solid var(--line); }
+  .msg { min-height:1.3em; font-size:14px; margin-top:12px; color:var(--steel); line-height:1.45; }
+  .msg.err { color:#ff8f92; }
+  .msg.ok { color:var(--green); }
+
+  .auth { max-width:440px; margin:10px auto 0; }
+  .auth form button[type=submit] { width:100%; margin-top:18px; }
+  .fine { font-size:13px; color:var(--steel); line-height:1.5; margin-top:14px; }
+
+  .me { display:flex; justify-content:space-between; align-items:flex-end; gap:16px; flex-wrap:wrap; }
+  .me .who { color:var(--steel); font-size:14px; margin-top:4px; overflow-wrap:anywhere; }
+  .go { display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:12px; margin-top:14px; }
+  .go a { display:block; text-decoration:none; background:var(--coal); border:1px solid var(--line); border-radius:16px; padding:18px; position:relative; overflow:hidden; }
+  .go a::before { content:""; position:absolute; left:0; top:0; bottom:0; width:4px; background:var(--red); }
+  .go a b { display:block; font-weight:800; font-stretch:112%; text-transform:uppercase; letter-spacing:.04em; font-size:18px; }
+  .go a span { display:block; color:var(--steel); font-size:13px; margin-top:6px; line-height:1.45; }
+  .go a:hover { border-color:var(--steel); }
+  .role { display:inline-block; font-size:11px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; padding:3px 8px; border-radius:6px; background:rgba(229,72,77,.15); color:#ff9a9d; margin-left:8px; vertical-align:2px; }
+  .pw { max-width:440px; }
+  .pwbox { position:relative; }
+  .pwbox input { padding-right:74px; }
+  .pwbox .eye { position:absolute; right:6px; top:50%; transform:translateY(-50%); background:transparent; color:var(--steel); border:0; padding:8px 10px; font-size:11px; letter-spacing:.12em; border-radius:8px; }
+  .pwbox .eye:hover { color:var(--bone); }
+  .linkbtn { background:none; border:0; padding:0; color:var(--bone); font:inherit; font-size:14px; font-weight:600; letter-spacing:0; text-transform:none; text-decoration:underline; text-underline-offset:3px; cursor:pointer; }
+  .row2 { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-top:14px; flex-wrap:wrap; }
+  .meter { height:4px; border-radius:4px; background:var(--line); margin-top:8px; overflow:hidden; }
+  .meter i { display:block; height:100%; width:0; background:var(--red); transition:width .2s, background .2s; }
+  .hint2 { font-size:12px; color:var(--steel); margin-top:6px; }
+  .note { margin-top:16px; padding:14px 16px; border:1px dashed var(--line); border-radius:12px; font-size:13px; color:var(--steel); line-height:1.5; }
+  .note b { color:var(--bone); }
+  .pw button[type=submit] { margin-top:18px; }
+  /* NOCTRA touches: star in the logo, red label over each heading, glow behind the login card */
+  .brand::before { content:"✦"; color:var(--red); margin-right:.5em; font-size:.85em; text-shadow:0 0 12px rgba(229,72,77,.7); }
+  h1::before { content:"✦ NOCTRA · ORGANIZER"; display:block; font-size:11px; font-weight:600; font-stretch:100%; letter-spacing:.32em; color:var(--red); margin-bottom:14px; }
+  .auth .card { position:relative; background:radial-gradient(90% 60% at 50% 0%, rgba(229,72,77,.12), transparent 70%), var(--coal); box-shadow:0 30px 80px -30px rgba(0,0,0,.8); }
+  .auth .card::before { content:""; position:absolute; left:24px; right:24px; top:-1px; height:2px; border-radius:2px; background:linear-gradient(90deg, transparent, var(--red), transparent); }
+  input:focus { box-shadow:0 0 0 3px rgba(229,72,77,.18); }
+  button { letter-spacing:.14em; border-radius:12px; }
+  button:not(.ghost):not(.eye):not(.linkbtn) { box-shadow:0 12px 30px -14px rgba(229,72,77,.7); }
+  .go a:hover { border-color:var(--red); box-shadow:0 0 0 1px var(--red), 0 14px 40px -16px rgba(229,72,77,.55); }
+  .big { display:grid; grid-template-columns:repeat(3, 1fr); gap:10px; margin:22px 0 14px; }
+  .big div { background:var(--coal); border:1px solid var(--line); border-radius:14px; padding:14px 12px; }
+  .big b { display:block; font-size:clamp(24px, 7vw, 38px); font-weight:900; font-stretch:115%; font-variant-numeric:tabular-nums; }
+  .big small { font-size:10px; letter-spacing:.16em; text-transform:uppercase; color:var(--steel); }
+  .card + .card { margin-top:14px; }
+  .lbl { font-size:11px; letter-spacing:.16em; text-transform:uppercase; color:var(--steel); margin-bottom:8px; }
+  .link { display:flex; gap:8px; } .link input { flex:1; min-width:0; }
+  .wa { display:inline-block; margin-top:12px; font-size:14px; }
+  .off { border-color:#5a2a2d; color:#ff8f92; margin-top:16px; }
+  .prices { list-style:none; padding:0; margin-top:10px; }
+  .prices li { display:flex; justify-content:space-between; gap:12px; border-top:1px solid var(--line); padding:9px 0; font-size:15px; }
+  h1 { overflow-wrap:anywhere; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><a class="brand" href="/">NOCTRA</a><nav><a href="/act1/">Ticket page</a></nav></header>
+  <p class="msg" id="loading">Loading…</p>
+
+  <section id="out" hidden>
+    <h1>Organizer login</h1>
+    <p class="sub">See what you've sold and get your ticket link.</p>
+    <div class="auth"><form class="card" id="login" novalidate>
+      <label for="l-email">Email</label><input id="l-email" type="email" autocomplete="username" maxlength="120">
+      <label for="l-pass">Password</label><input id="l-pass" type="password" autocomplete="current-password" maxlength="200">
+      <button type="submit" id="l-go">Log in</button>
+      <p class="msg" id="l-msg" role="alert"></p>
+      <button type="button" class="linkbtn" id="to-forgot">Forgot password?</button>
+    </form></div>
+  </section>
+
+  <section id="forgot" hidden>
+    <h1>Forgot password</h1>
+    <p class="sub">Type the email you log in with. We'll email you a link to pick a new password.</p>
+    <div class="auth"><form class="card" id="forgotform" novalidate>
+      <label for="f-email">Email</label><input id="f-email" type="email" autocomplete="username" maxlength="120">
+      <button type="submit" id="f-go">Email me a reset link</button>
+      <p class="msg" id="f-msg" role="alert"></p>
+      <button type="button" class="linkbtn" data-back>Back to login</button>
+    </form></div>
+  </section>
+
+  <section id="linkset" hidden>
+    <h1 id="k-title">Pick a password</h1>
+    <p class="sub">You'll use it with your email to log in from now on.</p>
+    <div class="auth"><form class="card" id="linkform" novalidate>
+      <label for="k-email">Your login</label><input id="k-email" type="email" autocomplete="username" readonly>
+      <label for="k-pass">New password (8 or more characters)</label><input id="k-pass" type="password" autocomplete="new-password" maxlength="200">
+      <button type="submit" id="k-go">Save and log in</button>
+      <p class="msg" id="k-msg" role="alert"></p>
+    </form></div>
+  </section>
+
+  <section id="linkbad" hidden>
+    <h1>Link not working</h1>
+    <p class="sub" id="b-msg"></p>
+    <div class="auth"><div class="card">
+      <p class="sub" style="margin-bottom:14px">Already set a password? Log in with it. If not, ask NOCTRA to send your welcome email again.</p>
+      <button type="button" data-back>Go to login</button>
+    </div></div>
+  </section>
+
+  <section id="in" hidden>
+    <div class="me"><div><h1 id="name"></h1><div class="who" id="who"></div></div><button type="button" class="ghost" id="logout">Log out</button></div>
+    <p class="msg err" id="d-msg" role="alert"></p>
+    <div id="dash" hidden>
+      <div class="card off" id="paused" hidden>Your link is paused right now: sales through it aren't being counted. Ask NOCTRA about it.</div>
+      <div class="big">
+        <div><b id="tickets">0</b><small>Tickets</small></div>
+        <div><b id="orders">0</b><small>Orders</small></div>
+        <div><b id="money">0</b><small>KSh sold</small></div>
+      </div>
+      <div class="card">
+        <div class="lbl">Your ticket link: share it to sell</div>
+        <div class="link"><input id="link" readonly aria-label="Your ticket link"><button type="button" id="copy">Copy</button></div>
+        <a class="wa" id="wa" target="_blank" rel="noopener">Share on WhatsApp</a>
+        <p class="fine">Anyone who buys after opening your link counts for you, even if they come back later (up to 30 days, on the same phone). Buyers pay NOCTRA. Only paid tickets are counted.</p>
+      </div>
+      <div class="card">
+        <div class="lbl">The event</div>
+        <b id="e-name"></b><p class="sub" id="e-when"></p>
+        <ul class="prices" id="e-prices"></ul>
+      </div>
+    </div>
+    <h2>Change your password</h2>
+    <form class="card pw" id="pw" novalidate>
+      <label for="p-old">Current password</label><input id="p-old" type="password" autocomplete="current-password" maxlength="200">
+      <label for="p-new">New password (8 or more characters)</label><input id="p-new" type="password" autocomplete="new-password" maxlength="200">
+      <button type="submit" id="p-go">Change password</button>
+      <p class="msg" id="p-msg" role="alert"></p>
+    </form>
+  </section>
+</div>
+<script>
+(() => {
+  const $ = id => document.getElementById(id), money = n => Number(n || 0).toLocaleString("en-KE");
+  let token = new URLSearchParams(location.search).get("link") || "";
+  const only = id => { ["loading", "out", "forgot", "linkset", "linkbad", "in"].forEach(s => $(s).hidden = s !== id); window.scrollTo(0, 0); };
+  const say = (id, text, ok) => { $(id).className = "msg " + (ok ? "ok" : "err"); $(id).textContent = text; };
+  async function call(url, body) {
+    const opt = { cache: "no-store", credentials: "same-origin" };
+    if (body) Object.assign(opt, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    try { const r = await fetch(url, opt); return { r, d: await r.json().catch(() => ({})) }; }
+    catch { return { r: { ok: false, status: 0 }, d: { error: "No connection. Check your internet and try again." } }; }
+  }
+  const account = body => call("/api/account", body);
+  // Staff who end up here go to their own page.
+  const enter = d => d.organizer ? showIn(d.organizer) : location.replace("/staff/");
+
+  async function showIn(o) {
+    only("in"); $("name").textContent = o.name; $("who").textContent = o.email; $("dash").hidden = true; $("d-msg").textContent = "";
+    const { r, d } = await call("/api/tickets?organizer=1");
+    if (r.status === 401) return only("out");
+    if (!r.ok) return say("d-msg", d.error || "Couldn't load your sales. Refresh to try again.");
+    $("name").textContent = d.name; $("paused").hidden = !d.off;
+    $("tickets").textContent = d.tickets; $("orders").textContent = d.orders; $("money").textContent = money(d.money);
+    const link = location.origin + "/act1/?m=" + d.code; $("link").value = link;
+    $("wa").href = "https://wa.me/?text=" + encodeURIComponent("Get your NOCTRA " + (d.event.name || "Act 1") + " tickets here: " + link);
+    $("e-name").textContent = "NOCTRA " + (d.event.name || "Act 1"); $("e-when").textContent = [d.event.date, d.event.place].filter(Boolean).join(" · ");
+    $("e-prices").replaceChildren(...d.event.prices.map(p => { const li = document.createElement("li"), n = document.createElement("span"), b = document.createElement("b"); n.textContent = p.name; b.textContent = "KSh " + money(p.price); li.append(n, b); return li; }));
+    $("dash").hidden = false;
+  }
+  $("copy").onclick = async () => { try { await navigator.clipboard.writeText($("link").value); } catch { $("link").select(); document.execCommand("copy"); } $("copy").textContent = "Copied"; setTimeout(() => $("copy").textContent = "Copy", 1600); };
+
+  // Each form: send it with its button off, show the error, or carry on.
+  const form = (id, go, msg, body, ok) => $(id).addEventListener("submit", async e => {
+    e.preventDefault(); $(msg).textContent = ""; $(go).disabled = true;
+    const { r, d } = await account(body()); $(go).disabled = false;
+    if (r.ok) ok(d); else if (r.status === 410) { $("b-msg").textContent = d.error; only("linkbad"); } else say(msg, d.error || "Didn't work. Try again.");
+  });
+  form("login", "l-go", "l-msg", () => ({ action: "login", email: $("l-email").value, password: $("l-pass").value }), d => { $("l-pass").value = ""; enter(d); });
+  form("forgotform", "f-go", "f-msg", () => ({ action: "forgot", email: $("f-email").value }), () => say("f-msg", "Done. If that email has a login, a reset link is on its way. It works for 1 hour. Check Spam if you can't see it.", true));
+  form("linkform", "k-go", "k-msg", () => ({ action: "link_use", token, password: $("k-pass").value }), d => { $("k-pass").value = ""; token = ""; history.replaceState(null, "", location.pathname); enter(d); });
+  form("pw", "p-go", "p-msg", () => ({ action: "password", old: $("p-old").value, password: $("p-new").value }), () => { $("pw").reset(); say("p-msg", "Password changed. Other phones and computers were logged out.", true); });
+  $("to-forgot").onclick = () => { $("f-email").value = $("l-email").value; $("f-msg").textContent = ""; only("forgot"); };
+  document.querySelectorAll("[data-back]").forEach(b => b.onclick = () => { token = ""; history.replaceState(null, "", location.pathname); only("out"); });
+  $("logout").onclick = async () => { const { r } = await account({ action: "logout" }); if (r.ok) only("out"); else say("d-msg", "Not logged out. Try again."); };
+
+  (async () => {
+    if (token) {
+      const { r, d } = await account({ action: "link", token });
+      if (!r.ok) { $("b-msg").textContent = d.error || "This link has expired or was already used."; return only("linkbad"); }
+      $("k-title").textContent = d.kind === "invite" ? "Welcome, " + d.name : "New password"; $("k-email").value = d.email;
+      return only("linkset");
+    }
+    const { r, d } = await account();
+    if (!r.ok) return say("loading", d.error || "Couldn't load. Refresh to try again.");
+    if (d.user || d.organizer) enter(d); else only("out");
+  })();
+})();
+</script>
+</body>
+</html>
