@@ -287,7 +287,7 @@
     #mode > * { margin-left:0 !important; }
     #mode button.sm { padding:4px 9px; font-size:10px; }
     /* Every tab in view at once: a grid of 4 per row, each count as a small badge in the corner. */
-    .tabs { display:grid; grid-auto-flow:row; grid-template-columns:repeat(4, 1fr); gap:6px 3px; padding:8px 4px 4px; margin-left:-4px; margin-right:-4px; }
+    .tabs { display:grid; grid-auto-flow:row; grid-template-columns:repeat(3, 1fr); gap:6px 3px; padding:8px 4px 4px; margin-left:-4px; margin-right:-4px; }
     .tabs button { position:relative; font-size:10.5px; letter-spacing:.03em; padding:11px 2px; min-width:0; overflow:visible; }
     .tabs button[hidden] { display:none; }
     .tabs i { position:absolute; top:-6px; right:-2px; min-width:15px; padding:1px 4px; font-size:9px; line-height:12px; display:inline-block; border:1px solid var(--line); }
@@ -350,6 +350,7 @@
     <button type="button" role="tab" data-tab="site">Site <i id="b-site"></i></button>
     <button type="button" role="tab" data-tab="lineup">Lineup <i id="b-lineup"></i></button>
     <button type="button" role="tab" data-tab="marketers">Marketers <i id="b-mk"></i></button>
+    <button type="button" role="tab" data-tab="organizers">Organizers <i id="b-org"></i></button>
     <button type="button" role="tab" data-tab="staff">Staff <i id="b-staff"></i></button>
   </nav>
 
@@ -672,6 +673,18 @@
     </div>
     <p class="count" id="mkcount" style="margin-top:14px"></p>
     <div class="orders" id="mklist"></div>
+   </section>
+
+   <section class="pane" data-pane="organizers" role="tabpanel" hidden>
+    <div class="card">
+      <b>Add an organizer</b>
+      <p class="count" style="margin-top:6px">Each organizer gets their own private page with their Act 1 ticket link, the tickets they sold and the money made. Buyers pay NOCTRA, and you pay the organizer yourself. Only admins see this tab.</p>
+      <div style="margin-top:10px"><label for="org-name">Name</label>
+      <div class="mkrow"><input id="org-name" maxlength="60" autocomplete="off" placeholder="e.g. Zawadi Events"><button type="button" id="org-add">+ Add organizer</button></div></div>
+      <p class="count" id="org-amsg" style="margin-top:8px"></p>
+    </div>
+    <p class="count" id="orgcount" style="margin-top:14px"></p>
+    <div class="orders" id="orglist"></div>
    </section>
 
    <section class="pane" data-pane="staff" role="tabpanel" hidden>
@@ -1599,7 +1612,7 @@
   const DID = { void: "Cancelled a ticket", unvoid: "Brought a ticket back", uncheckin: "Undid a check-in", edit: "Edited an order", ticket_edit: "Edited a ticket", retier: "Changed a ticket's type", resend: "Resent tickets", comp: "Made a guest ticket",
     settings: "Saved ticket settings", type_add: "Added a ticket type", type_delete: "Deleted a ticket type", crew_add: "Made a crew pass", crew_revoke: "Revoked a crew pass", crew_restore: "Restored a crew pass", crew_email: "Emailed a crew pass", crew_email_many: "Emailed crew passes", crew_staff: "Sent a crew tag",
     mail_test: "Sent a test email", site: "Saved the website", site_poster: "Changed the poster", notify_send: "Emailed the waiting list", promo_add: "Made a promo code", promo_on: "Switched on a promo code", promo_off: "Switched off a promo code", promo_delete: "Deleted a promo code",
-    mk_add: "Added a marketer", mk_edit: "Edited a marketer", mk_remove: "Removed a marketer", mk_reward: "Changed the marketers' reward", mk_newkey: "Made a new marketer link", lineup_save: "Saved the lineup", lineup_img: "Changed a lineup photo", lineup_draw: "Drew a lineup winner", lineup_clear: "Cleared a lineup winner",
+    mk_add: "Added a marketer", mk_edit: "Edited a marketer", mk_remove: "Removed a marketer", mk_reward: "Changed the marketers' reward", mk_newkey: "Made a new marketer link", org_add: "Added an organizer", org_edit: "Edited an organizer", org_remove: "Removed an organizer", org_newkey: "Made a new organizer page link", lineup_save: "Saved the lineup", lineup_img: "Changed a lineup photo", lineup_draw: "Drew a lineup winner", lineup_clear: "Cleared a lineup winner",
     staff_add: "Added a staff login", staff_perms: "Changed access", staff_role: "Changed access", staff_off: "Switched off a login", staff_on: "Switched on a login", staff_password: "Set someone's password", staff_link: "Made a login link", staff_decline: "Declined a request", staff_delete: "Deleted a login" };
   $("stafflog").onclick = async () => {
     $("log-rows").textContent = ""; $("log-sum").textContent = "Loading…"; $("logdlg").showModal();
@@ -1823,9 +1836,9 @@
   }
   // ---------- login ----------
   function render() {
-    renderSummary(); renderSettings(); renderCrew(); renderOrders(); renderOverview(); renderStaff(); renderSite(); renderLineup(); renderMarketers(); renderPromos(); renderNotify(); renderNews(); badges();
+    renderSummary(); renderSettings(); renderCrew(); renderOrders(); renderOverview(); renderStaff(); renderSite(); renderLineup(); renderMarketers(); renderOrganizers(); renderPromos(); renderNotify(); renderNews(); badges();
     // Only the tabs and buttons this login may use.
-    const show = { overview: can("find", "edit", "guests"), orders: can("find", "edit", "guests"), crew: can("crew"), settings: can("settings"), site: can("site"), lineup: can("site"), marketers: can("settings"), staff: can("staff") };
+    const show = { overview: can("find", "edit", "guests"), orders: can("find", "edit", "guests"), crew: can("crew"), settings: can("settings"), site: can("site"), lineup: can("site"), marketers: can("settings"), organizers: !!data.organizers, staff: can("staff") };
     document.querySelectorAll("#tabs [data-tab]").forEach(b => b.hidden = !show[b.dataset.tab]);
     ["addcomp"].forEach(id => $(id).hidden = !can("guests"));
     document.querySelectorAll('[data-do="addcomp"]').forEach(b => b.hidden = !can("guests"));
@@ -2101,6 +2114,7 @@
     if (b) b.disabled = false;
     if (!r.ok || d.error) { toast(d.error || "Didn't save."); return null; }
     if (d.marketers) { data.marketers = d.marketers; renderMarketers(); }
+    if (d.organizers) { data.organizers = d.organizers; renderOrganizers(); }
     toast(ok); return d;
   }
   $("mk-reward").addEventListener("input", () => mkRewardDirty = true);
@@ -2114,8 +2128,45 @@
     $("mk-amsg").textContent = "Added with code " + d.code + ". Copy their links below.";
   };
 
+  // ---------- organizers (admins only) ----------
+  function renderOrganizers() {
+    const box = $("orglist"), o = data.organizers; box.textContent = "";
+    if (!o) return;
+    const list = o.list, sold = list.reduce((a, x) => a + x.tickets, 0);
+    $("orgcount").textContent = list.length ? list.length + " organizer" + (list.length === 1 ? "" : "s") + " · " + sold + " ticket" + (sold === 1 ? "" : "s") + " sold · " + money(list.reduce((a, x) => a + x.money, 0)) : "";
+    $("b-org").textContent = list.length || "";
+    if (o.error) { box.appendChild(el("div", "card empty", "Couldn't load the organizers. Press Refresh in a minute.")); return; }
+    if (!list.length) { box.appendChild(el("div", "card empty", "No organizers yet. Add one above, then send them their page.")); return; }
+    list.forEach(x => {
+      const card = el("div", "order"), head = el("div", "head"), who = el("div", "who"), meta = el("div", "meta"), foot = el("div", "ofoot");
+      const nm = el("b", null, x.name + " "); nm.appendChild(el("span", "pill " + (x.off ? "p-void" : "p-live"), x.off ? "Paused" : "Selling")); who.append(nm);
+      if (x.note) who.appendChild(el("div", null, x.note));
+      meta.append(el("div", "mkbig", money(x.money)), el("div", null, x.tickets + (x.tickets === 1 ? " ticket · " : " tickets · ") + x.orders + (x.orders === 1 ? " order" : " orders")), el("div", null, x.last ? "Last sale " + when(x.last) : "No sales yet"));
+      head.append(who, meta);
+      const page = location.origin + "/act1/m/?k=" + x.key, sale = location.origin + "/act1/?m=" + x.code;
+      foot.appendChild(btn("Copy their page link", "sm", () => copy(page)));
+      const a = el("a", "ghost btnlink sm", "Send on WhatsApp"); a.href = "https://wa.me/?text=" + encodeURIComponent("Hi " + x.name + "! This is your private NOCTRA Act 1 organizer page: " + page + "\nIt has your ticket link to share, and shows what you've sold. Keep this page to yourself."); a.target = "_blank"; a.rel = "noopener"; foot.appendChild(a);
+      foot.appendChild(btn("Copy ticket link", "ghost sm", () => copy(sale)));
+      foot.appendChild(btn("Edit", "ghost sm", () => {
+        const name = prompt("Name", x.name); if (name === null) return;
+        const note = prompt("Note (only admins see it)", x.note || ""); if (note === null) return;
+        mkAct({ action: "org_edit", code: x.code, name, note }, "Saved.");
+      }));
+      foot.appendChild(btn(x.off ? "Resume link" : "Pause link", "ghost sm", () => mkAct({ action: "org_edit", code: x.code, off: !x.off }, x.off ? "Link working again." : "Link paused: new sales won't count.")));
+      foot.appendChild(btn("New page link", "ghost sm", () => { if (confirm("Make a new page link for " + x.name + "? The old one stops working. Their ticket link stays the same.")) mkAct({ action: "org_newkey", code: x.code }, "New page link made. Copy it and send it."); }));
+      if (!x.tickets) foot.appendChild(btn("Remove", "ghost sm danger", () => { if (confirm("Remove " + x.name + "? Their page and ticket link stop working for them.")) mkAct({ action: "org_remove", code: x.code }, "Removed."); }));
+      card.append(head, foot); box.appendChild(card);
+    });
+  }
+  $("org-name").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); $("org-add").click(); } });
+  $("org-add").onclick = async () => {
+    const name = $("org-name").value.trim(), d = await mkAct({ action: "org_add", name }, "Organizer added.", $("org-add"));
+    if (!d) return;
+    $("org-name").value = ""; $("org-amsg").textContent = name + " is added. Send them their page link below.";
+  };
+
   // ---------- tabs ----------
-  const TABS = ["overview", "orders", "crew", "settings", "site", "lineup", "marketers", "staff"];
+  const TABS = ["overview", "orders", "crew", "settings", "site", "lineup", "marketers", "organizers", "staff"];
   const open_ = () => TABS.filter(t => !document.querySelector('#tabs [data-tab="' + t + '"]').hidden);
   function showTab(name, focus) {
     if (!open_().includes(name)) name = open_()[0] || "overview";

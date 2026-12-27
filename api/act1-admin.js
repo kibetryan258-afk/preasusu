@@ -29,6 +29,8 @@ async function gate(req) {
   if (!can(me, ...PAGE_PERMS)) return { res: json({ error: "Your login is for the door scanner only.", role: me.role }, 403) };
   return { me };
 }
+// Organizers are for full admins only (every permission ticked).
+const isAdmin = me => ALL_PERMS.every(p => can(me, p));
 const meView = me => ({ via: me.via, name: me.name || "", email: me.email || "", id: me.id || null, perms: me.perms });
 // Which permission each action needs.
 const NEEDS = {
@@ -41,6 +43,7 @@ const NEEDS = {
   site: "site", site_poster: "site", notify_send: "site",
   promo_add: "settings", promo_on: "settings", promo_off: "settings", promo_delete: "settings",
   mk_add: "settings", mk_edit: "settings", mk_remove: "settings", mk_reward: "settings", mk_newkey: "settings",
+  org_add: "staff", org_edit: "staff", org_remove: "staff", org_newkey: "staff",
   lineup_save: "site", lineup_img: "site", lineup_guesses: "site", lineup_draw: "site", lineup_clear: "site",
 };
 
@@ -98,7 +101,7 @@ export async function GET(req) {
     let requests = [];
     if (dbConfigured() && can(me, "staff")) { try { staff = await listStaff(); requests = await listRequests(); } catch (e) { console.error("staff list failed:", e && e.code, String((e && e.message) || e).slice(0, 200)); staff = null; } }
     const seesOrders = can(me, "find", "edit", "guests");
-    return json({ me: meView(me), perms: PERMS, logins: dbConfigured(), staff: can(me, "staff") ? staff : null, requests: can(me, "staff") ? requests : [], site: can(me, "site") ? await loadSite() : null, lineup: can(me, "site") ? await lineupView() : null, notify: can(me, "site") ? await notifyView() : null, news: can(me, "site") ? await newsView() : null, marketers: can(me, "settings") ? await marketersView() : null, promos: can(me, "settings") ? await promosView() : null, summary: { tiers: s.tiers, total: s.total, milestones: cfg.milestones || [], customers: await countDocsSafe("act1/seq/"), totalSold: s.totalSold, ...(seesOrders ? { revenue } : {}), tickets, inside, comps, test, crew: crew.filter(c => !c.revokedAt).length, crewIn, payments: paymentsMode(), mail: mailConfigured(), mailVia: mailProviders(), now: new Date().toISOString() }, orders: seesOrders ? orders : [], crew: can(me, "crew") ? crew : [] });
+    return json({ me: meView(me), perms: PERMS, logins: dbConfigured(), staff: can(me, "staff") ? staff : null, requests: can(me, "staff") ? requests : [], site: can(me, "site") ? await loadSite() : null, lineup: can(me, "site") ? await lineupView() : null, notify: can(me, "site") ? await notifyView() : null, news: can(me, "site") ? await newsView() : null, ...(await marketersView(me)), promos: can(me, "settings") ? await promosView() : null, summary: { tiers: s.tiers, total: s.total, milestones: cfg.milestones || [], customers: await countDocsSafe("act1/seq/"), totalSold: s.totalSold, ...(seesOrders ? { revenue } : {}), tickets, inside, comps, test, crew: crew.filter(c => !c.revokedAt).length, crewIn, payments: paymentsMode(), mail: mailConfigured(), mailVia: mailProviders(), now: new Date().toISOString() }, orders: seesOrders ? orders : [], crew: can(me, "crew") ? crew : [] });
   } catch {
     return json({ error: "Couldn't load the orders. Try again in a minute." }, 503);
   }
@@ -117,10 +120,14 @@ async function promosView() {
   try { return { list: await promoList() }; }
   catch (e) { console.error("promo codes failed:", String((e && e.message) || e).slice(0, 160)); return { list: [], error: true }; }
 }
-// The marketers and their sales, for the Marketers tab
-async function marketersView() {
-  try { const m = await loadMarketers(); return { reward: m.reward, list: await marketerStats(m) }; }
-  catch (e) { console.error("marketers failed:", e && e.code, String((e && e.message) || e).slice(0, 200)); return { reward: "", list: [], error: true }; }
+// The marketers and the organizers with their sales, for the tabs this login may see
+async function marketersView(me) {
+  const mk = can(me, "settings"), org = isAdmin(me);
+  if (!mk) return { marketers: null, organizers: null };
+  try {
+    const m = await loadMarketers(), rows = await marketerStats(m);
+    return { marketers: { reward: m.reward, list: rows.filter(x => !x.org) }, organizers: org ? { list: rows.filter(x => x.org) } : null };
+  } catch (e) { console.error("marketers failed:", e && e.code, String((e && e.message) || e).slice(0, 200)); return { marketers: { reward: "", list: [], error: true }, organizers: org ? { list: [], error: true } : null }; }
 }
 
 // How many real paying customers there have been (for the lucky customer numbers).
@@ -151,6 +158,7 @@ export async function POST(req) {
   const need = String(b.action || "").startsWith("staff_") ? "staff" : NEEDS[b.action];
   if (!need) return json({ error: "Unknown action." }, 400);
   if (!can(me, need)) return json({ error: "Your login doesn't have " + PERMS[need] + " access. Ask someone with Staff logins access." }, 403);
+  if (b.action.startsWith("org_") && !isAdmin(me)) return json({ error: "Only an admin can manage organizers." }, 403);
   // Read before the action: a deleted login or request is gone afterwards.
   const log = !NOT_LOGGED.includes(b.action), target = log ? await targetOf(b).catch(() => "") : "";
   const out = await act(b, me);
@@ -173,11 +181,10 @@ async function act(b, me) {
       const r = await promoAction(b);
       return r.error ? json(r, 400) : json({ ...r, promos: await promosView() });
     }
-    if (String(b.action || "").startsWith("mk_")) {
+    if (/^(mk|org)_/.test(String(b.action || ""))) {
       const r = await marketerAction(b);
       if (r.error) return json({ error: r.error }, 400);
-      const m = await loadMarketers();
-      return json({ ok: true, code: r.code, marketers: { reward: m.reward, list: await marketerStats(m) } });
+      return json({ ok: true, code: r.code, ...(await marketersView(me)) });
     }
     // Email everyone who asked to hear when tickets open, and the home page newsletter list. Only once sales are open, so the link works.
     if (b.action === "notify_send") {

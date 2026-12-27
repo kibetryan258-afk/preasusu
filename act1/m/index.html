@@ -52,7 +52,7 @@
   <div class="brand"><b>✦</b> NOCTRA · ACT 1</div>
   <div id="err" class="card" hidden><p class="muted" id="errmsg"></p></div>
   <div id="page" hidden>
-    <p class="kick">My sales</p>
+    <p class="kick" id="kick">My sales</p>
     <h1 id="name"></h1>
     <div class="card off" id="paused" hidden>Your link is paused right now: sales through it aren't being counted. Ask NOCTRA about it.</div>
     <div class="big">
@@ -60,14 +60,14 @@
       <div class="rank"><b id="rank">–</b><small id="rankof">Your rank</small></div>
       <div><b id="money">0</b><small>KSh sold</small></div>
     </div>
-    <div class="card reward"><div class="lbl">The reward</div><p id="reward"></p></div>
+    <div class="card reward" id="rewardcard"><div class="lbl">The reward</div><p id="reward"></p></div>
     <div class="card">
       <div class="lbl">Your link: share it to sell tickets</div>
       <div class="link"><input id="link" readonly aria-label="Your link"><button type="button" id="copy">Copy</button></div>
       <div class="row"><a class="btn ghost" id="wa" target="_blank" rel="noopener">Share on WhatsApp</a><button type="button" class="ghost" id="share" hidden>Share…</button></div>
       <p class="muted" style="margin-top:10px">Anyone who buys tickets after opening your link counts for you, even if they come back to buy later (up to 30 days, on the same phone).</p>
     </div>
-    <div class="card"><div class="lbl">Top sellers</div><ol id="board"></ol><p class="muted" id="noboard">No sales yet. Be the first on the board.</p></div>
+    <div class="card" id="boardcard"><div class="lbl">Top sellers</div><ol id="board"></ol><p class="muted" id="noboard">No sales yet. Be the first on the board.</p></div>
     <p class="muted" style="margin-top:16px">Counts paid tickets only. Updated every time you open this page. <a href="" id="refresh">Refresh</a></p>
   </div>
 </main>
@@ -82,7 +82,12 @@
     $("name").textContent = d.name; $("paused").hidden = !d.off;
     $("tickets").textContent = d.tickets; $("money").textContent = money(d.money);
     $("rank").textContent = d.rank ? "#" + d.rank : "–"; $("rankof").textContent = d.rank ? "of " + d.of + " selling" : "Not ranked yet";
-    $("reward").textContent = d.reward;
+    if (d.org) { // an organizer's page: no rank, reward or board
+      $("kick").textContent = "Organizer"; document.title = "NOCTRA · Organizer";
+      $("rank").textContent = d.orders; $("rankof").textContent = d.orders === 1 ? "Order" : "Orders"; $("rank").parentElement.classList.remove("rank");
+      $("rewardcard").hidden = $("boardcard").hidden = true;
+    }
+    $("reward").textContent = d.reward || "";
     const link = location.origin + "/act1/?m=" + d.code;
     $("link").value = link;
     const text = "Get your NOCTRA Act 1 tickets here: " + link;
@@ -90,8 +95,8 @@
     $("copy").onclick = async () => { try { await navigator.clipboard.writeText(link); } catch { $("link").select(); document.execCommand("copy"); } $("copy").textContent = "Copied"; setTimeout(() => $("copy").textContent = "Copy", 1600); };
     if (navigator.share) { $("share").hidden = false; $("share").onclick = () => navigator.share({ title: "NOCTRA Act 1", text: "Get your NOCTRA Act 1 tickets here:", url: link }).catch(() => {}); }
     const ol = $("board"); ol.textContent = "";
-    d.board.forEach(x => { const li = document.createElement("li"); li.className = (x.me ? "me " : "") + (x.rank === 1 ? "top" : ""); const n = document.createElement("span"); n.className = "n"; n.textContent = x.rank; const nm = document.createElement("span"); nm.textContent = x.name; const t = document.createElement("span"); t.className = "t"; t.textContent = x.tickets; li.append(n, nm, t); ol.appendChild(li); });
-    $("noboard").hidden = d.board.length > 0;
+    (d.board || []).forEach(x => { const li = document.createElement("li"); li.className = (x.me ? "me " : "") + (x.rank === 1 ? "top" : ""); const n = document.createElement("span"); n.className = "n"; n.textContent = x.rank; const nm = document.createElement("span"); nm.textContent = x.name; const t = document.createElement("span"); t.className = "t"; t.textContent = x.tickets; li.append(n, nm, t); ol.appendChild(li); });
+    $("noboard").hidden = !!(d.board && d.board.length);
     $("page").hidden = false;
   }).catch(() => fail("Couldn't load your sales. Check your connection and try again."));
   $("refresh").onclick = e => { e.preventDefault(); location.reload(); };

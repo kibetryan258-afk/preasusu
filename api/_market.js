@@ -1,6 +1,8 @@
 // Marketers: people who sell Act 1 tickets with their own link (/act1/?m=CODE). Every paid order made through a
 // link is credited to that marketer (the order keeps "by": CODE), and the one who sells the most gets the reward.
-// Stored at act1/marketers.json: { reward, list: [{ code, name, phone, email, note, key, at, off }] }.
+// Stored at act1/marketers.json: { reward, list: [{ code, name, phone, email, note, key, at, off, org }] }.
+// Organizers (org: true) are in the same list, so their links work the same way, but only an admin manages them (the
+// org_ actions) and they are left out of the marketers' board and reward. Their page shows only their own sales.
 // "key" is a private code for the marketer's own stats page (/act1/m/?k=KEY): it shows their sales and rank.
 import crypto from "node:crypto";
 import { readJson, save, listAll, loadSettings, priceIn, tierOfCode } from "./_act1.js";
@@ -38,20 +40,24 @@ function codeFor(m, name, want) {
 
 export async function marketerAction(b) {
   const m = await loadMarketers();
+  // org_add, org_edit… do the same as mk_add, mk_edit… for organizers. Neither can touch the other's people.
+  const org = String(b.action).startsWith("org_"), who = org ? "organizer" : "marketer";
+  if (org) b = { ...b, action: "mk_" + b.action.slice(4) };
+  if (org && b.action === "mk_reward") return { error: "Unknown action." };
   if (b.action === "mk_reward") { m.reward = clean(b.reward, 300); await store(m); return { ok: true }; }
   if (b.action === "mk_add") {
     const name = clean(b.name, 60);
-    if (name.length < 2) return { error: "Type the marketer's name." };
+    if (name.length < 2) return { error: `Type the ${who}'s name.` };
     if (b.code && !okMk(tidyMk(b.code))) return { error: "A link code is 2 to 16 letters or numbers." };
     if (b.code && m.list.some(x => x.code === tidyMk(b.code))) return { error: "That link code is taken. Choose another." };
-    if (m.list.length >= 300) return { error: "That's the most marketers the list can hold." };
-    const rec = { rnd: true, code: codeFor(m, name, b.code), name, phone: clean(b.phone, 20), email: clean(b.email, 120), note: clean(b.note, 120), key: crypto.randomBytes(12).toString("base64url"), at: new Date().toISOString(), off: false };
+    if (m.list.length >= 300) return { error: "That's the most people the list can hold." };
+    const rec = { rnd: true, code: codeFor(m, name, b.code), name, phone: clean(b.phone, 20), email: clean(b.email, 120), note: clean(b.note, 120), key: crypto.randomBytes(12).toString("base64url"), at: new Date().toISOString(), off: false, ...(org ? { org: true } : {}) };
     m.list.push(rec); await store(m); return { ok: true, code: rec.code };
   }
-  const rec = m.list.find(x => x.code === tidyMk(b.code));
-  if (!rec) return { error: "That marketer isn't on the list." };
+  const rec = m.list.find(x => x.code === tidyMk(b.code) && !!x.org === org);
+  if (!rec) return { error: `That ${who} isn't on the list.` };
   if (b.action === "mk_edit") {
-    if (b.name !== undefined) { const n = clean(b.name, 60); if (n.length < 2) return { error: "Type the marketer's name." }; rec.name = n; }
+    if (b.name !== undefined) { const n = clean(b.name, 60); if (n.length < 2) return { error: `Type the ${who}'s name.` }; rec.name = n; }
     if (b.phone !== undefined) rec.phone = clean(b.phone, 20);
     if (b.email !== undefined) rec.email = clean(b.email, 120);
     if (b.note !== undefined) rec.note = clean(b.note, 120);
@@ -59,12 +65,14 @@ export async function marketerAction(b) {
     await store(m); return { ok: true };
   }
   if (b.action === "mk_newkey") { rec.key = crypto.randomBytes(12).toString("base64url"); await store(m); return { ok: true }; }
+  // An organizer is owed money for what they sold, so that record can't be deleted.
+  if (b.action === "mk_remove" && org && (await marketerStats(m)).find(x => x.code === rec.code).tickets) return { error: "They have sales, so they can't be removed. Pause their link instead." };
   if (b.action === "mk_remove") { m.list = m.list.filter(x => x !== rec); await store(m); return { ok: true }; }
   return { error: "Unknown action." };
 }
 
 // Who sold what: real paid orders only (no test orders, no guest list), cancelled tickets left out.
-// Ranked by tickets sold, then by money. A group ticket counts once per person it lets in.
+// Marketers are ranked by tickets sold, then by money; organizers aren't ranked. A group ticket counts once per person it lets in.
 export async function marketerStats(m) {
   m = m || await loadMarketers();
   const cfg = await loadSettings();
@@ -84,7 +92,7 @@ export async function marketerStats(m) {
   const rows = m.list.map(x => ({ ...x, ...by.get(x.code) }))
     .sort((a, b) => b.tickets - a.tickets || b.money - a.money || String(a.at).localeCompare(String(b.at)));
   let rank = 0, prev = null;
-  rows.forEach((r, i) => { const k = r.tickets + ":" + r.money; if (k !== prev) { rank = i + 1; prev = k; } r.rank = r.tickets ? rank : null; });
+  rows.filter(r => !r.org).forEach((r, i) => { const k = r.tickets + ":" + r.money; if (k !== prev) { rank = i + 1; prev = k; } r.rank = r.tickets ? rank : null; });
   return rows;
 }
 
@@ -97,10 +105,12 @@ export async function marketerPage(key) {
   if (!me) return null;
   const rows = await marketerStats(m);
   const mine = rows.find(r => r.code === me.code);
+  if (me.org) return { org: true, name: me.name, code: me.code, off: !!me.off, tickets: mine.tickets, orders: mine.orders, money: mine.money, last: mine.last };
+  const others = rows.filter(r => !r.org && r.tickets);
   return {
     name: me.name, code: me.code, off: !!me.off, reward: m.reward,
-    tickets: mine.tickets, orders: mine.orders, money: mine.money, rank: mine.rank, of: rows.filter(r => r.tickets).length,
-    board: rows.filter(r => r.tickets).slice(0, 10).map(r => ({ name: r.name.split(" ")[0], tickets: r.tickets, rank: r.rank, me: r.code === me.code })),
+    tickets: mine.tickets, orders: mine.orders, money: mine.money, rank: mine.rank, of: others.length,
+    board: others.slice(0, 10).map(r => ({ name: r.name.split(" ")[0], tickets: r.tickets, rank: r.rank, me: r.code === me.code })),
   };
 }
 

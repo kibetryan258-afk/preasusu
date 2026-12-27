@@ -44,10 +44,10 @@ export async function GET(req) {
       let venue = null; try { venue = venueOf(await loadSite(), "holders"); } catch {}
       return json({ ...found, venue });
     }
-    // ?mk=<private key>: a marketer's own stats page. ?by=<code>: the first name on a marketer's link.
+    // ?mk=<private key>: a marketer's or organizer's own page. ?by=<code>: the first name on a marketer's link.
     if (u.searchParams.has("mk")) {
       const d = await marketerPage(u.searchParams.get("mk"));
-      return d ? json(d) : json({ error: "This link isn't on the marketers list. Ask NOCTRA for your link." }, 404);
+      return d ? json(d) : json({ error: "This link isn't on our list. Ask NOCTRA for your link." }, 404);
     }
     if (u.searchParams.has("by")) return json({ name: await marketerName(u.searchParams.get("by")) });
     // ?venue&code=…: the venue for someone holding a real ticket (when staff share it with ticket holders)
