@@ -28,7 +28,7 @@ Made on the admin page, **Settings** tab, by anyone with **Ticket settings** acc
 
 ## Run it on your computer
 
-Needs [Node.js 22](https://nodejs.org). `npm ci`, then `npm run dev`, then open http://localhost:3000. The terminal shows the admin login. It uses its own database file (`local.db`; delete it to start fresh), pretend payments and sends no emails, so nothing reaches the live site.
+Needs [Node.js 22](https://nodejs.org). On Windows, double-click `start-windows.bat`. Otherwise: `npm ci`, then `npm run dev`, then open http://localhost:3000. The terminal shows the admin login. It uses its own database file (`local.db`; delete it to start fresh), pretend payments and sends no emails, so nothing reaches the live site.
 
 ## Tests
 

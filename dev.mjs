@@ -1,5 +1,6 @@
 // Runs the whole site on this computer: npm run dev, then open http://localhost:3000
 // Nothing here touches the live site: the database is the file local.db, no email is sent, and payments are pretend.
+import { exec } from "node:child_process";
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
@@ -10,7 +11,8 @@ const EMAIL = "admin@local.test", PASSWORD = "local-admin";
 
 // Real keys set on this computer are never used.
 for (const k of Object.keys(process.env)) if (/TURSO|PAYSTACK|BREVO|RESEND|GMAIL|MAIL_|SETUP_CODE/.test(k)) delete process.env[k];
-process.env.TURSO_DATABASE_URL = "file:" + path.join(ROOT, "local.db").replace(/\\/g, "/");
+process.chdir(ROOT); // so local.db is always next to this file, whatever the folder is called
+process.env.TURSO_DATABASE_URL = "file:local.db";
 process.env.SITE_URL = HOME;
 
 const { addFirstAdmin } = await import("./api/_db.js");
@@ -53,7 +55,9 @@ async function answer(req, res) {
 
 const server = http.createServer((req, res) => answer(req, res).catch(e => { console.error(e); if (!res.headersSent) res.statusCode = 500; res.end("Error: see the terminal"); }));
 server.on("error", e => { console.error(e.code === "EADDRINUSE" ? `Port ${PORT} is busy. Close the other window running the site, or change the port.` : e); process.exit(1); });
-server.listen(PORT, "127.0.0.1", () => console.log(`
+server.listen(PORT, "127.0.0.1", () => {
+  if (process.env.NOCTRA_OPEN && process.platform === "win32") exec(`start "" ${HOME}`); // start-windows.bat: open the browser
+  console.log(`
 NOCTRA is running on this computer. Press Ctrl+C to stop.
 
   Home page   ${HOME}
@@ -64,4 +68,5 @@ NOCTRA is running on this computer. Press Ctrl+C to stop.
   Admin login: ${EMAIL} / ${PASSWORD}
 
 Separate from the live site: own database (local.db), pretend payments, no emails sent.
-`));
+`);
+});
