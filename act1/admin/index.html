@@ -65,17 +65,6 @@
   .bar i { display:block; height:100%; background:var(--red); border-radius:99px; }
   .tier .st { font-size:12px; color:var(--steel); }
   .pill + .pill { margin-left:5px; }
-  .linkbox { display:flex; gap:12px; align-items:center; justify-content:space-between; flex-wrap:wrap; margin-bottom:14px; }
-  .linkbox b { display:block; font-size:16px; }
-  .linkbox code { display:block; font-size:13px; color:var(--steel); overflow-wrap:anywhere; margin-top:4px; }
-  .linkbox > div:first-child { flex:1 1 240px; min-width:0; }
-  .linkbox .count { margin:4px 0 0; }
-  .sethead .btns { display:flex; gap:8px; flex-wrap:wrap; }
-  .order .slink { padding:10px 0 0; font-size:13px; color:var(--steel); overflow-wrap:anywhere; }
-  .order .slink b { color:var(--bone); }
-  .order.wait { border-color:var(--amber); }
-  .ofoot select { width:auto; flex:0 0 auto; font-size:13px; line-height:1.3; height:34px; padding:4px 30px 4px 10px; border-radius:8px; color:var(--bone); }
-  .btnlink { display:inline-block; font-weight:800; font-size:14px; letter-spacing:.08em; text-transform:uppercase; text-decoration:none; border-radius:11px; padding:13px 22px; background:var(--red); color:#fff; margin-top:12px; }
   .pill { display:inline-block; font-size:10px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; padding:3px 7px; border-radius:99px; border:1px solid currentColor; }
   .p-live { color:var(--green); } .p-test { color:var(--amber); } .p-off { color:var(--red); }
   .p-comp { color:var(--blue); } .p-prob { color:var(--red); } .p-void { color:var(--steel); }
@@ -160,15 +149,16 @@
 <div class="wrap">
   <header>
     <h1>NOCTRA <span>Act 1</span> · Tickets</h1>
-    <div class="links" id="links" hidden><span id="mode"></span><a href="/">Main site</a><a href="/act1/door/">Door</a><a href="/act1/" target="_blank" rel="noopener">Ticket page</a><a href="#" id="out">Log out</a></div>
+    <div class="links" id="links" hidden><span id="mode"></span><a href="/">Main site</a><a href="/act1/door/">Door</a><a href="/act1/" target="_blank" rel="noopener">Ticket page</a><a href="#" id="out">Lock</a></div>
   </header>
 
-  <div class="card" id="login" hidden>
-    <p class="count">Staff only. Log in with your staff account.</p>
-    <div class="row"><a class="btnlink" href="/staff/?next=/act1/admin/">Log in</a></div>
+  <form class="card" id="login">
+    <label for="key">Admin key</label>
+    <input id="key" type="password" autocomplete="current-password" required>
+    <div class="row"><button type="submit">Open</button></div>
     <p class="msg" id="lmsg"></p>
-  </div>
-  <p class="count" id="loading">Loading…</p>
+    <p class="count" style="margin-top:12px;text-align:center"><a href="/staff/?next=/act1/admin/" style="color:var(--bone)">Log in with your staff account</a></p>
+  </form>
 
   <nav class="tabs" id="tabs" role="tablist" aria-label="Admin sections" hidden>
     <button type="button" role="tab" data-tab="overview">Overview</button>
@@ -180,10 +170,6 @@
 
   <main id="app" hidden>
    <section class="pane" data-pane="overview" role="tabpanel">
-    <div class="card linkbox" id="mylink" hidden>
-      <div><b>Your ticket link</b><code id="ml-url"></code><p class="count" id="ml-sales"></p></div>
-      <button type="button" id="ml-copy">Copy link</button>
-    </div>
     <div class="kpis">
       <div class="card kpi"><b id="k-rev">–</b><span>Revenue</span><small id="k-rev2"></small></div>
       <div class="card kpi"><b id="k-sold">–</b><span>Tickets out</span><small id="k-sold2"></small></div>
@@ -238,14 +224,9 @@
 
    <section class="pane" data-pane="staff" role="tabpanel" hidden>
     <div class="sethead">
-      <p class="count">Staff logins. <b>Admin</b> can do everything on this page. <b>Organizer</b> gets their own ticket link, sees orders, and adds guest tickets and crew passes. <b>Door</b> can only use the door scanner. Everyone logs in at <a href="/staff/" target="_blank" rel="noopener" style="color:var(--bone)">/staff/</a>, and change their own password there.</p>
-      <div class="btns"><button type="button" id="addorg">+ Organizer</button><button type="button" class="ghost" id="addstaff">+ Staff login</button></div>
+      <p class="count">Staff logins. <b>Admin</b> can do everything on this page. <b>Door</b> can only use the door scanner. Staff log in at <a href="/staff/" target="_blank" rel="noopener" style="color:var(--bone)">/staff/</a>, and change their own password there.</p>
+      <button type="button" id="addstaff">+ Staff login</button>
     </div>
-    <div class="card linkbox">
-      <div><b>Sign-up link</b><code id="su-url"></code><p class="count">Send this to your team. They make their own login, then wait here until you approve them.</p></div>
-      <button type="button" class="ghost" id="su-copy">Copy link</button>
-    </div>
-    <div id="waiting" hidden><h2>Waiting for approval</h2><div class="orders" id="waitlist"></div><h2>Staff</h2></div>
     <p class="count" id="staffcount"></p>
     <div class="orders" id="stafflist"></div>
    </section>
@@ -339,11 +320,11 @@
 
 <dialog id="staffdlg">
   <form id="staffform" method="dialog">
-    <h3 id="f-title">New staff login</h3>
+    <h3>New staff login</h3>
     <div class="grid2">
       <div class="full"><label for="f-name">Name</label><input id="f-name" required maxlength="60"></div>
       <div class="full"><label for="f-email">Email (they log in with this)</label><input id="f-email" type="email" required maxlength="120" autocomplete="off"></div>
-      <div><label for="f-role">Access</label><select id="f-role"><option value="door">Door: scanner only</option><option value="organizer">Organizer: sell and help run</option><option value="admin">Admin: everything</option></select></div>
+      <div><label for="f-role">Access</label><select id="f-role"><option value="door">Door: scanner only</option><option value="admin">Admin: everything</option></select></div>
       <div><label for="f-pass">Password</label><input id="f-pass" required minlength="8" maxlength="200" autocomplete="new-password" spellcheck="false"></div>
     </div>
     <p class="hint">Send them the email and password yourself. They can change the password after logging in at /staff/. <a href="#" id="f-gen" style="color:var(--bone)">Make a password for me</a></p>
@@ -384,10 +365,11 @@
 <script>
 (() => {
   const $ = id => document.getElementById(id);
+  const KEY = "noctra-door-key"; // same login as the door page
+  let key = sessionStorage.getItem(KEY) || "";
   let data = null, timer = null;
-  let staff = null; // the staff login this page was opened with
-  const isAdmin = () => !!staff && staff.role === "admin"; // organizers see fewer buttons; the server checks too
-  const why = () => staff ? "Your login ran out. Log in again." : "";
+  let staff = null; // the staff login this page was opened with, if not the key
+  const why = () => key ? "Wrong key." : staff ? "Your login ran out. Log in again." : "";
   const EMAILJS = { service_id: "service_mpqcaof", template_id: "template_3bs7mzr", user_id: "OqswkUe3C76QUq_Ks" };
   const money = n => "KSh " + Number(n || 0).toLocaleString("en-KE");
   const when = t => t ? new Date(t).toLocaleString("en-KE", { timeZone: "Africa/Nairobi", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
@@ -396,27 +378,21 @@
   function toast(m) { const t = $("toast"); t.textContent = m; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 3200); }
 
   async function api(url, opt = {}) {
-    opt.headers = Object.assign({ "content-type": "application/json" }, opt.headers || {});
-    opt.credentials = "same-origin";
+    opt.headers = Object.assign({ "x-admin-key": key, "content-type": "application/json" }, opt.headers || {});
     opt.cache = "no-store";
     let r, d = {};
     try { r = await fetch(url, opt); d = await r.json().catch(() => ({})); }
     catch { return { r: { ok: false, status: 0 }, d: { error: "No connection." } }; }
     if (r.status === 401) lock(why());
-    if (r.status === 403 && d.role === "door") { lock(""); $("lmsg").innerHTML = 'Your login is for the door only. <a href="/act1/door/" style="color:var(--bone)">Open the door scanner</a>'; }
+    if (r.status === 403) { lock(""); $("lmsg").innerHTML = 'Your login is for the door only. <a href="/act1/door/" style="color:var(--bone)">Open the door scanner</a>'; }
     return { r, d };
   }
 
   async function load() {
     const { r, d } = await api("/api/act1-admin");
     if (r.status === 401 || r.status === 403) return false;
-    if (!r.ok) {
-      if (data) { toast(d.error || "Couldn't load."); return false; }
-      $("loading").textContent = (d.error || "Couldn't load.") + " Refresh the page to try again."; return false;
-    }
-    data = d; staff = d.me || null; render();
-    if (!tabs().includes(location.hash.slice(1)) && !$("app").hidden) showTab("overview");
-    return true;
+    if (!r.ok) { toast(d.error || "Couldn't load."); return !!data; }
+    data = d; render(); return true;
   }
 
   // ---------- summary ----------
@@ -473,7 +449,7 @@
     if (fs === "void" && !o.tickets.some(t => t.voidAt)) return false;
     if (!q) return true;
     const qd = q.replace(/\D/g, "");
-    return [o.name, o.email, o.ref, o.note, o.byName, ...o.tickets.map(t => t.code)].some(v => String(v || "").toLowerCase().includes(q)) ||
+    return [o.name, o.email, o.ref, o.note, ...o.tickets.map(t => t.code)].some(v => String(v || "").toLowerCase().includes(q)) ||
       (qd.length >= 4 && String(o.phone || "").replace(/\D/g, "").includes(qd));
   }
 
@@ -501,8 +477,6 @@
     if (o.note) who.appendChild(el("div", null, "“" + o.note + "”"));
     const amount = o.comp ? "Free" : money(o.price * (o.status === "done" ? live.length : o.qty));
     meta.append(el("b", null, amount), el("div", null, o.tierName + " × " + o.qty), el("div", null, when(o.at)), el("div", null, o.ref));
-    if (o.byName) meta.appendChild(el("div", null, "Sold by " + o.byName));
-    if (o.comp && o.addedBy) meta.appendChild(el("div", null, "Added by " + o.addedBy));
     if (o.editedAt) meta.appendChild(el("div", null, "Edited " + when(o.editedAt)));
     head.append(who, meta); card.appendChild(head);
     if (o.status === "problem") card.appendChild(el("div", "warn", o.message || "Paid but no tickets were made. Refund this payment in Paystack."));
@@ -516,13 +490,12 @@
           : t.usedAt ? el("span", "s in", "Inside · " + when(t.usedAt)) : el("span", "s", "Not in yet");
         const acts = el("div", "acts");
         if (!t.voidAt) {
-          if (t.usedAt && !isAdmin()) { /* only admins undo a check-in */ }
-          else if (t.usedAt) acts.appendChild(btn("Undo check-in", "ghost sm", () => act("uncheckin", t.code, "Check-in undone for " + t.code)));
+          if (t.usedAt) acts.appendChild(btn("Undo check-in", "ghost sm", () => act("uncheckin", t.code, "Check-in undone for " + t.code)));
           else acts.appendChild(btn("Let in", "ghost sm", () => checkin(t.code)));
-          if (isAdmin()) acts.appendChild(btn("Cancel", "ghost sm", () => cancel(t.code)));
-        } else if (!t.movedTo && isAdmin()) acts.appendChild(btn("Restore", "ghost sm", () => act("unvoid", t.code, t.code + " is valid again")));
+          acts.appendChild(btn("Cancel", "ghost sm", () => cancel(t.code)));
+        } else if (!t.movedTo) acts.appendChild(btn("Restore", "ghost sm", () => act("unvoid", t.code, t.code + " is valid again")));
         if (t.tier !== o.tier) s.textContent = t.tierName + " · " + s.textContent;
-        if (isAdmin() && !t.voidAt && !t.usedAt && o.status === "done") acts.appendChild(btn("Change type", "ghost sm", () => retier(o, t)));
+        if (!t.voidAt && !t.usedAt && o.status === "done") acts.appendChild(btn("Change type", "ghost sm", () => retier(o, t)));
         row.append(el("code", null, t.code), s, acts);
         tix.appendChild(row);
       });
@@ -530,7 +503,7 @@
     }
 
     const foot = el("div", "ofoot");
-    if (isAdmin() && o.status !== "issuing") foot.appendChild(btn("Edit details", "ghost sm", () => editOrder(o)));
+    if (o.status !== "issuing") foot.appendChild(btn("Edit details", "ghost sm", () => editOrder(o)));
     if (o.email && live.length) foot.appendChild(btn("Resend email", "ghost sm", b => resend(o, b)));
     if (live.length) foot.appendChild(btn("Copy codes", "ghost sm", () => copy(live.map(t => t.code).join("\n"))));
     if (o.status === "problem") foot.appendChild(btn("Copy reference", "ghost sm", () => copy(o.ref)));
@@ -584,11 +557,11 @@
 
   // ---------- CSV ----------
   $("csv").onclick = () => {
-    const rows = [["Code", "Type", "Name", "Email", "Phone", "Price", "Order", "Bought", "Status", "Checked in", "Cancelled", "Note", "Sold by"]];
+    const rows = [["Code", "Type", "Name", "Email", "Phone", "Price", "Order", "Bought", "Status", "Checked in", "Cancelled", "Note"]];
     data.orders.filter(matches).forEach(o => {
-      if (!o.tickets.length) rows.push(["", o.tierName, o.name, o.email, o.phone, o.price * o.qty, o.ref, o.at, o.status === "problem" ? "Needs refund" : o.status, "", "", o.message, o.byName]);
+      if (!o.tickets.length) rows.push(["", o.tierName, o.name, o.email, o.phone, o.price * o.qty, o.ref, o.at, o.status === "problem" ? "Needs refund" : o.status, "", "", o.message]);
       o.tickets.forEach(t => rows.push([t.code, t.tierName, o.name, o.email, o.phone, o.comp || o.test ? 0 : o.price, o.ref, o.at,
-        o.test ? "Test" : o.comp ? "Guest list" : "Paid", t.usedAt || "", t.voidAt ? t.voidAt + (t.voidReason ? " (" + t.voidReason + ")" : "") : "", o.note, o.byName]));
+        o.test ? "Test" : o.comp ? "Guest list" : "Paid", t.usedAt || "", t.voidAt ? t.voidAt + (t.voidReason ? " (" + t.voidReason + ")" : "") : "", o.note]));
     });
     const cell = v => { let s = String(v == null ? "" : v); if (/^[=+\-@]/.test(s)) s = "'" + s; return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
     const blob = new Blob(["﻿" + rows.map(r => r.map(cell).join(",")).join("\r\n")], { type: "text/csv" });
@@ -769,12 +742,12 @@
         foot.appendChild(btn("Show QR", "ghost sm", () => showQr(c)));
         if (c.email) foot.appendChild(btn("Email pass", "ghost sm", b => emailCrew(c, b)));
         foot.appendChild(btn("Copy code", "ghost sm", () => copy(c.code)));
-        if (isAdmin()) foot.appendChild(btn("Revoke", "ghost sm", () => {
+        foot.appendChild(btn("Revoke", "ghost sm", () => {
           const reason = prompt("Revoke " + c.name + "'s crew pass (" + c.code + ")?\nThe door will refuse it.\n\nReason (optional):", "");
           if (reason === null) return;
           crewAct("crew_revoke", c.code, c.name + "'s pass revoked", { reason });
         }));
-      } else if (isAdmin()) foot.appendChild(btn("Restore", "ghost sm", () => crewAct("crew_restore", c.code, c.name + "'s pass works again")));
+      } else foot.appendChild(btn("Restore", "ghost sm", () => crewAct("crew_restore", c.code, c.name + "'s pass works again")));
       card.appendChild(foot);
       box.appendChild(card);
     });
@@ -842,29 +815,15 @@
   });
 
   // ---------- staff logins ----------
-  const ROLE = { admin: "Admin", organizer: "Organizer", door: "Door" };
+  const ROLE = { admin: "Admin", door: "Door" };
   function renderStaff() {
     const box = $("stafflist"); box.textContent = "";
     $("addstaff").disabled = !data.logins;
     if (!data.logins) { $("staffcount").textContent = ""; box.appendChild(el("div", "card empty", "Staff logins aren't switched on. Add TURSO_DATABASE_URL and TURSO_AUTH_TOKEN in Vercel, then redeploy.")); return; }
     if (!data.staff) { $("staffcount").textContent = ""; box.appendChild(el("div", "card empty", "Couldn't load the staff list. Press Refresh in a minute.")); return; }
-    const waiting = data.staff.filter(u => u.pending), wl = $("waitlist");
-    $("waiting").hidden = !waiting.length; wl.textContent = "";
-    waiting.forEach(u => {
-      const card = el("div", "order wait"), head = el("div", "head"), who = el("div", "who"), meta = el("div", "meta"), foot = el("div", "ofoot");
-      who.append(el("b", null, u.name), el("div", null, u.email)); meta.append(el("div", null, "Signed up " + when(u.createdAt)));
-      head.append(who, meta);
-      const ok = (role, text) => btn(text, role === "admin" ? "ghost sm" : "sm", () => {
-        if (role === "admin" && !confirm("Give " + u.name + " (" + u.email + ") full admin access?")) return;
-        staffAct({ action: "staff_role", id: u.id, role }, u.name + " can log in now (" + ROLE[role] + ")");
-      });
-      foot.append(ok("door", "Approve as Door"), ok("organizer", "Approve as Organizer"), ok("admin", "Approve as Admin"),
-        btn("Reject", "ghost sm", () => { if (confirm("Reject " + u.name + " (" + u.email + ")? Their sign-up is deleted.")) staffAct({ action: "staff_delete", id: u.id }, u.name + " rejected"); }));
-      card.append(head, foot); wl.appendChild(card);
-    });
-    const all = data.staff.filter(u => !u.pending), on = all.filter(u => !u.disabledAt);
-    $("staffcount").textContent = on.filter(u => u.role === "admin").length + " admin · " + on.filter(u => u.role === "organizer").length + " organizer" + (on.filter(u => u.role === "organizer").length === 1 ? "" : "s") + " · " + on.filter(u => u.role === "door").length + " door" + (all.length > on.length ? " · " + (all.length - on.length) + " switched off" : "");
-    if (!all.length) { box.appendChild(el("div", "card empty", "No staff logins yet.")); return; }
+    const all = data.staff, on = all.filter(u => !u.disabledAt);
+    $("staffcount").textContent = on.filter(u => u.role === "admin").length + " admin · " + on.filter(u => u.role === "door").length + " door" + (all.length > on.length ? " · " + (all.length - on.length) + " switched off" : "");
+    if (!all.length) { box.appendChild(el("div", "card empty", "No staff logins yet. Add yourself as an Admin first, then the door crew.")); return; }
     const meId = data.me && data.me.id;
     all.forEach(u => {
       const card = el("div", "order"), head = el("div", "head"), who = el("div", "who"), meta = el("div", "meta");
@@ -874,22 +833,14 @@
       who.append(nm, el("div", null, u.email));
       meta.append(el("div", null, u.lastLogin ? "Last login " + when(u.lastLogin) : "Never logged in"), el("div", null, "Added " + when(u.createdAt)));
       head.append(who, meta); card.appendChild(head);
-      const made = u.code && (data.sales || {})[u.code];
-      if (u.code && (u.role === "organizer" || made)) {
-        const l = el("div", "slink"); l.append(el("b", null, "Sold " + soldText(made)), el("br"), sellLink(u.code)); card.appendChild(l);
-      }
       const foot = el("div", "ofoot");
-      if (u.role === "organizer" && u.code) foot.appendChild(btn("Copy ticket link", "sm", () => copy(sellLink(u.code))));
       if (u.id !== meId) {
         if (!u.disabledAt) {
-          const pick = el("select"); pick.setAttribute("aria-label", "Access for " + u.name);
-          ["door", "organizer", "admin"].forEach(k => pick.add(new Option(ROLE[k], k, false, k === u.role)));
-          pick.onchange = () => {
-            const to = pick.value;
-            if (to === "admin" && !confirm("Give " + u.name + " full admin access?")) { pick.value = u.role; return; }
-            staffAct({ action: "staff_role", id: u.id, role: to }, u.name + " is now " + ROLE[to]).then(() => renderStaff());
-          };
-          foot.appendChild(pick);
+          foot.appendChild(btn(u.role === "admin" ? "Make door only" : "Make admin", "ghost sm", () => {
+            const to = u.role === "admin" ? "door" : "admin";
+            if (to === "admin" && !confirm("Give " + u.name + " full admin access?")) return;
+            staffAct({ action: "staff_role", id: u.id, role: to }, u.name + " is now " + ROLE[to]);
+          }));
           foot.appendChild(btn("New password", "ghost sm", () => {
             const pw = prompt("New password for " + u.name + " (8 or more characters).\nThey'll be logged out everywhere.", makePass());
             if (pw === null) return;
@@ -902,33 +853,17 @@
       card.appendChild(foot);
       box.appendChild(card);
     });
-    // Sales from the links of organizers whose login was deleted still count.
-    Object.entries(data.sales || {}).filter(([c]) => !data.staff.some(u => u.code === c)).forEach(([c, x]) => {
-      const card = el("div", "order"), l = el("div", "slink"); l.append(el("b", null, "Deleted or unknown link: " + c), el("br"), "Sold " + soldText(x));
-      card.appendChild(l); box.appendChild(card);
-    });
   }
-  const sellLink = c => location.origin + "/act1/?by=" + c;
-  const soldText = x => { x = x || { tickets: 0, revenue: 0 }; return x.tickets + " ticket" + (x.tickets === 1 ? "" : "s") + " · " + money(x.revenue); };
   async function staffAct(body, okMsg) {
     const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify(body) });
-    if (r.ok) { toast(okMsg); data.staff = d.staff; renderStaff(); renderOverview(); badges(); }
+    if (r.ok) { toast(okMsg); data.staff = d.staff; renderStaff(); badges(); }
     else if (r.status !== 401 && r.status !== 403) toast(d.error || "Didn't work.");
   }
   function makePass() {
     const abc = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789", a = new Uint32Array(12);
     crypto.getRandomValues(a); return Array.from(a, n => abc[n % abc.length]).join("");
   }
-  const newStaff = role => {
-    $("staffform").reset(); $("f-role").value = role; $("fmsg").textContent = "";
-    $("f-title").textContent = role === "organizer" ? "New organizer" : "New staff login";
-    $("staffdlg").showModal(); $("f-name").focus();
-  };
-  $("addstaff").onclick = () => newStaff("door");
-  $("addorg").onclick = () => newStaff("organizer");
-  $("su-url").textContent = location.origin + "/staff/?signup";
-  $("su-copy").onclick = () => copy($("su-url").textContent);
-  $("ml-copy").onclick = () => copy($("ml-url").textContent);
+  $("addstaff").onclick = () => { $("staffform").reset(); $("fmsg").textContent = ""; $("staffdlg").showModal(); $("f-name").focus(); };
   $("fclose").onclick = () => $("staffdlg").close();
   $("f-gen").onclick = e => { e.preventDefault(); $("f-pass").value = makePass(); };
   $("staffform").addEventListener("submit", async e => {
@@ -938,7 +873,7 @@
     $("fgo").disabled = false;
     if (!r.ok) { $("fmsg").textContent = d.error || "Didn't work."; return; }
     $("staffdlg").close(); toast("Login added for " + body.name + ". Send them the email and password.");
-    data.staff = d.staff; renderStaff(); renderOverview(); badges();
+    data.staff = d.staff; renderStaff(); badges();
   });
 
   // ---------- login ----------
@@ -946,9 +881,8 @@
 
   // ---------- tabs ----------
   const TABS = ["overview", "orders", "crew", "settings", "staff"];
-  const tabs = () => isAdmin() ? TABS : TABS.slice(0, 3); // organizers don't get Settings or Staff
   function showTab(name, focus) {
-    if (!tabs().includes(name)) name = "overview";
+    if (!TABS.includes(name)) name = "overview";
     document.querySelectorAll("#tabs [data-tab]").forEach(b => { const on = b.dataset.tab === name; b.setAttribute("aria-selected", on); b.tabIndex = on ? 0 : -1; });
     document.querySelectorAll(".pane").forEach(p => p.hidden = p.dataset.pane !== name);
     if (location.hash.slice(1) !== name) history.replaceState(null, "", "#" + name);
@@ -958,7 +892,7 @@
   $("tabs").addEventListener("click", e => { const b = e.target.closest("[data-tab]"); if (b) showTab(b.dataset.tab); });
   $("tabs").addEventListener("keydown", e => {
     if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
-    const T = tabs(), i = T.indexOf(location.hash.slice(1)), n = (i + (e.key === "ArrowRight" ? 1 : T.length - 1)) % T.length;
+    const i = TABS.indexOf(location.hash.slice(1)), n = (i + (e.key === "ArrowRight" ? 1 : TABS.length - 1)) % TABS.length;
     e.preventDefault(); showTab(TABS[n], true);
   });
   window.addEventListener("hashchange", () => showTab(location.hash.slice(1)));
@@ -978,12 +912,7 @@
     bo.title = probs ? probs + " need" + (probs === 1 ? "s" : "") + " a refund" : orders.length + " orders";
     const crew = (data.crew || []).filter(c => !c.revokedAt).length;
     $("b-crew").textContent = crew || "";
-    const wait = (data.staff || []).filter(u => u.pending).length, bst = $("b-staff");
-    bst.textContent = wait || (data.staff || []).filter(u => !u.disabledAt).length || "";
-    bst.className = wait ? "alert" : ""; bst.title = wait ? wait + " waiting for approval" : "";
-    const show = tabs();
-    document.querySelectorAll("#tabs [data-tab]").forEach(b => b.hidden = !show.includes(b.dataset.tab));
-    $("tabs").style.gridTemplateColumns = "repeat(" + show.length + ", 1fr)";
+    $("b-staff").textContent = (data.staff || []).filter(u => !u.disabledAt).length || "";
     const bs = $("b-settings"); bs.className = setDirty ? "dot" : ""; bs.title = setDirty ? "Unsaved changes" : "";
   }
   // Opens the Orders tab with a search already typed in.
@@ -993,9 +922,6 @@
   }
 
   function renderOverview() {
-    const mine = staff && staff.code;
-    $("mylink").hidden = !mine;
-    if (mine) { $("ml-url").textContent = sellLink(mine); $("ml-sales").textContent = "Sold from your link: " + soldText(staff.sales); }
     const attn = $("attn"); attn.textContent = "";
     const row = (title, sub, right, go, bad) => {
       const a = el("a", "row" + (bad ? " bad" : "")); a.href = "#orders";
@@ -1010,9 +936,7 @@
     if (probs.length) attn.appendChild(row(probs.length + " paid but got no tickets", "Refund these in Paystack", "Open →", () => openOrders("", "problem"), true));
     if (unchecked.length) attn.appendChild(row(unchecked.length + " payment" + (unchecked.length > 1 ? "s" : "") + " not checked with Paystack", "Confirm before the door", "Open →", () => unchecked.length === 1 ? openOrders(unchecked[0].ref) : openOrders("", "paid"), true));
     if (issuing.length) attn.appendChild(row(issuing.length + " order" + (issuing.length > 1 ? "s" : "") + " still being made", "Usually clears in a minute", "Open →", () => openOrders(issuing[0].ref)));
-    const wait = (data.staff || []).filter(u => u.pending);
-    if (wait.length) attn.appendChild(row(wait.length + " waiting for approval", wait.map(u => u.name).join(", "), "Staff →", () => showTab("staff")));
-    if (isAdmin()) data.summary.tiers.filter(t => t.on && t.open && t.left > 0 && t.left <= Math.max(5, Math.round(t.cap * 0.1)))
+    data.summary.tiers.filter(t => t.on && t.open && t.left > 0 && t.left <= Math.max(5, Math.round(t.cap * 0.1)))
       .forEach(t => attn.appendChild(row(t.name + ": only " + t.left + " left", "Raise the number in Settings if you want to sell more", "Settings →", () => showTab("settings"))));
     if (!attn.children.length) attn.appendChild(el("div", "ok", "All good. Nothing needs you right now."));
 
@@ -1025,25 +949,29 @@
     });
   }
   function lock(m) {
-    staff = null; data = null; clearInterval(timer); $("loading").hidden = true;
+    key = ""; staff = null; data = null; sessionStorage.removeItem(KEY); clearInterval(timer);
     $("app").hidden = true; $("links").hidden = true; $("tabs").hidden = true; $("login").hidden = false; $("lmsg").textContent = m || "";
   }
   async function open() {
     if (!(await load())) return;
-    $("out").textContent = "Log out " + String((staff && staff.name) || "").split(" ")[0];
-    $("loading").hidden = true; $("login").hidden = true; $("app").hidden = false; $("links").hidden = false; $("tabs").hidden = false;
+    if (key) sessionStorage.setItem(KEY, key);
+    staff = data.me && data.me.via === "login" ? data.me : null;
+    $("out").textContent = staff ? "Log out " + String(staff.name).split(" ")[0] : "Lock";
+    $("login").hidden = true; $("app").hidden = false; $("links").hidden = false; $("tabs").hidden = false;
     showTab(location.hash.slice(1));
     clearInterval(timer); timer = setInterval(() => { if (!document.hidden && !document.querySelector("dialog[open]")) load(); }, 30000);
   }
+  $("login").addEventListener("submit", e => { e.preventDefault(); key = $("key").value; $("lmsg").textContent = ""; open(); });
   $("out").onclick = e => {
     e.preventDefault();
-    fetch("/api/account", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "logout" }) }).catch(() => {});
+    if (staff) fetch("/api/account", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "logout" }) }).catch(() => {});
     lock("");
   };
   $("refresh").onclick = () => load().then(ok => ok && toast("Up to date"));
   ["q", "ft", "fs"].forEach(id => $(id).addEventListener("input", () => data && renderOrders()));
-  // Opens with the staff login on this computer, or shows the Log in button (see lock).
-  open();
+  // Opens straight away with the saved key, or with a staff login on this computer.
+  if (key) open();
+  else fetch("/api/account", { cache: "no-store", credentials: "same-origin" }).then(r => r.json()).then(d => { if (d && d.user && !key) { staff = d.user; open(); } }).catch(() => {});
 })();
 </script>
 </body>

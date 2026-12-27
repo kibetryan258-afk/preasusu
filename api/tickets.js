@@ -9,7 +9,7 @@ export async function GET(req) {
   const code = u.searchParams.get("code");
   try {
     if (u.searchParams.has("admin")) {
-      if (!(await staffOf(req))) return json({ error: "Log in first." }, 401);
+      if (!(await staffOf(req))) return json({ error: "Wrong key." }, 401);
       const s = await stats();
       const revenue = s.tiers.reduce((a, t) => a + t.sold * t.price, 0);
       return json({ ...s, used: await countUsed(), revenue, payments: paymentsMode() });
@@ -20,7 +20,7 @@ export async function GET(req) {
       return json(found);
     }
     if (code && isCrewCode(code)) {
-      if (!(await staffOf(req))) return json({ error: "Log in first." }, 401);
+      if (!(await staffOf(req))) return json({ error: "Wrong key." }, 401);
       const r = await readCrew(code);
       if (!r) return json({ error: "Crew pass not found." }, 404);
       return json({ crew: true, code: r.code, tierName: "Crew", name: r.name, role: r.role || "", email: r.email || "", phone: r.phone || "", lastScan: r.lastScan || null, scans: r.scans || 0, voidAt: r.revokedAt || null });
@@ -52,7 +52,7 @@ export async function POST(req) {
   try { body = await req.json(); } catch { return json({ error: "Bad request." }, 400); }
   try {
     if (body.action === "checkin") {
-      if (!(await staffOf(req))) return json({ error: "Log in first." }, 401);
+      if (!(await staffOf(req))) return json({ error: "Wrong key." }, 401);
       if (isCrewCode(body.code)) return json(...await crewScan(body.code));
       const cfg = await loadSettings();
       const tier = tierOfCode(body.code, cfg);

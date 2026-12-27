@@ -1,8 +1,8 @@
-// NOCTRA Act 1 ticket admin. Needs a staff login with the admin or organizer role.
+// NOCTRA Act 1 ticket admin. Needs the ADMIN_KEY in the x-admin-key header, or a staff login with the admin role.
 // GET  -> every order with its tickets, check-ins and cancellations, plus totals.
 // POST -> { action: "uncheckin" | "void" | "unvoid" | "comp" | "edit" | "retier"
 //            | "settings" | "type_add" | "type_delete" | "crew_add" | "crew_revoke" | "crew_restore"
-//            | "staff_add" | "staff_role" (also approves a sign-up) | "staff_off" | "staff_on" | "staff_password" | "staff_delete", ... }
+//            | "staff_add" | "staff_role" | "staff_off" | "staff_on" | "staff_password" | "staff_delete", ... }
 import crypto from "node:crypto";
 import { MAX_QTY, json, readJson, save, remove, listAll, stats, paymentsMode, tierOfCode, newCode, staffOf, loadSettings, saveSettings, addType, deleteType, isCrewCode, readCrew, saveCrew } from "./_act1.js";
 import { dbConfigured, ROLES, listStaff, getStaff, addStaff, setRole, setDisabled, setPassword, removeStaff } from "./_db.js";
@@ -20,17 +20,14 @@ async function readMany(paths, n = 16) {
   return out;
 }
 
-// Admins can do everything here. Organizers see orders and crew, and can add guest tickets and
-// crew passes. Prices, ticket types, refunds, edits and staff logins stay with admins.
-const ORGANIZER_CAN = ["comp", "crew_add"];
-// Door staff get a 403 so the page can send them to the scanner.
+// Admins only. Door staff get a 403 so the page can send them to the scanner.
 async function gate(req) {
   const me = await staffOf(req);
-  if (!me) return { res: json({ error: "Log in first." }, 401) };
-  if (me.role !== "admin" && me.role !== "organizer") return { res: json({ error: "Your login is for the door scanner only.", role: me.role }, 403) };
+  if (!me) return { res: json({ error: "Wrong key." }, 401) };
+  if (me.role !== "admin") return { res: json({ error: "Your login is for the door scanner only.", role: me.role }, 403) };
   return { me };
 }
-const meView = me => ({ name: me.name || "", email: me.email || "", id: me.id || null, role: me.role, code: me.role === "organizer" ? me.code : null });
+const meView = me => ({ via: me.via, name: me.name || "", email: me.email || "", id: me.id || null });
 
 export async function GET(req) {
   const { res, me } = await gate(req);
@@ -65,7 +62,7 @@ export async function GET(req) {
       }
       return {
         ref: codeOf(refBlobs[i].pathname), status: r.status, tier: r.tier, tierName: T.name, price: T.price,
-        by: r.by || null, addedBy: r.addedBy || "", qty: r.qty, name: r.name, email: r.email, phone: r.phone, at: r.at, note: r.note || "",
+        qty: r.qty, name: r.name, email: r.email, phone: r.phone, at: r.at, note: r.note || "",
         verified: !!r.verified, test: !!r.test, comp: !!r.comp, message: r.message || "", editedAt: r.editedAt || null, tickets: list,
       };
     }).filter(Boolean).sort((a, b) => String(b.at).localeCompare(String(a.at)));
@@ -73,20 +70,7 @@ export async function GET(req) {
     const crewIn = crew.filter(c => c.scans && !c.revokedAt).length;
     let staff = null;
     if (dbConfigured()) { try { staff = await listStaff(); } catch (e) { console.error("staff list failed:", e && e.code, String((e && e.message) || e).slice(0, 200)); staff = null; } }
-    // Sales from each organizer's link: paid tickets still valid, no test or guest tickets.
-    const sales = {};
-    for (const o of orders) {
-      if (!o.by || o.status !== "done" || o.test || o.comp) continue;
-      const live = o.tickets.filter(t => !t.voidAt).length, x = sales[o.by] || (sales[o.by] = { orders: 0, tickets: 0, revenue: 0 });
-      if (live) { x.orders++; x.tickets += live; x.revenue += live * o.price; }
-    }
-    const names = new Map((staff || []).filter(u => u.code).map(u => [u.code, u.name]));
-    for (const o of orders) o.byName = o.by ? names.get(o.by) || o.by : "";
-    // Only admins get the staff list and everyone's sales; an organizer gets their own.
-    const admin = me.role === "admin";
-    const view = meView(me);
-    if (view.code) view.sales = sales[view.code] || { orders: 0, tickets: 0, revenue: 0 };
-    return json({ me: view, logins: dbConfigured(), staff: admin ? staff : null, sales: admin ? sales : null, summary: { tiers: s.tiers, total: s.total, totalSold: s.totalSold, revenue, tickets, inside, comps, test, crew: crew.filter(c => !c.revokedAt).length, crewIn, payments: paymentsMode(), now: new Date().toISOString() }, orders, crew });
+    return json({ me: meView(me), logins: dbConfigured(), staff, summary: { tiers: s.tiers, total: s.total, totalSold: s.totalSold, revenue, tickets, inside, comps, test, crew: crew.filter(c => !c.revokedAt).length, crewIn, payments: paymentsMode(), now: new Date().toISOString() }, orders, crew });
   } catch {
     return json({ error: "Couldn't load the orders. Try again in a minute." }, 503);
   }
@@ -99,10 +83,9 @@ export async function POST(req) {
   if (res) return res;
   let b;
   try { b = await req.json(); } catch { return json({ error: "Bad request." }, 400); }
-  if (me.role !== "admin" && !ORGANIZER_CAN.includes(b.action)) return json({ error: "Only an admin can do that.", role: me.role }, 403);
   try {
     if (String(b.action || "").startsWith("staff_")) return json(...await staffAction(b, me));
-    if (b.action === "comp") return json(...await comp(b, me));
+    if (b.action === "comp") return json(...await comp(b));
     if (b.action === "edit") return json(...await edit(b));
     if (b.action === "retier") return json(...await retier(b));
     if (b.action === "settings") {
@@ -168,7 +151,7 @@ export async function POST(req) {
 }
 
 // Free guest-list tickets. They take a place in the tier (even before it opens) but earn nothing.
-async function comp(b, me) {
+async function comp(b) {
   const cfg = await loadSettings();
   const tier = String(b.tier || ""), T = Object.prototype.hasOwnProperty.call(cfg.tiers, tier) ? cfg.tiers[tier] : null;
   const qty = Math.floor(Number(b.qty));
@@ -182,7 +165,7 @@ async function comp(b, me) {
 
   const ref = "COMP-" + crypto.randomBytes(5).toString("hex").toUpperCase();
   const at = new Date().toISOString();
-  const base = { tier, qty, name, email, phone, note, at, verified: false, test: false, comp: true, addedBy: me.name };
+  const base = { tier, qty, name, email, phone, note, at, verified: false, test: false, comp: true };
   await save(`act1/refs/${ref}.json`, { status: "issuing", ...base });
   const tickets = [];
   for (let i = 0; i < qty; i++) {
@@ -292,7 +275,7 @@ async function staffAction(b, me) {
     const name = clean(b.name, 60), email = clean(b.email, 120).toLowerCase(), pw = String(b.password || ""), role = String(b.role || "");
     if (name.length < 2) return [{ error: "Enter their name." }, 400];
     if (!emailOk(email)) return [{ error: "Enter a valid email." }, 400];
-    if (!ROLES.includes(role)) return [{ error: "Pick Admin, Organizer or Door." }, 400];
+    if (!ROLES.includes(role)) return [{ error: "Pick Admin or Door." }, 400];
     const e = pwErr(pw); if (e) return [{ error: e }, 400];
     try { await addStaff({ name, email, password: pw, role }); }
     catch (err) {
@@ -303,10 +286,11 @@ async function staffAction(b, me) {
   }
   const u = await getStaff(b.id);
   if (!u) return [{ error: "Staff login not found." }, 404];
-  // Stops an admin locking themselves (and maybe everyone) out by accident.
-  if (me.id === String(u.id) && b.action !== "staff_password") return [{ error: "You can't change your own access. Ask another admin." }, 409];
+  const self = me.via === "login" && me.id === String(u.id);
+  // Stops an admin locking themselves out by accident. The admin key can always do it.
+  if (self && b.action !== "staff_password") return [{ error: "You can't change your own access. Ask another admin, or use the admin key." }, 409];
   if (b.action === "staff_role") {
-    if (!ROLES.includes(String(b.role))) return [{ error: "Pick Admin, Organizer or Door." }, 400];
+    if (!ROLES.includes(String(b.role))) return [{ error: "Pick Admin or Door." }, 400];
     await setRole(String(u.id), String(b.role));
   } else if (b.action === "staff_off") {
     await setDisabled(String(u.id), true);

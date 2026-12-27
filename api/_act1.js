@@ -68,13 +68,21 @@ export async function listAll(prefix) {
 const countPrefix = async prefix => (await listAll(prefix)).length;
 export const remove = p => del(p);
 
-// Who is asking: "admin", "organizer" or "door" (a staff login, see _db.js), or null. There is no admin key
-// any more. Logins only count on GETs and JSON posts, so a form on another site can't use them.
+export function adminOk(req) {
+  const k = req.headers.get("x-admin-key") || "";
+  const want = process.env.ADMIN_KEY || "";
+  if (!want || k.length !== want.length) return false;
+  return crypto.timingSafeEqual(Buffer.from(k), Buffer.from(want));
+}
+// Who is asking: "admin" (the admin key, or a staff login with the admin role), "door"
+// (a door-staff login: scanner only), or null. Logins only count on GETs and JSON posts,
+// so a form on another site can't use someone's login.
 export async function staffOf(req) {
+  if (adminOk(req)) return { role: "admin", via: "key" };
   if (req.method !== "GET" && !String(req.headers.get("content-type") || "").includes("application/json")) return null;
   try {
     const u = await currentUser(req);
-    return u ? { role: u.role, id: u.id, name: u.name, email: u.email, code: u.code } : null;
+    return u ? { role: u.role, via: "login", id: u.id, name: u.name, email: u.email } : null;
   } catch (e) { console.error("staff login check failed:", e && e.code, String((e && e.message) || e).slice(0, 200)); return null; }
 }
 export const countUsed = () => countPrefix("act1/used/");
@@ -275,9 +283,7 @@ export async function checkOrder(b, cfg) {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "Enter a valid email." };
   if (!/^\+?[0-9 ]{9,15}$/.test(phone)) return { error: "Enter a valid phone number." };
   if (!/^ACT1-[A-Za-z0-9-]{6,40}$/.test(ref)) return { error: "Missing payment reference." };
-  // The organizer whose link the buyer came from. Only a label for counting sales, never a price or a right.
-  const by = /^[a-z0-9-]{3,40}$/.test(String(b.by || "")) ? String(b.by) : undefined;
-  return { order: { tier, qty, name, email, phone, ref, by } };
+  return { order: { tier, qty, name, email, phone, ref } };
 }
 
 const sameEmail = (a, b) => String(a || "").trim().toLowerCase() === String(b || "").trim().toLowerCase();
@@ -318,7 +324,7 @@ export async function issue(o, { paid = null, testMode = true } = {}) {
   const at = new Date().toISOString();
 
   // Claim the payment reference first, so the same payment can't make tickets twice.
-  try { await save(refPath, { status: "issuing", tier: o.tier, qty: o.qty, each: price, name: o.name, email: o.email, phone: o.phone, by: o.by, at, verified, test }); }
+  try { await save(refPath, { status: "issuing", tier: o.tier, qty: o.qty, each: price, name: o.name, email: o.email, phone: o.phone, at, verified, test }); }
   catch { return { status: 503, body: { error: "Finishing your tickets…" } }; }
 
   const s = await stats(cfg);
@@ -327,7 +333,7 @@ export async function issue(o, { paid = null, testMode = true } = {}) {
     // Paid but sold out or closed: keep it on record so it can be refunded or honoured.
     const why = st.left < o.qty ? `${T.name} doesn't have ${o.qty} ticket${o.qty > 1 ? "s" : ""} left` : `${T.name} isn't on sale right now`;
     const message = `Sorry, ${why}. You were not given tickets; email noctranbo@gmail.com with reference ${o.ref} for a refund.`;
-    await save(refPath, { status: "problem", message, tier: o.tier, qty: o.qty, each: price, name: o.name, email: o.email, phone: o.phone, by: o.by, at, verified, test }, true).catch(() => {});
+    await save(refPath, { status: "problem", message, tier: o.tier, qty: o.qty, each: price, name: o.name, email: o.email, phone: o.phone, at, verified, test }, true).catch(() => {});
     return { status: 409, body: { error: message } };
   }
 
@@ -341,7 +347,7 @@ export async function issue(o, { paid = null, testMode = true } = {}) {
     }
     tickets.push(code);
   }
-  const rec = { status: "done", tier: o.tier, qty: o.qty, each: price, name: o.name, email: o.email, phone: o.phone, by: o.by, at, verified, test, tickets };
+  const rec = { status: "done", tier: o.tier, qty: o.qty, each: price, name: o.name, email: o.email, phone: o.phone, at, verified, test, tickets };
   await save(refPath, rec, true);
   return answer(rec);
 }
