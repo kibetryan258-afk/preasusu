@@ -26,6 +26,10 @@ Closing ticket sales (admin page, **Site** tab) is enforced by the server. Payme
 
 Made on the admin page, **Settings** tab, by anyone with **Ticket settings** access. A code takes a percent or an amount in shillings off each ticket, and can have an end date and a limit on how many orders use it. The lowest price is KSh 10 a ticket; free tickets are made with **+ Guest ticket**. The server works out the discount (`api/_promo.js`) and checks it against what was paid. A code that ends, runs out or is switched off still counts for payments made in the next 15 minutes, so nobody mid-payment is charged without getting tickets; a limited code can go over its limit that way by a tenth of the limit, at least 1 and at most 5 orders. Anyone past that who already paid is kept as **Needs a refund**.
 
+## Run it on your computer
+
+Needs [Node.js 22](https://nodejs.org). `npm ci`, then `npm run dev`, then open http://localhost:3000. The terminal shows the admin login. It uses its own database file (`local.db`; delete it to start fresh), pretend payments and sends no emails, so nothing reaches the live site.
+
 ## Tests
 
 `npm ci`, then `npm test`. The tests cover payments, promo codes, ticket transfers, door check-in and abuse such as password guessing (`test/`). They use a throwaway database file and fake Paystack and email services, so they never touch the live ones.
