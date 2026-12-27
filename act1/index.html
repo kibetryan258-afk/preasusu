@@ -339,6 +339,17 @@
   $("minus").onclick = () => { qty--; update(); };
   $("plus").onclick = () => { qty++; update(); };
 
+  // An organizer's link (/act1/?by=code): remember it for 30 days so their sale is counted.
+  const byCode = (() => {
+    const ok = v => /^[a-z0-9-]{3,40}$/.test(v || ""), v = new URLSearchParams(location.search).get("by");
+    try {
+      if (ok(v)) localStorage.setItem("noctra-by", JSON.stringify({ v, at: Date.now() }));
+      const m = JSON.parse(localStorage.getItem("noctra-by") || "null");
+      if (m && ok(m.v) && Date.now() - m.at < 30 * 864e5) return m.v;
+    } catch {}
+    return ok(v) ? v : undefined;
+  })();
+
   // Payment
   function loadPaystack() {
     return new Promise((res, rej) => {
@@ -352,7 +363,7 @@
     return loadPaystack().then(() => new Promise((res, rej) => {
       const cf = (n, v) => ({ display_name: n, variable_name: n.toLowerCase().replace(/\W+/g, "_"), value: String(v) });
       const h = PaystackPop.setup({ key: PAYSTACK_PUBLIC_KEY, email: o.email, amount: o.amount * 100, currency: "KES", ref: o.ref, phone: o.phone,
-        metadata: { act1: { tier: o.tier, qty: o.qty, name: o.name, phone: o.phone, email: o.email }, custom_fields: [cf("Event", "Act 1 · 17 Apr 2027"), cf("Ticket", NAMES[o.tier] + " x" + o.qty), cf("Name", o.name), cf("Phone", o.phone)] },
+        metadata: { act1: { tier: o.tier, qty: o.qty, name: o.name, phone: o.phone, email: o.email, by: byCode }, custom_fields: [cf("Event", "Act 1 · 17 Apr 2027"), cf("Ticket", NAMES[o.tier] + " x" + o.qty), cf("Name", o.name), cf("Phone", o.phone)] },
         callback: r => res(r), onClose: () => rej(new Error("closed")) });
       h.openIframe();
     }));
@@ -397,7 +408,7 @@
     }
     msg("Payment received. Creating your tickets…");
     try {
-      const d = await claim({ action: "buy", tier: o.tier, qty: o.qty, name: o.name, email: o.email, phone: o.phone, ref: o.ref, testMode: PAYSTACK_TEST });
+      const d = await claim({ action: "buy", tier: o.tier, qty: o.qty, name: o.name, email: o.email, phone: o.phone, ref: o.ref, by: byCode, testMode: PAYSTACK_TEST });
       const saved = d.tickets.map(code => ({ code, tier: d.tier, tierName: d.tierName, name: d.name, test: d.test, at: Date.now() }));
       store(saved.concat(stored()));
       showMine(d.tickets);

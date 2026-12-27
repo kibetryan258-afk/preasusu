@@ -45,19 +45,18 @@
   .scan .flash.bad { background:rgba(170,25,32,.94); border:0; }
   .scan .flash.warn { background:rgba(150,105,20,.95); border:0; }
   .scan .flash.crew { background:rgba(25,70,160,.95); border:0; }
+  .btnlink { flex:1; display:block; text-align:center; text-decoration:none; font-weight:800; letter-spacing:.08em; text-transform:uppercase; border-radius:11px; padding:14px; background:var(--red); color:#fff; }
 </style>
 </head>
 <body>
 <div class="wrap">
   <h1>NOCTRA <span>Act 1</span> · Door</h1>
 
-  <form class="card" id="login">
-    <label for="key">Admin key</label>
-    <input id="key" type="password" autocomplete="current-password" required>
-    <div class="row"><button type="submit">Open the door</button></div>
+  <div class="card" id="login" hidden>
+    <p style="margin:0 0 14px">Staff only. Log in with your staff account to scan tickets.</p>
+    <div class="row"><a class="btnlink" href="/staff/?next=/act1/door/">Log in</a></div>
     <p class="msg" id="lmsg"></p>
-    <p style="margin-top:12px;font-size:13px;text-align:center"><a href="/staff/?next=/act1/door/" style="color:var(--bone)">Log in with your staff account</a></p>
-  </form>
+  </div>
 
   <div id="app" hidden>
     <button type="button" class="scanbtn" id="scan">Scan tickets</button>
@@ -69,7 +68,7 @@
     </form>
     <div class="card">
       <div class="stats" id="stats"></div>
-      <div class="row"><button type="button" class="ghost" id="refresh">Refresh</button><button type="button" class="ghost" id="out">Lock</button></div>
+      <div class="row"><button type="button" class="ghost" id="refresh">Refresh</button><button type="button" class="ghost" id="out">Log out</button></div>
       <p style="margin-top:10px;font-size:13px;text-align:center;color:var(--steel)" id="whoami" hidden></p>
       <p style="margin-top:12px;font-size:13px;text-align:center"><a href="/act1/admin/" style="color:var(--steel)">All orders and guest list →</a> · <a href="/" style="color:var(--steel)">Main site</a></p>
     </div>
@@ -85,14 +84,12 @@
 <script>
 (() => {
   const $ = id => document.getElementById(id);
-  const KEY = "noctra-door-key";
-  let key = sessionStorage.getItem(KEY) || "";
-  let staff = null; // the staff login on this phone, if the door was opened with one
-  const why = () => key ? "Wrong key." : staff ? "Your login ran out. Log in again." : "";
+  let staff = null; // the staff login on this phone
+  const why = () => staff ? "Your login ran out. Log in again." : "";
   const money = n => "KSh " + Number(n).toLocaleString("en-KE");
 
   async function api(url, opt = {}) {
-    opt.headers = Object.assign({ "x-admin-key": key, "content-type": "application/json" }, opt.headers || {});
+    opt.headers = Object.assign({ "content-type": "application/json" }, opt.headers || {});
     opt.cache = "no-store";
     let r;
     try { r = await fetch(url, opt); } catch { return { r: { ok: false, status: 0 }, d: { error: "No connection. Try again." } }; }
@@ -116,10 +113,10 @@
     lines.filter(Boolean).forEach(l => { const p = document.createElement("div"); p.textContent = l; el.appendChild(p); });
   }
   const when = t => t ? new Date(t).toLocaleString("en-KE", { timeZone: "Africa/Nairobi", dateStyle: "medium", timeStyle: "short" }) : "";
-  function lock(m) { key = ""; staff = null; sessionStorage.removeItem(KEY); $("app").hidden = true; $("login").hidden = false; $("lmsg").textContent = m || ""; }
+  function lock(m) { staff = null; $("app").hidden = true; $("login").hidden = false; $("lmsg").textContent = m || ""; }
   function opened() {
     $("login").hidden = true; $("app").hidden = false;
-    $("out").textContent = staff ? "Log out" : "Lock";
+    $("out").textContent = "Log out";
     $("whoami").hidden = !staff; $("whoami").textContent = staff ? "Logged in as " + staff.name : "";
   }
   async function whoIsIn() {
@@ -127,10 +124,6 @@
     catch { return null; }
   }
 
-  $("login").addEventListener("submit", async e => {
-    e.preventDefault(); key = $("key").value; $("lmsg").textContent = "";
-    if (await loadStats()) { sessionStorage.setItem(KEY, key); staff = null; opened(); $("code").focus(); }
-  });
   $("check").addEventListener("submit", async e => {
     e.preventDefault();
     const code = $("code").value.trim().toUpperCase(); if (!code) return;
@@ -276,9 +269,9 @@
     $("torch").textContent = torchOn ? "Light off" : "Light";
   };
   document.addEventListener("visibilitychange", () => { if (document.hidden && running) stopScan(); });
-  // Opens straight away with the saved key, or with a staff login on this phone.
+  // Opens straight away with the staff login on this phone.
   (async () => {
-    if (!key) { staff = await whoIsIn(); if (!staff) return; }
+    staff = await whoIsIn(); if (!staff) return lock("");
     if (await loadStats()) opened();
   })();
 })();

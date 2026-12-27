@@ -1,8 +1,10 @@
 // Staff logins, stored in Turso (libSQL). Files starting with "_" are not routes on Vercel.
 // Needs TURSO_DATABASE_URL (libsql://…) and TURSO_AUTH_TOKEN in Vercel's environment variables.
-// There is no public sign-up: an admin adds staff on the admin page.
+// Staff sign up at /staff/?signup, then wait: a row with no role can't do anything until an
+// admin approves it on the admin page and picks a role. Admins can also add staff directly.
 // Tables:
-//   users        one row per staff member (email + scrypt password hash, role admin|door)
+//   users        one row per staff member (email + scrypt password hash, role admin|organizer|door|NULL=waiting;
+//                code is an organizer's own ticket link: /act1/?by=code)
 //   sessions     logged-in browsers; only a SHA-256 of the cookie token is stored
 //   attempts     counters that slow down password guessing
 import crypto from "node:crypto";
@@ -25,13 +27,13 @@ async function db() {
 async function setup() {
   const c = await db();
   await c.batch([
-    `CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE COLLATE NOCASE, name TEXT NOT NULL, pass TEXT NOT NULL, created_at TEXT NOT NULL, role TEXT, disabled_at TEXT)`,
+    `CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE COLLATE NOCASE, name TEXT NOT NULL, pass TEXT NOT NULL, created_at TEXT NOT NULL, role TEXT, disabled_at TEXT, code TEXT)`,
     `CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, created_at TEXT NOT NULL, expires_at INTEGER NOT NULL)`,
     `CREATE INDEX IF NOT EXISTS sessions_user ON sessions (user_id)`,
     `CREATE TABLE IF NOT EXISTS attempts (k TEXT PRIMARY KEY, n INTEGER NOT NULL, since INTEGER NOT NULL)`,
   ], "write");
-  // Databases made before staff roles existed get the two new columns. Rows without a role can't log in.
-  for (const col of ["role TEXT", "disabled_at TEXT"]) {
+  // Databases made before staff roles existed get the new columns. Rows without a role are waiting for approval.
+  for (const col of ["role TEXT", "disabled_at TEXT", "code TEXT"]) {
     try { await c.execute(`ALTER TABLE users ADD COLUMN ${col}`); } catch {}
   }
   return c;
@@ -75,16 +77,16 @@ export function cookieOf(req) {
   const m = new RegExp("(?:^|;\\s*)" + COOKIE + "=([A-Za-z0-9_-]{20,100})").exec(req.headers.get("cookie") || "");
   return m ? m[1] : "";
 }
-export const ROLES = ["admin", "door"];
+export const ROLES = ["admin", "organizer", "door"];
 // The logged-in staff member for this request, or null. Switched-off staff and rows with no role don't count.
 export async function currentUser(req) {
   const token = cookieOf(req);
   if (!token || !dbConfigured()) return null;
   const c = await sql();
-  const r = await c.execute({ sql: "SELECT u.id, u.email, u.name, u.created_at, u.role FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ? AND u.disabled_at IS NULL", args: [sha(token), Date.now()] });
+  const r = await c.execute({ sql: "SELECT u.id, u.email, u.name, u.created_at, u.role, u.code FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ? AND u.disabled_at IS NULL", args: [sha(token), Date.now()] });
   const u = r.rows[0];
   if (!u || !ROLES.includes(String(u.role))) return null;
-  return { id: String(u.id), email: String(u.email), name: String(u.name), createdAt: String(u.created_at), role: String(u.role) };
+  return { id: String(u.id), email: String(u.email), name: String(u.name), createdAt: String(u.created_at), role: String(u.role), code: u.code ? String(u.code) : null };
 }
 export async function endSession(req) {
   const token = cookieOf(req);
@@ -109,23 +111,37 @@ export const clearHits = async k => (await sql()).execute({ sql: "DELETE FROM at
 
 // ---------- staff list (managed on the admin page) ----------
 export async function listStaff() {
-  const r = await (await sql()).execute("SELECT id, email, name, role, created_at, disabled_at, (SELECT MAX(created_at) FROM sessions WHERE user_id = users.id) AS last_login FROM users WHERE role IS NOT NULL ORDER BY created_at");
-  return r.rows.map(u => ({ id: String(u.id), email: String(u.email), name: String(u.name), role: String(u.role), createdAt: String(u.created_at), disabledAt: u.disabled_at ? String(u.disabled_at) : null, lastLogin: u.last_login ? String(u.last_login) : null }));
+  const r = await (await sql()).execute("SELECT id, email, name, role, code, created_at, disabled_at, (SELECT MAX(created_at) FROM sessions WHERE user_id = users.id) AS last_login FROM users ORDER BY created_at");
+  return r.rows.map(u => ({ id: String(u.id), email: String(u.email), name: String(u.name), role: ROLES.includes(String(u.role)) ? String(u.role) : null, pending: !ROLES.includes(String(u.role)), code: u.code ? String(u.code) : null, createdAt: String(u.created_at), disabledAt: u.disabled_at ? String(u.disabled_at) : null, lastLogin: u.last_login ? String(u.last_login) : null }));
 }
 export async function getStaff(id) {
-  const r = await (await sql()).execute({ sql: "SELECT id, email, name, role, disabled_at FROM users WHERE id = ? AND role IS NOT NULL", args: [String(id || "")] });
+  const r = await (await sql()).execute({ sql: "SELECT id, email, name, role, disabled_at FROM users WHERE id = ?", args: [String(id || "")] });
   return r.rows[0] || null;
 }
-export async function addStaff({ name, email, password, role }) {
+// Organizers get a code for their ticket link, made once and kept, so past sales stay theirs.
+async function giveCode(id) {
+  const c = await sql(), u = (await c.execute({ sql: "SELECT name, code FROM users WHERE id = ?", args: [id] })).rows[0];
+  if (!u || u.code) return;
+  const first = String(u.name).split(" ")[0].normalize("NFKD").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 14) || "team";
+  await c.execute({ sql: "UPDATE users SET code = ? WHERE id = ?", args: [first + "-" + crypto.randomBytes(3).toString("hex"), id] });
+}
+// role null = signed up, waiting for an admin to approve.
+export async function addStaff({ name, email, password, role = null }) {
   const id = "u_" + crypto.randomBytes(9).toString("base64url");
   await (await sql()).execute({ sql: "INSERT INTO users (id, email, name, pass, created_at, role) VALUES (?, ?, ?, ?, ?, ?)", args: [id, email, name, await hashPassword(password), new Date().toISOString(), role] });
+  if (role === "organizer") await giveCode(id);
   return id;
+}
+export async function hasAdmin() {
+  const r = await (await sql()).execute("SELECT COUNT(*) AS n FROM users WHERE role = 'admin' AND disabled_at IS NULL");
+  return Number(r.rows[0].n) > 0;
 }
 export async function endSessionsOf(userId) {
   await (await sql()).execute({ sql: "DELETE FROM sessions WHERE user_id = ?", args: [userId] });
 }
 export async function setRole(id, role) {
   await (await sql()).execute({ sql: "UPDATE users SET role = ? WHERE id = ?", args: [role, id] });
+  if (role === "organizer") await giveCode(id);
 }
 export async function setDisabled(id, off) {
   await (await sql()).execute({ sql: "UPDATE users SET disabled_at = ? WHERE id = ?", args: [off ? new Date().toISOString() : null, id] });

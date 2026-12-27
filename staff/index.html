@@ -38,6 +38,11 @@
 
   .auth { max-width:440px; margin:10px auto 0; }
   .auth form button[type=submit] { width:100%; margin-top:18px; }
+  .switch { display:grid; grid-template-columns:1fr 1fr; gap:4px; padding:5px; background:var(--night); border:1px solid var(--line); border-radius:12px; margin-bottom:6px; }
+  .switch button { background:transparent; color:var(--steel); padding:11px; font-size:13px; }
+  .switch button[aria-selected="true"] { background:var(--coal2); color:var(--bone); box-shadow:inset 0 -2px 0 var(--red); }
+  .done { text-align:center; line-height:1.55; }
+  .done b { display:block; font-weight:800; font-stretch:112%; text-transform:uppercase; letter-spacing:.04em; font-size:20px; margin-bottom:8px; }
   .fine { font-size:13px; color:var(--steel); line-height:1.5; margin-top:14px; }
 
   .me { display:flex; justify-content:space-between; align-items:flex-end; gap:16px; flex-wrap:wrap; }
@@ -65,8 +70,12 @@
   <!-- logged out -->
   <section id="out" hidden>
     <h1>Staff login</h1>
-    <p class="sub">For the NOCTRA crew. Your login is made by an admin on the admin page.</p>
+    <p class="sub">For the NOCTRA crew. New here? Create an account, then an admin approves it.</p>
     <div class="auth">
+      <div class="switch" role="tablist">
+        <button type="button" role="tab" id="tab-login" aria-selected="true">Log in</button>
+        <button type="button" role="tab" id="tab-signup" aria-selected="false">Create account</button>
+      </div>
       <form class="card" id="login" novalidate>
         <label for="l-email">Email</label><input id="l-email" type="email" autocomplete="username" required maxlength="120">
         <label for="l-pass">Password</label><input id="l-pass" type="password" autocomplete="current-password" required maxlength="200">
@@ -74,6 +83,19 @@
         <p class="msg" id="l-msg" role="alert"></p>
         <p class="fine">Forgot your password? Ask an admin to set a new one for you.</p>
       </form>
+      <form class="card" id="signup" novalidate hidden>
+        <label for="s-name">Your name</label><input id="s-name" autocomplete="name" required maxlength="60">
+        <label for="s-email">Email</label><input id="s-email" type="email" autocomplete="email" required maxlength="120">
+        <label for="s-pass">Password (8 or more characters)</label><input id="s-pass" type="password" autocomplete="new-password" required minlength="8" maxlength="200">
+        <button type="submit" id="s-go">Create account</button>
+        <p class="msg" id="s-msg" role="alert"></p>
+        <p class="fine">You can't do anything until an admin approves you and chooses what you can open (door scanner, organizer tools, or everything).</p>
+      </form>
+      <div class="card done" id="sent" hidden>
+        <b>Account made</b>
+        <p class="sub">An admin needs to approve it before you can log in. Let them know you've signed up.</p>
+        <p class="fine"><a href="#" id="back">Back to log in</a></p>
+      </div>
     </div>
   </section>
 
@@ -84,10 +106,17 @@
       <button type="button" class="ghost" id="logout">Log out</button>
     </div>
 
+    <div class="card" id="sell" hidden style="margin:18px 0 22px">
+      <b>Your ticket link</b>
+      <p class="sub" id="sell-url" style="overflow-wrap:anywhere;margin:6px 0 12px"></p>
+      <button type="button" id="sell-copy">Copy link</button>
+      <p class="fine">Tickets bought from this link count as your sales. See them on the Admin page.</p>
+    </div>
+
     <h2>Go to</h2>
     <div class="go">
       <a href="/act1/door/" id="go-door"><b>Door scanner</b><span>Scan tickets and crew passes at the door.</span></a>
-      <a href="/act1/admin/" id="go-admin"><b>Admin</b><span>Orders, guest list, crew passes, prices, staff logins.</span></a>
+      <a href="/act1/admin/" id="go-admin"><b>Admin</b><span>Orders, guest list, crew passes and sales.</span></a>
       <a href="/act1/admin/tags/" id="go-tags"><b>Crew tags</b><span>Print lanyard tags for the crew.</span></a>
     </div>
 
@@ -107,7 +136,7 @@
   const params = new URLSearchParams(location.search);
   // Only go back to a page on this site after logging in.
   const next = (p => /^\/(?!\/)[\w\-\/.#?=&%]*$/.test(p) ? p : "")(params.get("next") || "");
-  const ROLE = { admin: "Admin", door: "Door" };
+  const ROLE = { admin: "Admin", organizer: "Organizer", door: "Door" };
 
   async function call(method, body) {
     const opt = { method, cache: "no-store", credentials: "same-origin", headers: {} };
@@ -121,15 +150,39 @@
     $("hi").textContent = "Hi " + String(u.name || "").split(" ")[0];
     $("who").textContent = u.email;
     $("role").textContent = ROLE[u.role] || u.role;
-    const admin = u.role === "admin";
+    const admin = u.role !== "door"; // admins and organizers open the admin page
+    $("sell").hidden = !(u.role === "organizer" && u.code);
+    $("sell-url").textContent = location.origin + "/act1/?by=" + u.code;
     $("go-admin").hidden = !admin; $("go-tags").hidden = !admin;
   }
-  function showOut() { $("loading").hidden = true; $("in").hidden = true; $("out").hidden = false; }
+  function showOut(mode) {
+    $("loading").hidden = true; $("in").hidden = true; $("out").hidden = false;
+    pick(mode || (params.has("signup") ? "signup" : "login"));
+  }
+  function pick(mode) {
+    const sign = mode === "signup";
+    $("tab-login").setAttribute("aria-selected", String(!sign)); $("tab-signup").setAttribute("aria-selected", String(sign));
+    $("login").hidden = sign; $("signup").hidden = !sign; $("sent").hidden = true;
+    document.querySelector(".switch").hidden = false;
+  }
+  $("tab-login").onclick = () => { pick("login"); $("l-email").focus(); };
+  $("tab-signup").onclick = () => { pick("signup"); $("s-name").focus(); };
+  $("back").onclick = e => { e.preventDefault(); pick("login"); };
+  $("signup").addEventListener("submit", async e => {
+    e.preventDefault(); const m = $("s-msg"); m.className = "msg"; m.textContent = "";
+    if ($("s-pass").value.length < 8) { m.className = "msg err"; m.textContent = "Use at least 8 characters for your password."; return; }
+    $("s-go").disabled = true;
+    const { r, d } = await call("POST", { action: "signup", name: $("s-name").value, email: $("s-email").value, password: $("s-pass").value });
+    $("s-go").disabled = false;
+    if (!r.ok) { m.className = "msg err"; m.textContent = d.error || "Couldn't make the account."; return; }
+    $("l-email").value = $("s-email").value; $("signup").reset();
+    $("signup").hidden = true; document.querySelector(".switch").hidden = true; $("sent").hidden = false;
+  });
 
   async function load() {
     const { r, d } = await call("GET");
     if (!r.ok) { $("loading").textContent = d.error || "Couldn't load. Refresh to try again."; $("loading").className = "msg err"; return; }
-    if (d.enabled === false) { $("loading").innerHTML = 'Staff logins aren\'t switched on yet. Use the admin key on the <a href="/act1/admin/">admin page</a>.'; return; }
+    if (d.enabled === false) { $("loading").textContent = "Staff logins aren't switched on yet."; return; }
     if (d.user) showIn(d.user); else showOut();
   }
 
@@ -141,13 +194,17 @@
     if (!r.ok) { m.className = "msg err"; m.textContent = d.error || "Couldn't log in."; return; }
     $("l-pass").value = "";
     // Door staff only go back to the door scanner.
-    if (next && (d.user.role === "admin" || next.startsWith("/act1/door/"))) { location.href = next; return; }
+    if (next && (d.user.role !== "door" || next.startsWith("/act1/door/"))) { location.href = next; return; }
     showIn(d.user);
   });
+  $("sell-copy").onclick = () => {
+    const t = $("sell-url").textContent, b = $("sell-copy");
+    (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => { b.textContent = "Copied"; setTimeout(() => b.textContent = "Copy link", 1800); }, () => prompt("Copy:", t));
+  };
   $("logout").onclick = async () => {
     $("logout").disabled = true;
     await call("POST", { action: "logout" });
-    $("logout").disabled = false; showOut();
+    $("logout").disabled = false; showOut("login");
   };
   $("pw").addEventListener("submit", async e => {
     e.preventDefault(); const m = $("p-msg"); m.className = "msg"; m.textContent = "";
@@ -155,7 +212,7 @@
     $("p-go").disabled = true;
     const { r, d } = await call("POST", { action: "password", old: $("p-old").value, password: $("p-new").value });
     $("p-go").disabled = false;
-    if (!r.ok) { m.className = "msg err"; m.textContent = d.error || "Couldn't change it."; if (r.status === 401) showOut(); return; }
+    if (!r.ok) { m.className = "msg err"; m.textContent = d.error || "Couldn't change it."; if (r.status === 401) showOut("login"); return; }
     $("pw").reset(); m.className = "msg ok"; m.textContent = "Password changed. Other phones and computers were logged out.";
   });
   load();

@@ -23,7 +23,6 @@
   button.ghost { background:transparent; border:1px solid #3a3f4b; color:var(--bone); }
   .note { max-width:1100px; margin:0 auto 18px; color:var(--steel); font-size:13px; line-height:1.5; }
   #login { max-width:380px; margin:60px auto; background:#1d2028; border:1px solid #3a3f4b; border-radius:14px; padding:18px; display:grid; gap:10px; }
-  #login input { font:inherit; font-size:16px; color:var(--bone); background:#0f1015; border:1px solid #3a3f4b; border-radius:10px; padding:12px; }
   .msg { color:#ff8f92; font-size:14px; min-height:1em; }
 
   .sheet { display:flex; flex-wrap:wrap; gap:22px; justify-content:center; }
@@ -77,13 +76,10 @@
 </div>
 <p class="note" id="note">Each tag is badge size (54 × 86 mm), nine to an A4 page. In the print window choose "Save as PDF" to send it to a print shop, and turn on "Background graphics" so the dark card prints. The QR code on each tag gets that person in and out all night at the door.</p>
 
-<form id="login" hidden>
-  <label for="key" style="font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--steel)">Admin key</label>
-  <input id="key" type="password" autocomplete="current-password" required>
-  <button type="submit">Open</button>
+<div id="login" hidden>
+  <p>Staff only. <a id="golog" href="/staff/?next=/act1/admin/tags/" style="color:inherit;font-weight:700">Log in with your staff account</a></p>
   <p class="msg" id="lmsg"></p>
-  <p style="font-size:13px;margin-top:10px"><a href="/staff/?next=/act1/admin/tags/" style="color:inherit">Log in with your staff account</a></p>
-</form>
+</div>
 
 <div class="sheet" id="sheet"></div>
 
@@ -113,8 +109,6 @@
 <script>
 (() => {
   const $ = id => document.getElementById(id);
-  const KEY = "noctra-door-key"; // same login as the admin and door pages
-  let key = sessionStorage.getItem(KEY) || "";
   const want = (new URL(location.href).searchParams.get("c") || "").toUpperCase().split(",").map(s => s.trim()).filter(Boolean);
 
   function qrSvg(code) {
@@ -140,12 +134,11 @@
   }
   async function load() {
     let r, d = {};
-    try { r = await fetch("/api/act1-admin", { headers: key ? { "x-admin-key": key } : {}, cache: "no-store", credentials: "same-origin" }); d = await r.json().catch(() => ({})); }
+    try { r = await fetch("/api/act1-admin", { cache: "no-store", credentials: "same-origin" }); d = await r.json().catch(() => ({})); }
     catch { $("lmsg").textContent = "No connection."; $("login").hidden = false; return; }
     if (r.status === 403) { $("login").hidden = false; $("lmsg").textContent = "Your login is for the door only."; return; }
-    if (r.status === 401) { const had = !!key; sessionStorage.removeItem(KEY); key = ""; $("login").hidden = false; $("lmsg").textContent = had ? "Wrong key." : ""; return; }
+    if (r.status === 401) { $("login").hidden = false; return; }
     if (!r.ok) { $("note").textContent = d.error || "Couldn't load the crew."; return; }
-    if (key) sessionStorage.setItem(KEY, key);
     $("login").hidden = true;
     let list = (d.crew || []);
     list = want.length ? list.filter(c => want.includes(c.code)) : list.filter(c => !c.revokedAt);
@@ -162,8 +155,7 @@
   // Re-fit names at print size, then back.
   window.addEventListener("beforeprint", () => document.querySelectorAll(".nm span").forEach(fit));
   window.addEventListener("afterprint", () => document.querySelectorAll(".nm span").forEach(fit));
-  $("login").addEventListener("submit", e => { e.preventDefault(); key = $("key").value; $("lmsg").textContent = ""; load(); });
-  // Tries the saved key, or a staff login on this computer; asks for the key if neither works.
+  // Uses the staff login on this computer.
   load();
 })();
 </script>
