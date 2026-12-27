@@ -307,7 +307,8 @@
     if (!r.ok) { $("loading").textContent = d.error || "Couldn't load. Refresh to try again."; $("loading").className = "msg err"; return; }
     if (d.enabled === false) { $("loading").textContent = "Staff logins aren't switched on yet: the database isn't connected in Vercel."; return; }
     if (linkToken) return openLink();
-    if (d.user) showIn(d.user); else if (d.setup) { only("setup"); $("s-name").focus(); } else showOut();
+    if (d.user) showIn(d.user); else if (d.setup) { only("setup"); $("s-name").focus(); } else if (params.has("join")) $("to-new").onclick(); // the sign-up link: /staff/?join
+    else showOut();
   }
 
   $("login").addEventListener("submit", async e => {

@@ -684,7 +684,7 @@
       <p class="count">People who filled in "Ask to join" on the staff login page. They can't log in until you approve them. Only approve people you know.</p>
       <div class="orders" id="joinlist"></div>
     </div>
-    <div class="stafftools"><button type="button" id="tagall" hidden>Send crew tags to everyone</button><button type="button" class="ghost" id="dbcheck">Check database</button><button type="button" class="ghost" id="stafflog">Staff log</button></div>
+    <div class="stafftools"><button type="button" class="ghost" id="joinlink">Copy sign-up link</button><button type="button" id="tagall" hidden>Send crew tags to everyone</button><button type="button" class="ghost" id="dbcheck">Check database</button><button type="button" class="ghost" id="stafflog">Staff log</button></div>
     <p class="count" id="staffcount"></p>
     <div class="orders" id="stafflist"></div>
    </section>
@@ -1450,6 +1450,7 @@
   const PRESETS = { all: null, door: ["door"], box: ["find", "edit", "guests", "crew", "door"] };
   const permLabel = id => (data.perms && data.perms[id]) || id;
   const accessName = u => u.perms.length === Object.keys(data.perms || {}).length ? "Admin" : u.perms.length === 1 && u.perms[0] === "door" ? "Door" : "Staff";
+  $("joinlink").onclick = () => copy(location.origin + "/staff/?join");
   // "Ask to join" requests: Approve opens the new-login form filled in; Decline removes the request.
   let approving = null;
   function renderJoin() {
