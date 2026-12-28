@@ -34,6 +34,10 @@ Needs [Node.js 22](https://nodejs.org). On Windows, double-click `start-windows.
 
 `npm ci`, then `npm test`. The tests cover payments, promo codes, ticket transfers, door check-in and abuse such as password guessing (`test/`). They use a throwaway database file and fake Paystack and email services, so they never touch the live ones.
 
+## Sales chart
+
+The admin page's **Overview** tab shows paid tickets or money per Nairobi day (per week once "All" covers more than 60 days). Guest, test and cancelled tickets are left out, so the money adds up to Revenue. Staff with **Ticket settings** can set a target (saved in `act1/target.json`). "On track" means the last 7 days' average is enough to reach it by the "Doors open at" day in the Site tab.
+
 ## Organizers
 
 Full admins add organizers in the admin page's Organizers tab. Each one gets a login (role `organizer` in the `users` table) and a welcome email, and sees only their own sales at `/organizer/`. They are not staff: `currentUser` never returns them, so staff pages and actions refuse them.

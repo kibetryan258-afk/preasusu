@@ -2,6 +2,7 @@
 // GET  -> every order with its tickets, check-ins and cancellations, plus totals.
 // POST -> { action: "uncheckin" | "void" | "unvoid" | "comp" | "edit" | "retier"
 //            | "settings" | "type_add" | "type_delete" | "crew_add" | "crew_revoke" | "crew_restore"
+//            | "sales_target" { target } (how many paid tickets to aim for; empty or 0 removes it)
 //            | "promo_add" | "promo_on" | "promo_off" | "promo_delete"
 //            | "staff_add" | "staff_role" | "staff_off" | "staff_on" | "staff_password" | "staff_link" | "staff_decline" | "staff_delete" | "staff_log", ... }
 //   staff_decline { rid } removes an "Ask to join" request; approving one is staff_add with their name and email.
@@ -39,7 +40,7 @@ const NEEDS = {
   settings: "settings", type_add: "settings", type_delete: "settings",
   crew_add: "crew", crew_revoke: "crew", crew_restore: "crew", crew_email: "crew", crew_email_many: "crew", crew_staff: "crew",
   db_check: "staff",
-  mail_test: "settings",
+  mail_test: "settings", sales_target: "settings",
   site: "site", site_poster: "site", notify_send: "site",
   promo_add: "settings", promo_on: "settings", promo_off: "settings", promo_delete: "settings",
   mk_add: "settings", mk_edit: "settings", mk_remove: "settings", mk_reward: "settings", mk_newkey: "settings",
@@ -102,12 +103,19 @@ export async function GET(req) {
     let requests = [];
     if (dbConfigured() && can(me, "staff")) { try { staff = await listStaff(); requests = await listRequests(); } catch (e) { console.error("staff list failed:", e && e.code, String((e && e.message) || e).slice(0, 200)); staff = null; } }
     const seesOrders = can(me, "find", "edit", "guests");
-    return json({ me: meView(me), perms: PERMS, logins: dbConfigured(), staff: can(me, "staff") ? staff : null, requests: can(me, "staff") ? requests : [], site: can(me, "site") ? await loadSite() : null, lineup: can(me, "site") ? await lineupView() : null, notify: can(me, "site") ? await notifyView() : null, news: can(me, "site") ? await newsView() : null, ...(await marketersView(me)), promos: can(me, "settings") ? await promosView() : null, summary: { tiers: s.tiers, total: s.total, milestones: cfg.milestones || [], customers: await countDocsSafe("act1/seq/"), totalSold: s.totalSold, ...(seesOrders ? { revenue } : {}), tickets, inside, comps, test, crew: crew.filter(c => !c.revokedAt).length, crewIn, payments: paymentsMode(), mail: mailConfigured(), mailVia: mailProviders(), now: new Date().toISOString() }, orders: seesOrders ? orders : [], crew: can(me, "crew") ? crew : [] });
+    return json({ me: meView(me), perms: PERMS, logins: dbConfigured(), staff: can(me, "staff") ? staff : null, requests: can(me, "staff") ? requests : [], site: can(me, "site") ? await loadSite() : null, lineup: can(me, "site") ? await lineupView() : null, notify: can(me, "site") ? await notifyView() : null, news: can(me, "site") ? await newsView() : null, ...(await marketersView(me)), promos: can(me, "settings") ? await promosView() : null, summary: { tiers: s.tiers, total: s.total, milestones: cfg.milestones || [], customers: await countDocsSafe("act1/seq/"), totalSold: s.totalSold, ...(seesOrders ? { revenue } : {}), tickets, inside, comps, test, crew: crew.filter(c => !c.revokedAt).length, crewIn, payments: paymentsMode(), mail: mailConfigured(), mailVia: mailProviders(), now: new Date().toISOString() }, sales: seesOrders ? await salesView() : null, orders: seesOrders ? orders : [], crew: can(me, "crew") ? crew : [] });
   } catch {
     return json({ error: "Couldn't load the orders. Try again in a minute." }, 503);
   }
 }
 
+// The sales target and the event day, for the sales chart. Kept apart from the ticket settings, so saving it never touches prices.
+const TARGET = "act1/target.json";
+const int = n => Math.floor(Number(n)) || 0;
+async function salesView() {
+  try { const [t, site] = await Promise.all([readJson(TARGET), loadSite()]); return { target: (t && t.target) || null, eventAt: site.countdownTo || null }; }
+  catch (e) { console.error("sales target failed:", String((e && e.message) || e).slice(0, 160)); return { target: null, eventAt: null, error: true }; }
+}
 async function notifyView() {
   try { const l = await listNotify(); return { list: l.map(x => ({ email: x.email, at: x.at, sentAt: x.sentAt || null })), waiting: await waitingCounts() }; }
   catch (e) { console.error("notify list failed:", String((e && e.message) || e).slice(0, 160)); return { list: [], error: true }; }
@@ -146,6 +154,7 @@ async function targetOf(b) {
   } else if (a === "comp") s = [`${b.qty} × ${b.tier}`, b.name, b.email].filter(Boolean).join(", ");
   else if (a === "crew_email_many") s = (Array.isArray(b.codes) ? b.codes : []).join(", ");
   else if (a === "settings") s = [b.total !== undefined && "total " + b.total, ...Object.entries(b.tiers || {}).map(([k, t]) => t && `${k}: ${t.price} × ${t.cap}${t.on === false ? " off" : ""}`)].filter(Boolean).join("; ");
+  else if (a === "sales_target") s = int(b.target) ? int(b.target) + " tickets" : "removed";
   else if (a === "site") s = b.ticketsClosed === undefined ? "" : b.ticketsClosed ? "sales closed" : "sales open";
   else s = [b.code || b.ref || b.slot || b.id, a === "retier" && "to " + b.tier, b.name, b.reason, b.to].filter(Boolean).join(", ");
   return clean(s, 300);
@@ -214,6 +223,12 @@ async function act(b, me) {
       const err = await saveSettings(b);
       if (err) return json({ error: err }, 400);
       return json({ ok: true, summary: await stats() });
+    }
+    if (b.action === "sales_target") {
+      const none = b.target === "" || b.target === null || b.target === undefined, n = none ? 0 : Number(b.target);
+      if (!Number.isInteger(n) || n < 0 || n > 100000) return json({ error: "The target must be a whole number from 1 to 100,000." }, 400);
+      await save(TARGET, { target: n, at: new Date().toISOString() }, true);
+      return json({ ok: true, target: n || null });
     }
     if (b.action === "type_add") {
       const r = await addType(b);

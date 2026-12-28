@@ -46,6 +46,31 @@
   .tabs i.dot { min-width:0; width:8px; height:8px; padding:0; background:var(--amber); }
   .pane > h2:first-child, .pane > .count:first-child { margin-top:0; }
   .quick { display:flex; gap:10px; flex-wrap:wrap; margin-top:14px; }
+  .sales { margin-top:14px; }
+  .sales-top { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; }
+  .sales-top h2 { margin:0; }
+  .seg { display:inline-flex; border:1px solid var(--line); border-radius:9px; overflow:hidden; }
+  .seg button { background:transparent; color:var(--steel); border-radius:0; font-size:11px; padding:9px 11px; }
+  .seg button[aria-pressed="true"] { background:var(--coal2); color:var(--bone); }
+  .sales-ctl { display:flex; gap:8px; flex-wrap:wrap; }
+  .goal { margin:14px 0 4px; }
+  .goal-line { display:flex; justify-content:space-between; align-items:baseline; gap:10px; flex-wrap:wrap; font-size:14px; }
+  .goal-line b { font-size:18px; }
+  .goal-st { font-weight:700; font-size:13px; } .goal-st i { font-style:normal; margin-right:5px; } .goal-st.up i { color:var(--green); } .goal-st.down i { color:var(--amber); }
+  .goal .bar { margin:8px 0; }
+  .goal p { font-size:13px; color:var(--steel); line-height:1.5; }
+  .goal form { display:flex; gap:8px; align-items:flex-end; flex-wrap:wrap; margin-top:10px; } .goal form > div { flex:0 1 200px; }
+  .goal form[hidden] { display:none; }
+  .plot { position:relative; margin-top:12px; }
+  .plot svg { display:block; width:100%; height:200px; border-radius:6px; }
+  .plot svg:focus-visible { outline:2px solid var(--steel); outline-offset:3px; }
+  .plot text { fill:var(--steel); font-size:11px; font-family:inherit; } .plot text.top { fill:var(--bone); font-weight:700; }
+  .plot .col { fill:var(--red); } .plot .hit { fill:transparent; } .plot g.on .col { fill:#ff8f92; } .plot g.on .hit { fill:rgba(231,226,217,.05); }
+  .tip { position:absolute; bottom:calc(100% - 14px); pointer-events:none; background:var(--coal2); border:1px solid var(--line); border-radius:9px; padding:7px 10px; font-size:12px; color:var(--steel); white-space:nowrap; } .tip[hidden] { display:none; }
+  .need { display:flex; align-items:center; gap:8px; font-size:12px; color:var(--steel); margin-top:6px; } .need::before { content:""; width:22px; border-top:1.5px dashed var(--steel); } .need[hidden] { display:none; }
+  .tip b { display:block; color:var(--bone); font-size:14px; }
+  .sales details { margin-top:10px; font-size:13px; } .sales summary { cursor:pointer; color:var(--steel); }
+  .sales-table { max-height:260px; overflow:auto; margin-top:8px; } .sales-table table { width:100%; border-collapse:collapse; } .sales-table th, .sales-table td { text-align:right; padding:7px 8px; border-bottom:1px solid var(--line); font-variant-numeric:tabular-nums; } .sales-table th:first-child, .sales-table td:first-child { text-align:left; }
   .ovgrid { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
   .ovgrid h2 { display:flex; justify-content:space-between; align-items:baseline; }
   .ovgrid .more { color:var(--steel); font-size:11px; letter-spacing:.12em; }
@@ -372,6 +397,28 @@
       <button type="button" class="ghost" data-do="addcrew">+ Crew pass</button>
       <button type="button" class="ghost" data-do="csv">Export CSV</button>
       <button type="button" class="ghost" data-do="printtags">Print crew tags</button>
+    </div>
+    <div class="card sales" id="sales" hidden>
+      <div class="sales-top">
+        <h2 id="sl-title">Paid tickets per day</h2>
+        <div class="sales-ctl">
+          <div class="seg" role="group" aria-label="What to show" id="sl-what"><button type="button" data-v="tickets">Tickets</button><button type="button" data-v="money">Money</button></div>
+          <div class="seg" role="group" aria-label="How far back" id="sl-range"><button type="button" data-v="14">14 days</button><button type="button" data-v="30">30 days</button><button type="button" data-v="all">All</button></div>
+        </div>
+      </div>
+      <div class="goal">
+        <div class="goal-line"><span id="sl-count"></span><span class="goal-st" id="sl-state"></span></div>
+        <div class="bar" id="sl-bar" hidden><i></i></div>
+        <p id="sl-say"></p>
+        <button type="button" class="ghost sm" id="sl-edit" style="margin-top:8px"></button>
+        <form id="sl-form" hidden>
+          <div><label for="sl-target">Paid tickets to aim for</label><input id="sl-target" type="number" min="0" max="100000" step="1" placeholder="Empty = no target"></div>
+          <button type="submit" id="sl-save">Save target</button><button type="button" class="ghost" id="sl-cancel">Cancel</button>
+        </form>
+      </div>
+      <div class="plot" id="sl-plot"></div>
+      <div class="need" id="sl-need" hidden></div>
+      <details><summary>See the numbers as a table</summary><div class="sales-table" id="sl-table"></div></details>
     </div>
     <div class="ovgrid">
       <div>
@@ -1618,7 +1665,7 @@
   $("ck-again").onclick = runCheck; $("ck-close").onclick = () => $("ckdlg").close();
   // Who did what on this page, newest first.
   const DID = { void: "Cancelled a ticket", unvoid: "Brought a ticket back", uncheckin: "Undid a check-in", edit: "Edited an order", ticket_edit: "Edited a ticket", retier: "Changed a ticket's type", resend: "Resent tickets", comp: "Made a guest ticket",
-    settings: "Saved ticket settings", type_add: "Added a ticket type", type_delete: "Deleted a ticket type", crew_add: "Made a crew pass", crew_revoke: "Revoked a crew pass", crew_restore: "Restored a crew pass", crew_email: "Emailed a crew pass", crew_email_many: "Emailed crew passes", crew_staff: "Sent a crew tag",
+    settings: "Saved ticket settings", type_add: "Added a ticket type", type_delete: "Deleted a ticket type", sales_target: "Changed the sales target", crew_add: "Made a crew pass", crew_revoke: "Revoked a crew pass", crew_restore: "Restored a crew pass", crew_email: "Emailed a crew pass", crew_email_many: "Emailed crew passes", crew_staff: "Sent a crew tag",
     mail_test: "Sent a test email", site: "Saved the website", site_poster: "Changed the poster", notify_send: "Emailed the waiting list", promo_add: "Made a promo code", promo_on: "Switched on a promo code", promo_off: "Switched off a promo code", promo_delete: "Deleted a promo code",
     mk_add: "Added a marketer", mk_edit: "Edited a marketer", mk_remove: "Removed a marketer", mk_reward: "Changed the marketers' reward", mk_newkey: "Made a new marketer link", org_add: "Added an organizer", org_edit: "Edited an organizer", org_remove: "Removed an organizer", org_newkey: "Made a new organizer page link", org_login: "Set an organizer's login email", org_invite: "Sent an organizer the welcome email", org_login_off: "Switched off an organizer's login", org_login_on: "Switched on an organizer's login", org_welcome: "Changed the organizers' welcome message", lineup_save: "Saved the lineup", lineup_img: "Changed a lineup photo", lineup_draw: "Drew a lineup winner", lineup_clear: "Cleared a lineup winner",
     staff_add: "Added a staff login", staff_perms: "Changed access", staff_role: "Changed access", staff_off: "Switched off a login", staff_on: "Switched on a login", staff_password: "Set someone's password", staff_link: "Made a login link", staff_decline: "Declined a request", staff_delete: "Deleted a login" };
@@ -2236,7 +2283,123 @@
     renderOrders(); showTab("orders");
   }
 
+  // ---------- sales chart ----------
+  // Paid tickets only: guests, tests and cancelled tickets are left out, so the money adds up to Revenue. Days are Nairobi days.
+  const DAY = 86400000, dayNo = t => Math.floor((Date.parse(t) + 3 * 3600000) / DAY);
+  const dayName = (n, o) => new Date(n * DAY).toLocaleDateString("en-KE", Object.assign({ timeZone: "UTC", day: "numeric", month: "short" }, o));
+  const some = n => Number(n || 0).toLocaleString("en-KE");
+  const sl = { what: "tickets", range: "14", at: -1, key: "" };
+  const tix = n => some(n) + (n === 1 ? " ticket" : " tickets");
+  function salesDays() {
+    const by = new Map();
+    data.orders.forEach(o => {
+      if (o.status !== "done" || o.test || o.comp) return;
+      const n = o.tickets.filter(t => !t.voidAt).length, d = dayNo(o.at);
+      if (!n || !Number.isFinite(d)) return;
+      const x = by.get(d) || { tickets: 0, money: 0 }; x.tickets += n; x.money += Number(o.paid) || 0; by.set(d, x);
+    });
+    return by;
+  }
+  // How the last 7 days compare with what's needed each day until the event.
+  function salesPace(by, today) {
+    const sold = [...by.values()].reduce((n, x) => n + x.tickets, 0), target = data.sales.target;
+    const first = by.size ? Math.min(...by.keys()) : today, span = Math.max(1, Math.min(7, today - first + 1));
+    let last = 0; for (let d = today - 6; d <= today; d++) last += (by.get(d) || { tickets: 0 }).tickets;
+    const left = data.sales.eventAt ? dayNo(data.sales.eventAt) - today : NaN, rate = last / span;
+    const need = target && left > 0 ? Math.max(0, target - sold) / left : null;
+    return { sold, target, left, rate, last, need, state: !target ? "" : sold >= target ? "done" : !(left > 0) ? "" : rate >= need ? "up" : "down" };
+  }
+  const one = n => n > 0 && n < 0.1 ? "under 0.1" : n >= 10 ? some(Math.round(n)) : String(Math.round(n * 10) / 10);
+  function renderSales() {
+    $("sales").hidden = !data.sales; if (!data.sales) return;
+    const by = salesDays(), today = dayNo(data.summary.now), p = salesPace(by, today);
+    $("sl-count").textContent = "";
+    $("sl-count").append(el("b", null, some(p.sold)), p.target ? " of " + some(p.target) + " paid tickets (" + Math.floor(100 * p.sold / p.target) + "%)" : p.sold === 1 ? " paid ticket" : " paid tickets");
+    const st = $("sl-state"); st.textContent = ""; st.className = "goal-st " + (p.state === "done" ? "up" : p.state);
+    if (p.state) st.append(el("i", null, p.state === "down" ? "▼" : p.state === "up" ? "▲" : "✓"), p.state === "down" ? "Behind" : p.state === "up" ? "On track" : "Target reached");
+    $("sl-bar").hidden = !p.target; if (p.target) $("sl-bar").firstChild.style.width = Math.min(100, 100 * p.sold / p.target) + "%";
+    const lately = "Last 7 days: " + tix(p.last) + ", about " + one(p.rate) + " a day.", days = p.left + (p.left === 1 ? " day" : " days");
+    $("sl-say").textContent = data.sales.error ? "Couldn't load the target. Refresh to try again."
+      : !p.target ? lately + " Set a target to see if you're on track."
+      : p.state === "done" ? lately
+      : p.need == null ? "The event day has come, so there's no pace to work out."
+      : lately + " You need about " + one(p.need) + " a day for the next " + days + " to reach " + some(p.target) + ".";
+    $("sl-edit").textContent = p.target ? "Change target" : "Set a target";
+    $("sl-edit").hidden = !can("settings") || !$("sl-form").hidden;
+    [["sl-what", sl.what], ["sl-range", sl.range]].forEach(([id, v]) => $(id).querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === v)));
+
+    // Columns: days, or weeks once "All" is too long to read by day
+    const first = by.size ? Math.min(...by.keys()) : today - 13;
+    const from = sl.range === "all" ? Math.min(first, today - 6) : today - Number(sl.range) + 1;
+    const step = today - from + 1 > 60 ? 7 : 1, cols = [];
+    for (let d = step === 7 ? today - Math.ceil((today - from + 1) / 7) * 7 + 1 : from; d <= today; d += step) {
+      const c = { d, tickets: 0, money: 0 };
+      for (let i = d; i < d + step; i++) { const x = by.get(i); if (x) { c.tickets += x.tickets; c.money += x.money; } }
+      c.name = step === 7 ? dayName(d) + " – " + dayName(d + 6) : d === today ? "Today, " + dayName(d) : dayName(d, { weekday: "short" });
+      cols.push(c);
+    }
+    $("sl-title").textContent = (sl.what === "money" ? "Ticket money per " : "Paid tickets per ") + (step === 7 ? "week" : "day");
+    const need = sl.what === "tickets" && step === 1 && p.need ? p.need : 0;
+    drawSales(cols, need);
+    const t = el("table"), hd = el("tr"); [step === 7 ? "Week" : "Day", "Tickets", "Money"].forEach(h => hd.appendChild(el("th", null, h))); t.appendChild(hd);
+    cols.slice().reverse().forEach(c => { const tr = el("tr"); [c.name, some(c.tickets), money(c.money)].forEach(v => tr.appendChild(el("td", null, v))); t.appendChild(tr); });
+    const top = $("sl-table").scrollTop; $("sl-table").replaceChildren(t); $("sl-table").scrollTop = top;
+  }
+  function drawSales(cols, need) {
+    const box = $("sl-plot"), W = box.clientWidth, H = 200; if (!W) return; // hidden tab: drawn when it shows
+    const key = JSON.stringify([W, sl.what, cols, need]); if (key === sl.key) return; sl.key = key; sl.at = -1;
+    const svg = (tag, a, text) => { const e = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const k in a) e.setAttribute(k, a[k]); if (text != null) e.textContent = text; return e; };
+    const val = c => c[sl.what], best = Math.max(...cols.map(val));
+    // The dashed line is left out when it would flatten the columns; the sentence above still says it.
+    const line = need && best && need <= best * 3 ? need : 0, high = Math.max(best, line, 1);
+    let unit = Math.pow(10, Math.floor(Math.log10(high / 3 || 1))); unit = Math.max(1, [1, 2, 5, 10].map(m => m * unit).find(u => high / u <= 4) || unit * 10);
+    const max = Math.ceil(high / unit) * unit, short = v => max >= 10000 ? (v >= 1e6 ? v / 1e6 + "M" : v ? v / 1000 + "K" : "0") : some(v);
+    const L = Math.max(26, short(max).length * 7 + 10), T = 20, B = 24, ph = H - T - B, y = v => T + ph - ph * v / max, slot = (W - L) / cols.length, w = Math.min(24, Math.max(2, slot - 2));
+    const s = svg("svg", { viewBox: `0 0 ${W} ${H}`, tabindex: "0", role: "img", "aria-label": $("sl-title").textContent + ", " + cols.length + " columns. Use the left and right arrow keys to read each one, or open the table below." });
+    for (let v = 0; v <= max; v += unit) s.append(svg("line", { x1: L, x2: W, y1: y(v), y2: y(v), stroke: "var(--line)", "stroke-width": 1 }), svg("text", { x: L - 7, y: y(v) + 4, "text-anchor": "end" }, short(v)));
+    const every = Math.max(1, Math.ceil(56 / slot)), topAt = best ? cols.findIndex(c => val(c) === best) : -1, gs = [];
+    cols.forEach((c, i) => {
+      const g = svg("g", {}), x = L + slot * i + (slot - w) / 2, v = val(c), h = Math.max(v ? 2 : 0, ph * v / max), r = Math.min(4, w / 2, h);
+      g.append(svg("rect", { class: "hit", x: L + slot * i, y: T, width: slot, height: ph }));
+      if (h) g.append(svg("path", { class: "col", d: `M${x} ${T + ph}v${-(h - r)}q0 ${-r} ${r} ${-r}h${w - 2 * r}q${r} 0 ${r} ${r}v${h - r}z` }));
+      g.onpointerenter = g.onpointerdown = () => show(i);
+      if ((cols.length - 1 - i) % every === 0) { const cx = L + slot * (i + .5), end = cx + 22 > W; g.append(svg("text", { x: end ? W - 3 : Math.max(cx, L + 14), y: H - 6, "text-anchor": end ? "end" : "middle" }, dayName(c.d))); }
+      s.append(g); gs.push(g);
+    });
+    if (line) s.append(svg("line", { x1: L, x2: W, y1: y(line), y2: y(line), stroke: "var(--steel)", "stroke-width": 1.5, "stroke-dasharray": "6 4", "pointer-events": "none" }));
+    $("sl-need").hidden = !line; $("sl-need").textContent = line ? "Needed: about " + one(line) + " a day" : "";
+    if (topAt >= 0) { const t = short(best), half = t.length * 4, cx = L + slot * (topAt + .5); s.append(svg("text", { class: "top", x: Math.min(W - half, Math.max(L + half, cx)), y: y(best) - 5, "text-anchor": "middle", "pointer-events": "none" }, t)); }
+    const tip = el("div", "tip"); tip.hidden = true; tip.setAttribute("role", "status");
+    function show(i) {
+      gs.forEach((g, k) => g.classList.toggle("on", k === i)); sl.at = i; tip.hidden = i < 0; if (i < 0) return;
+      const c = cols[i], a = tix(c.tickets), m = money(c.money);
+      tip.replaceChildren(el("b", null, sl.what === "money" ? m : a), (sl.what === "money" ? a : m) + " · " + c.name + (line ? " · needed " + one(line) : ""));
+      tip.style.left = Math.max(0, Math.min(W - tip.offsetWidth, L + slot * (i + .5) - tip.offsetWidth / 2)) + "px";
+    }
+    s.onpointerleave = e => { if (e.pointerType === "mouse") show(-1); }; s.onblur = () => show(-1);
+    s.onkeydown = e => {
+      const n = cols.length - 1, to = { ArrowLeft: sl.at < 0 ? n : Math.max(0, sl.at - 1), ArrowRight: sl.at < 0 ? 0 : Math.min(n, sl.at + 1), Home: 0, End: n, Escape: -1 }[e.key];
+      if (to !== undefined) { e.preventDefault(); show(to); }
+    };
+    const had = box.contains(document.activeElement);
+    box.replaceChildren(s, tip); if (had) s.focus({ preventScroll: true });
+  }
+  [["sl-what", "what"], ["sl-range", "range"]].forEach(([id, k]) => $(id).onclick = e => { const b = e.target.closest("button"); if (b && data) { sl[k] = b.dataset.v; renderSales(); } });
+  new ResizeObserver(() => data && data.sales && renderSales()).observe($("sl-plot"));
+  const goalForm = on => { $("sl-form").hidden = !on; $("sl-edit").hidden = on || !can("settings"); if (on) { $("sl-target").value = data.sales.target || ""; $("sl-target").focus(); } };
+  $("sl-edit").onclick = () => goalForm(true);
+  $("sl-cancel").onclick = () => goalForm(false);
+  $("sl-form").addEventListener("submit", async e => {
+    e.preventDefault(); $("sl-save").disabled = true;
+    const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify({ action: "sales_target", target: $("sl-target").value }) });
+    $("sl-save").disabled = false;
+    if (!r.ok) return toast(d.error || "Didn't save. Try again.");
+    goalForm(false); if (data && data.sales) { data.sales.target = d.target; renderSales(); }
+    toast(d.target ? "Target saved." : "Target removed.");
+  });
+
   function renderOverview() {
+    renderSales();
     const attn = $("attn"); attn.textContent = "";
     const row = (title, sub, right, go, bad) => {
       const a = el("a", "row" + (bad ? " bad" : "")); a.href = "#orders";
