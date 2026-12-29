@@ -34,6 +34,10 @@ Needs [Node.js 22](https://nodejs.org). On Windows, double-click `start-windows.
 
 `npm ci`, then `npm test`. The tests cover payments, promo codes, ticket transfers, door check-in and abuse such as password guessing (`test/`). They use a throwaway database file and fake Paystack and email services, so they never touch the live ones.
 
+## Admin tags
+
+**Crew → Make admin tags (PDF)** makes a tag for every admin login without one (nobody is emailed) and downloads all the admin tags, nine to an A4 page. It's drawn by `act1/lib/admintags.js`, which copies the `.tag.admin` design in `act1/admin/tags/`: change both together.
+
 ## Sales chart
 
 The admin page's **Overview** tab shows paid tickets or money per Nairobi day (per week once "All" covers more than 60 days). Guest, test and cancelled tickets are left out, so the money adds up to Revenue. Staff with **Ticket settings** can set a target (saved in `act1/target.json`). "On track" means the last 7 days' average is enough to reach it by the "Doors open at" day in the Site tab.

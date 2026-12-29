@@ -38,7 +38,7 @@ const NEEDS = {
   uncheckin: "edit", void: "edit", unvoid: "edit", edit: "edit", ticket_edit: "edit", retier: "edit", resend: "edit",
   comp: "guests",
   settings: "settings", type_add: "settings", type_delete: "settings",
-  crew_add: "crew", crew_revoke: "crew", crew_restore: "crew", crew_email: "crew", crew_email_many: "crew", crew_staff: "crew",
+  crew_add: "crew", crew_revoke: "crew", crew_restore: "crew", crew_email: "crew", crew_email_many: "crew", crew_staff: "crew", crew_admins: "crew",
   db_check: "staff",
   mail_test: "settings", sales_target: "settings",
   site: "site", site_poster: "site", notify_send: "site",
@@ -246,6 +246,7 @@ async function act(b, me) {
     if (b.action === "crew_email_many") return json(...await crewEmailMany(b));
     // Uses the staff list, so it needs that access as well as Crew passes.
     if (b.action === "crew_staff") return can(me, "staff") ? json(...await crewStaff(b)) : json({ error: "Your login doesn't have " + PERMS.staff + " access." }, 403);
+    if (b.action === "crew_admins") return can(me, "staff") ? json(...await crewAdmins()) : json({ error: "Your login doesn't have " + PERMS.staff + " access." }, 403);
     if (b.action === "db_check") return dbConfigured() ? json(await checkDatabase()) : json({ error: "The database isn't set up." }, 503);
     if (b.action === "mail_test" && !(await take("mailtest:" + me.id, 5, 3600e3))) return json({ error: "That's 5 test emails this hour. Try again later." }, 429);
     if (b.action === "mail_test") return json(...await mailTest(b));
@@ -395,6 +396,23 @@ async function crewStaff(b) {
   }
   const [d, status] = await crewEmail({ code });
   return [{ ...d, code, made }, status];
+}
+// Makes an Admin tag for every admin login that has no pass yet, and emails nobody. Returns every working Admin tag.
+// An admin who already has a pass with another role keeps it, and is named in "other".
+async function crewAdmins() {
+  const low = v => String(v || "").trim().toLowerCase();
+  const crew = (await listAll("act1/crew/", true)).map(x => x.data).filter(c => c && !c.revokedAt);
+  const tags = crew.filter(c => isAdminRole(c.role)).map(c => ({ code: c.code, name: c.name })), made = [], other = [];
+  for (const u of await listStaff()) {
+    if (u.disabledAt || !ALL_PERMS.every(p => u.perms.includes(p))) continue;
+    const name = clean(u.name, 80), theirs = crew.filter(c => low(c.email) === low(u.email) || (!c.email && low(c.name) === low(name)));
+    if (theirs.some(c => isAdminRole(c.role))) continue;
+    if (theirs.length) { other.push({ name, role: theirs[0].role || "Crew" }); continue; }
+    const [d, status] = await crewAdd({ name, role: "Admin", email: u.email });
+    if (status !== 200) return [d, status];
+    tags.push({ code: d.codes[0], name }); made.push(name);
+  }
+  return [{ ok: true, tags: tags.sort((a, b) => a.name.localeCompare(b.name)), made, other }, 200];
 }
 // Emails several crew passes at once (the ticked ones). The page sends a few codes per call, so a big
 // crew doesn't run past the time limit. Revoked passes and ones without an email are skipped.

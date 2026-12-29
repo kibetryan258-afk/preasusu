@@ -30,3 +30,27 @@ test("other crew keep their role, code and QR", async () => {
   assert.ok(m.text.includes("(Security)"));
   assert.ok(!/management/i.test(m.html));
 });
+
+const admins = (who = boss) => post(admin, { action: "crew_admins" }, who);
+test("one button makes a tag for every admin, once, and emails nobody", async () => {
+  const before = emails.length;
+  await loginAs("door");
+  const first = (await admins()).body;
+  assert.equal(first.made.length, 1);
+  assert.equal(first.tags.length, 1);
+  const again = (await admins()).body;
+  assert.deepEqual([again.made, again.tags], [[], first.tags]);
+  assert.equal(emails.length, before);
+});
+test("an admin with another role's tag keeps it, and hand-made admin tags are included", async () => {
+  const me = (await admins()).body.tags[0];
+  await post(admin, { action: "crew_revoke", code: me.code }, boss);
+  await post(admin, { action: "crew_add", name: me.name, role: "Production" }, boss);
+  await post(admin, { action: "crew_add", name: "Cleon", role: "Admin" }, boss);
+  const { tags, made, other } = (await admins()).body;
+  assert.deepEqual([tags.map(t => t.name), made, other], [["Cleon"], [], [{ name: me.name, role: "Production" }]]);
+});
+test("making them needs both Crew passes and Staff logins", async () => {
+  assert.equal((await admins(await loginAs("crew"))).status, 403);
+  assert.equal((await admins(await loginAs("staff"))).status, 403);
+});

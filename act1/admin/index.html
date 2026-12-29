@@ -286,6 +286,8 @@
   #f-perms input { width:18px; height:18px; accent-color:var(--red); flex:none; }
   .permpills { display:flex; flex-wrap:wrap; gap:5px; margin-top:6px; }
   .permpills .pill { color:var(--steel); margin:0 !important; }
+  .crewtools { flex-wrap:wrap; } .crewtools > div { flex:1 1 220px !important; }
+  @media (max-width:560px) { .crewtools > * { flex:1 1 auto !important; } .crewtools > div { flex-basis:100% !important; } }
   .crewtools { display:flex; gap:10px; align-items:end; }
   .crewtools > div { flex:1; }
   .p-crew { color:var(--blue); }
@@ -696,8 +698,10 @@
     <div class="crewtools">
       <div><label for="cq">Search crew</label><input id="cq" type="search" placeholder="Name, role or code" autocomplete="off"></div>
       <button type="button" class="ghost" id="printtags">Print crew tags</button>
+      <button type="button" class="ghost" id="admintags">Make admin tags (PDF)</button>
       <button type="button" id="addcrew">+ Crew pass</button>
     </div>
+    <p class="count" id="at-msg" role="status" hidden></p>
     <p class="count" id="crewcount"></p>
     <div class="pickbar" id="pickbar">
       <label class="pickall"><input type="checkbox" id="pk-all"> <span>Tick all</span></label>
@@ -1501,6 +1505,23 @@
     if (!list.length) return toast("No active crew passes to print.");
     window.open("/act1/admin/tags/" + (q ? "?c=" + encodeURIComponent(list.map(c => c.code).join(",")) : ""), "_blank", "noopener");
   };
+  // Makes the missing admin tags, then saves all the admin tags as one PDF.
+  $("admintags").onclick = async () => {
+    const b = $("admintags"), say = t => { $("at-msg").hidden = false; $("at-msg").textContent = t; };
+    b.disabled = true; say("Making the admin tags…");
+    try {
+      const { r, d } = await api("/api/act1-admin", { method: "POST", body: JSON.stringify({ action: "crew_admins" }) });
+      if (!r.ok) return say(d.error || "Didn't work. Try again.");
+      const other = d.other.length ? " Left out: " + d.other.map(o => o.name + " (their tag says " + o.role + ")").join(", ") + ". Revoke that tag and press the button again to give them an admin tag." : "";
+      if (d.made.length) load();
+      if (!d.tags.length) return say("No admin tags to save." + other);
+      if (!window.adminTagsPdf) await new Promise((ok, no) => { const s = document.createElement("script"); s.src = "/act1/lib/admintags.js"; s.onload = ok; s.onerror = () => { s.remove(); no(new Error("No connection. Try again.")); }; document.head.appendChild(s); });
+      const url = URL.createObjectURL(await window.adminTagsPdf(d.tags.map(t => t.name))), a = el("a");
+      a.href = url; a.download = "noctra-act1-admin-tags.pdf"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
+      say("Saved " + d.tags.length + " admin tag" + (d.tags.length === 1 ? "" : "s") + " as a PDF: " + d.tags.map(t => t.name).join(", ") + "." + (d.made.length ? " New: " + d.made.join(", ") + "." : "") + other);
+    } catch (e) { say((e && e.message) || "Didn't work. Try again."); }
+    finally { b.disabled = false; }
+  };
   $("addcrew").onclick = () => { $("crewform").reset(); $("wmsg").textContent = ""; $("wdone").hidden = true; $("wgo").hidden = false; $("crewdlg").showModal(); $("w-name").focus(); };
   $("wclose").onclick = () => $("crewdlg").close();
   $("crewform").addEventListener("submit", async e => {
@@ -1665,7 +1686,7 @@
   $("ck-again").onclick = runCheck; $("ck-close").onclick = () => $("ckdlg").close();
   // Who did what on this page, newest first.
   const DID = { void: "Cancelled a ticket", unvoid: "Brought a ticket back", uncheckin: "Undid a check-in", edit: "Edited an order", ticket_edit: "Edited a ticket", retier: "Changed a ticket's type", resend: "Resent tickets", comp: "Made a guest ticket",
-    settings: "Saved ticket settings", type_add: "Added a ticket type", type_delete: "Deleted a ticket type", sales_target: "Changed the sales target", crew_add: "Made a crew pass", crew_revoke: "Revoked a crew pass", crew_restore: "Restored a crew pass", crew_email: "Emailed a crew pass", crew_email_many: "Emailed crew passes", crew_staff: "Sent a crew tag",
+    settings: "Saved ticket settings", type_add: "Added a ticket type", type_delete: "Deleted a ticket type", sales_target: "Changed the sales target", crew_admins: "Made the admin tags", crew_add: "Made a crew pass", crew_revoke: "Revoked a crew pass", crew_restore: "Restored a crew pass", crew_email: "Emailed a crew pass", crew_email_many: "Emailed crew passes", crew_staff: "Sent a crew tag",
     mail_test: "Sent a test email", site: "Saved the website", site_poster: "Changed the poster", notify_send: "Emailed the waiting list", promo_add: "Made a promo code", promo_on: "Switched on a promo code", promo_off: "Switched off a promo code", promo_delete: "Deleted a promo code",
     mk_add: "Added a marketer", mk_edit: "Edited a marketer", mk_remove: "Removed a marketer", mk_reward: "Changed the marketers' reward", mk_newkey: "Made a new marketer link", org_add: "Added an organizer", org_edit: "Edited an organizer", org_remove: "Removed an organizer", org_newkey: "Made a new organizer page link", org_login: "Set an organizer's login email", org_invite: "Sent an organizer the welcome email", org_login_off: "Switched off an organizer's login", org_login_on: "Switched on an organizer's login", org_welcome: "Changed the organizers' welcome message", lineup_save: "Saved the lineup", lineup_img: "Changed a lineup photo", lineup_draw: "Drew a lineup winner", lineup_clear: "Cleared a lineup winner",
     staff_add: "Added a staff login", staff_perms: "Changed access", staff_role: "Changed access", staff_off: "Switched off a login", staff_on: "Switched on a login", staff_password: "Set someone's password", staff_link: "Made a login link", staff_decline: "Declined a request", staff_delete: "Deleted a login" };
@@ -1899,6 +1920,7 @@
     document.querySelectorAll('[data-do="addcomp"]').forEach(b => b.hidden = !can("guests"));
     document.querySelectorAll('[data-do="addcrew"], [data-do="printtags"]').forEach(b => b.hidden = !can("crew"));
     document.querySelectorAll('[data-do="csv"], #csv').forEach(b => b.hidden = !can("find", "edit"));
+    $("admintags").hidden = !(can("crew") && can("staff"));
     $("go-door").hidden = !can("door", "edit");
   }
 
