@@ -171,10 +171,25 @@
     </div>
   </section>
 
+  <!-- an admin picks the name they go by: once after logging in, or from "Change name" -->
+  <section id="myname" hidden>
+    <h1>Choose your name</h1>
+    <p class="sub">This is the name you'll use at NOCTRA. The team sees it on the admin page, it goes on your crew tag, and the door checks it on the night.</p>
+    <div class="auth">
+      <form class="card" id="nameform" novalidate>
+        <label for="n-name">Your name</label><input id="n-name" autocomplete="nickname" required maxlength="40">
+        <p class="hint2">Keep it short so it's big on your tag. You can change it later on this page.</p>
+        <button type="submit" id="n-go">Use this name</button>
+        <p class="msg" id="n-msg" role="alert"></p>
+        <div class="row2" id="n-row" hidden><button type="button" class="linkbtn" id="n-back">Cancel</button></div>
+      </form>
+    </div>
+  </section>
+
   <!-- logged in -->
   <section id="in" hidden>
     <div class="me">
-      <div><h1 id="hi">Hi</h1><div class="who"><span id="who"></span><span class="role" id="role"></span></div></div>
+      <div><h1 id="hi">Hi</h1><div class="who"><span id="who"></span><span class="role" id="role"></span> <button type="button" class="linkbtn" id="n-change" style="margin-left:8px" hidden>Change name</button></div></div>
       <button type="button" class="ghost" id="logout">Log out</button>
     </div>
 
@@ -217,7 +232,25 @@
     catch { return { r: { ok: false, status: 0 }, d: { error: "No connection. Check your internet and try again." } }; }
   }
 
+  // Asks for the name when it hasn't been chosen yet, then carries on.
+  let me = null, afterName = null;
+  function enter(u, then) { me = u; if (u.askName) askName(then); else then(u); }
+  function askName(then, canCancel) {
+    afterName = then; $("n-name").value = me.name || ""; $("n-msg").textContent = ""; $("n-msg").className = "msg"; $("n-row").hidden = !canCancel;
+    only("myname"); $("n-name").focus(); $("n-name").select();
+  }
+  $("n-change").onclick = () => askName(showIn, true);
+  $("n-back").onclick = () => showIn(me);
+  $("nameform").addEventListener("submit", async e => {
+    e.preventDefault(); const m = $("n-msg"); m.className = "msg"; m.textContent = "";
+    $("n-go").disabled = true;
+    const { r, d } = await call("POST", { action: "name", name: $("n-name").value });
+    $("n-go").disabled = false;
+    if (!r.ok) { if (r.status === 401) return showOut(); m.className = "msg err"; m.textContent = d.error || "Couldn't save it. Try again."; return; }
+    me = d.user; afterName(me);
+  });
   function showIn(u) {
+    me = u; $("n-change").hidden = !u.admin;
     only("in");
     $("hi").textContent = "Hi " + String(u.name || "").split(" ")[0];
     $("who").textContent = u.email;
@@ -228,7 +261,7 @@
     const what = p.filter(x => WHAT[x]).map(x => WHAT[x]);
     if (u.role !== "admin" && what.length) $("go-admin-what").textContent = what.join(", ").replace(/^./, c => c.toUpperCase()) + ".";
   }
-  const SECTIONS = ["loading", "out", "join", "forgot", "linkset", "linkbad", "setup", "in"];
+  const SECTIONS = ["loading", "out", "join", "forgot", "linkset", "linkbad", "setup", "myname", "in"];
   function only(id) { SECTIONS.forEach(s => $(s).hidden = s !== id); window.scrollTo(0, 0); }
   function showOut() { only("out"); $("welcome").hidden = true; }
 
@@ -299,8 +332,8 @@
     $("k-pass").value = ""; linkToken = "";
     history.replaceState(null, "", location.pathname); // the link is used up; don't leave it in the address bar
     if (d.organizer) { location.replace("/organizer/"); return; }
-    showIn(d.user);
     const w = $("welcome"); w.textContent = d.kind === "invite" ? "You're in. Your login is ready: next time, log in with your email and this password." : "Password saved. You're logged in."; w.hidden = false;
+    enter(d.user, showIn);
   });
 
   async function load() {
@@ -309,7 +342,7 @@
     if (d.enabled === false) { $("loading").textContent = "Staff logins aren't switched on yet: the database isn't connected in Vercel."; return; }
     if (linkToken) return openLink();
     if (d.organizer) return location.replace("/organizer/");
-    if (d.user) showIn(d.user); else if (d.setup) { only("setup"); $("s-name").focus(); } else if (params.has("join")) $("to-new").onclick(); // the sign-up link: /staff/?join
+    if (d.user) enter(d.user, u => { if (d.user.askName && next && canGo(u, next)) location.href = next; else showIn(u); }); else if (d.setup) { only("setup"); $("s-name").focus(); } else if (params.has("join")) $("to-new").onclick(); // the sign-up link: /staff/?join
     else showOut();
   }
 
@@ -322,8 +355,7 @@
     $("l-pass").value = "";
     if (d.organizer) { location.href = "/organizer/"; return; }
     // Back to the page that sent them here, if their login may use it.
-    if (next && canGo(d.user, next)) { location.href = next; return; }
-    showIn(d.user);
+    enter(d.user, u => { if (next && canGo(u, next)) location.href = next; else showIn(u); });
   });
   $("setupform").addEventListener("submit", async e => {
     e.preventDefault(); const m = $("s-msg"); m.className = "msg"; m.textContent = "";

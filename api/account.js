@@ -9,10 +9,12 @@
 // forgot:   { email } -> emails a reset link if that email has a login. Same answer either way.
 // link:     { token } -> { kind, name, email } if an invite or reset link is still good.
 // link_use: { token, password } -> sets the password, uses the link up and logs in.
+// name:     { name } -> an admin picks the name they go by. It also changes on their crew tag. Asked once after login (askName).
 // join:     { name, email, note } -> an "Ask to join" request. Shows up in Admin > Staff for approval;
 //           approving sends the usual invite email. Nobody gets in without an approval.
 import crypto from "node:crypto";
-import { evenTime, dbConfigured, sql, checkPassword, DUMMY_HASH, INVITED, ORGANIZER, mayLogIn, permsOf, noStaffYet, addFirstAdmin, newSession, currentLogin, endSession, sessionCookie, clearCookie, take, giveBack, clearHits, setPassword, newToken, readToken, useToken, addRequest, approverEmails } from "./_db.js";
+import { addLog, isFullAdmin, nameTaken, chooseName, evenTime, dbConfigured, sql, checkPassword, DUMMY_HASH, INVITED, ORGANIZER, mayLogIn, permsOf, noStaffYet, addFirstAdmin, newSession, currentLogin, endSession, sessionCookie, clearCookie, take, giveBack, clearHits, setPassword, newToken, readToken, useToken, addRequest, approverEmails } from "./_db.js";
+import { listAll, saveCrew, isAdminRole } from "./_act1.js";
 import { mailConfigured, sendStaffLink, sendJoinRequest, SITE } from "./_mail.js";
 
 const reply = (data, status = 200, cookie) => {
@@ -27,7 +29,16 @@ const MIN = 60e3;
 // The code typed to make the first admin, compared without giving away how much of it was right.
 const sha = s => crypto.createHash("sha256").update(String(s || "").trim()).digest();
 const setupCodeOk = code => String(process.env.SETUP_CODE || "").trim().length >= 8 && crypto.timingSafeEqual(sha(code), sha(process.env.SETUP_CODE));
-const view = u => ({ name: u.name, email: u.email, role: u.role, perms: u.perms });
+// askName: an admin who hasn't picked the name they'll use yet.
+const view = u => ({ name: u.name, email: u.email, role: u.role, perms: u.perms, admin: isFullAdmin(u.perms), askName: isFullAdmin(u.perms) && !u.named });
+// Puts an admin's new name on their crew pass: the one with their email (or, without an email, an Admin tag in their old name).
+async function renameTag(user, name) {
+  const low = v => String(v || "").trim().toLowerCase();
+  const crew = (await listAll("act1/crew/", true)).map(x => x.data).filter(c => c && !c.revokedAt);
+  const mail = crew.filter(c => low(c.email) === low(user.email)), same = mail.filter(c => low(c.name) === low(user.name));
+  const mine = same.length ? same : mail.length === 1 ? mail : crew.filter(c => !c.email && isAdminRole(c.role) && low(c.name) === low(user.name));
+  for (const c of mine) if (c.name !== name) await saveCrew({ ...c, name });
+}
 const who = u => u.role === ORGANIZER ? { organizer: { name: u.name, email: u.email } } : { user: view(u) };
 
 // The error's code and a short reason, for logs and the health check. Never the URL or token.
@@ -79,13 +90,13 @@ export async function POST(req) {
       // higher limit from everywhere together still stops guessing spread over many connections.
       if (!(await take(ek, 8, 15 * MIN))) { await giveBack(ik); return slow(); }
       if (!(await take(ak, 100, 15 * MIN))) return slow();
-      const r = await (await sql()).execute({ sql: "SELECT id, name, email, pass, role, perms, disabled_at FROM users WHERE email = ?", args: [email] });
+      const r = await (await sql()).execute({ sql: "SELECT id, name, email, pass, role, perms, disabled_at, named_at FROM users WHERE email = ?", args: [email] });
       const u = r.rows[0];
       const good = await checkPassword(pw, u && String(u.pass) !== INVITED ? String(u.pass) : DUMMY_HASH);
       // Same answer for a wrong email, a wrong password, a switched-off login or a row with no staff role.
       if (!u || !good || u.disabled_at || !mayLogIn(String(u.role), u.perms)) return reply({ error: "Wrong email or password." }, 401);
       await clearHits(ek); await giveBack(ak); await giveBack(ik);
-      return reply({ ok: true, ...who({ name: String(u.name), email: String(u.email), role: String(u.role), perms: permsOf(String(u.role), u.perms) }) }, 200, sessionCookie(await newSession(String(u.id))));
+      return reply({ ok: true, ...who({ name: String(u.name), email: String(u.email), role: String(u.role), perms: permsOf(String(u.role), u.perms), named: !!u.named_at }) }, 200, sessionCookie(await newSession(String(u.id))));
     }
 
     if (b.action === "setup") {
@@ -98,8 +109,9 @@ export async function POST(req) {
       if (pw.length > 200) return reply({ error: "That password is too long." }, 400);
       const id = await addFirstAdmin({ name, email, password: pw });
       if (!id) return reply({ error: "The first admin has already been made. Log in instead." }, 409);
+      await chooseName(id, name); // they just typed it
       console.log("first admin login made:", email.replace(/^(.).*@/, "$1***@"));
-      return reply({ ok: true, user: { name, email, role: "admin", perms: permsOf("admin") } }, 200, sessionCookie(await newSession(id)));
+      return reply({ ok: true, user: view({ name, email, role: "admin", perms: permsOf("admin"), named: true }) }, 200, sessionCookie(await newSession(id)));
     }
 
     if (b.action === "forgot") {
@@ -158,6 +170,19 @@ export async function POST(req) {
 
     const user = await currentLogin(req);
     if (!user) return reply({ error: "Log in first." }, 401);
+
+    if (b.action === "name") {
+      if (!isFullAdmin(user.perms)) return reply({ error: "Only an admin can choose their name. Ask an admin to change yours." }, 403);
+      const name = clean(b.name, 200).replace(/\s+/g, " ");
+      if (name.length < 2) return reply({ error: "Enter the name you'll use." }, 400);
+      if (name.length > 40) return reply({ error: "Use 40 letters or fewer, so it fits on your tag." }, 400);
+      if (!(await take("name:" + user.id, 20, 60 * MIN))) return reply({ error: "That's a lot of changes. Try again in an hour." }, 429);
+      if (await nameTaken(user.id, name)) return reply({ error: "Someone else on the team already uses that name. Add your last name or an initial." }, 409);
+      await renameTag(user, name);
+      await chooseName(user.id, name);
+      if (name !== user.name) await addLog(user, "own_name", user.name + " → " + name).catch(e => console.error("staff log not saved: own_name", why(e)));
+      return reply({ ok: true, user: view({ ...user, name, named: true }) });
+    }
 
     if (b.action === "password") {
       const old = String(b.old || "").slice(0, 200), pw = String(b.password || "");

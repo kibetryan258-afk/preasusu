@@ -52,7 +52,7 @@ async function setup() {
   // Older databases get the newer columns. Only the missing ones are added, so a warm database
   // costs one extra query here instead of three failing ones (each a round trip to the database).
   const have = new Set((await c.execute("PRAGMA table_info(users)")).rows.map(r => String(r.name)));
-  for (const col of ["role TEXT", "disabled_at TEXT", "perms TEXT"]) {
+  for (const col of ["role TEXT", "disabled_at TEXT", "perms TEXT", "named_at TEXT"]) {
     if (!have.has(col.split(" ")[0])) { try { await c.execute(`ALTER TABLE users ADD COLUMN ${col}`); } catch {} }
   }
   const tokenCols = (await c.execute("PRAGMA table_info(tokens)")).rows.map(r => String(r.name));
@@ -139,11 +139,11 @@ export async function currentLogin(req) {
   const token = cookieOf(req);
   if (!token || !dbConfigured()) return null;
   const c = await sql();
-  const r = await c.execute({ sql: "SELECT u.id, u.email, u.name, u.created_at, u.role, u.perms FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ? AND u.disabled_at IS NULL", args: [sha(token), Date.now()] });
+  const r = await c.execute({ sql: "SELECT u.id, u.email, u.name, u.created_at, u.role, u.perms, u.named_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ? AND u.disabled_at IS NULL", args: [sha(token), Date.now()] });
   const u = r.rows[0];
   if (!u || !mayLogIn(String(u.role), u.perms)) return null;
   const perms = u.role === ORGANIZER ? [] : permsOf(String(u.role), u.perms);
-  return { id: String(u.id), email: String(u.email), name: String(u.name), createdAt: String(u.created_at), role: String(u.role), perms };
+  return { id: String(u.id), email: String(u.email), name: String(u.name), createdAt: String(u.created_at), role: String(u.role), perms, named: !!u.named_at };
 }
 export async function endSession(req) {
   const token = cookieOf(req);
@@ -151,6 +151,17 @@ export async function endSession(req) {
 }
 export const sessionCookie = token => `${COOKIE}=${token}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${SESSION_DAYS * 86400}`;
 export const clearCookie = () => `${COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`;
+
+// ---------- the name an admin goes by ----------
+export const isFullAdmin = perms => ALL_PERMS.every(p => (perms || []).includes(p));
+// True when another staff login already uses this name. The door checks admins by name, so two can't share one.
+export async function nameTaken(id, name) {
+  const r = await (await sql()).execute({ sql: "SELECT name FROM users WHERE id != ? AND disabled_at IS NULL AND role IS NOT NULL AND role != ?", args: [id, ORGANIZER] });
+  return r.rows.some(u => String(u.name).trim().toLowerCase() === name.toLowerCase());
+}
+export async function chooseName(id, name) {
+  await (await sql()).execute({ sql: "UPDATE users SET name = ?, named_at = ? WHERE id = ?", args: [name, new Date().toISOString(), id] });
+}
 
 // ---------- slowing down guessing ----------
 // Counts one try for key k and says whether it's allowed: true for the first `max` inside the window. The counting
@@ -252,10 +263,10 @@ export async function newToken(userId, kind, ms, by = null) {
 // The login a link belongs to, if the link is still good: { id, name, email, kind, role, perms }.
 export async function readToken(token) {
   if (!/^[A-Za-z0-9_-]{30,100}$/.test(String(token || ""))) return null;
-  const r = await (await sql()).execute({ sql: "SELECT t.kind, t.expires_at, u.id, u.name, u.email, u.role, u.perms, u.disabled_at FROM tokens t JOIN users u ON u.id = t.user_id WHERE t.token_hash = ?", args: [sha(String(token))] });
+  const r = await (await sql()).execute({ sql: "SELECT t.kind, t.expires_at, u.id, u.name, u.email, u.role, u.perms, u.disabled_at, u.named_at FROM tokens t JOIN users u ON u.id = t.user_id WHERE t.token_hash = ?", args: [sha(String(token))] });
   const t = r.rows[0];
   if (!t || Number(t.expires_at) < Date.now() || t.disabled_at || !mayLogIn(String(t.role), t.perms)) return null;
-  return { id: String(t.id), name: String(t.name), email: String(t.email), kind: String(t.kind), role: String(t.role), perms: permsOf(String(t.role), t.perms) };
+  return { id: String(t.id), name: String(t.name), email: String(t.email), kind: String(t.kind), role: String(t.role), perms: permsOf(String(t.role), t.perms), named: !!t.named_at };
 }
 // Sets the password from a link, once: the link (and any other for this login) stops working.
 export async function useToken(token, password) {

@@ -32,7 +32,7 @@ async function gate(req) {
 }
 // Organizers are for full admins only (every permission ticked).
 const isAdmin = me => ALL_PERMS.every(p => can(me, p));
-const meView = me => ({ via: me.via, name: me.name || "", email: me.email || "", id: me.id || null, perms: me.perms });
+const meView = me => ({ via: me.via, name: me.name || "", email: me.email || "", id: me.id || null, perms: me.perms, askName: isAdmin(me) && !me.named });
 // Which permission each action needs.
 const NEEDS = {
   uncheckin: "edit", void: "edit", unvoid: "edit", edit: "edit", ticket_edit: "edit", retier: "edit", resend: "edit",

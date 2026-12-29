@@ -73,7 +73,7 @@ export async function staffOf(req) {
   if (req.method !== "GET" && !String(req.headers.get("content-type") || "").includes("application/json")) return null;
   try {
     const u = await currentUser(req);
-    return u ? { role: u.role, via: "login", id: u.id, name: u.name, email: u.email, perms: u.perms } : null;
+    return u ? { role: u.role, via: "login", id: u.id, name: u.name, email: u.email, perms: u.perms, named: u.named } : null;
   } catch (e) { console.error("staff login check failed:", e && e.code, String((e && e.message) || e).slice(0, 200)); return null; }
 }
 // True when the staff member has at least one of the permissions.

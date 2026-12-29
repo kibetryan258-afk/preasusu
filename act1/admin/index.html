@@ -1686,7 +1686,7 @@
   $("ck-again").onclick = runCheck; $("ck-close").onclick = () => $("ckdlg").close();
   // Who did what on this page, newest first.
   const DID = { void: "Cancelled a ticket", unvoid: "Brought a ticket back", uncheckin: "Undid a check-in", edit: "Edited an order", ticket_edit: "Edited a ticket", retier: "Changed a ticket's type", resend: "Resent tickets", comp: "Made a guest ticket",
-    settings: "Saved ticket settings", type_add: "Added a ticket type", type_delete: "Deleted a ticket type", sales_target: "Changed the sales target", crew_admins: "Made the admin tags", crew_add: "Made a crew pass", crew_revoke: "Revoked a crew pass", crew_restore: "Restored a crew pass", crew_email: "Emailed a crew pass", crew_email_many: "Emailed crew passes", crew_staff: "Sent a crew tag",
+    settings: "Saved ticket settings", type_add: "Added a ticket type", type_delete: "Deleted a ticket type", sales_target: "Changed the sales target", crew_admins: "Made the admin tags", own_name: "Changed their own name", crew_add: "Made a crew pass", crew_revoke: "Revoked a crew pass", crew_restore: "Restored a crew pass", crew_email: "Emailed a crew pass", crew_email_many: "Emailed crew passes", crew_staff: "Sent a crew tag",
     mail_test: "Sent a test email", site: "Saved the website", site_poster: "Changed the poster", notify_send: "Emailed the waiting list", promo_add: "Made a promo code", promo_on: "Switched on a promo code", promo_off: "Switched off a promo code", promo_delete: "Deleted a promo code",
     mk_add: "Added a marketer", mk_edit: "Edited a marketer", mk_remove: "Removed a marketer", mk_reward: "Changed the marketers' reward", mk_newkey: "Made a new marketer link", org_add: "Added an organizer", org_edit: "Edited an organizer", org_remove: "Removed an organizer", org_newkey: "Made a new organizer page link", org_login: "Set an organizer's login email", org_invite: "Sent an organizer the welcome email", org_login_off: "Switched off an organizer's login", org_login_on: "Switched on an organizer's login", org_welcome: "Changed the organizers' welcome message", lineup_save: "Saved the lineup", lineup_img: "Changed a lineup photo", lineup_draw: "Drew a lineup winner", lineup_clear: "Cleared a lineup winner",
     staff_add: "Added a staff login", staff_perms: "Changed access", staff_role: "Changed access", staff_off: "Switched off a login", staff_on: "Switched on a login", staff_password: "Set someone's password", staff_link: "Made a login link", staff_decline: "Declined a request", staff_delete: "Deleted a login" };
@@ -2456,6 +2456,8 @@
   }
   async function open() {
     if (!(await load())) return;
+    // An admin who hasn't chosen the name they'll use is asked first, then comes back here.
+    if (data.me && data.me.askName) return location.replace("/staff/?next=" + encodeURIComponent(location.pathname + location.hash));
     staff = data.me;
     $("out").textContent = "Log out " + String(staff.name || "").split(" ")[0];
     $("login").hidden = true; $("app").hidden = false; $("links").hidden = false; $("tabs").hidden = false;
