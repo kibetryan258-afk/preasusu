@@ -947,7 +947,7 @@
       <div class="full"><label for="w-note">Note (optional)</label><input id="w-note" maxlength="200"></div>
     </div>
     <datalist id="roles"><option>Admin</option><option>Security</option><option>Bar</option><option>DJ</option><option>Artist</option><option>Sound</option><option>Lights</option><option>Photo / video</option><option>Production</option><option>Medic</option><option>Runner</option><option>Door</option></datalist>
-    <p class="count">A crew pass gets its holder in and out all night and doesn't use a ticket place. Several passes get numbered names (Security 1, Security 2…). Role <b>Admin</b> makes a tag with only the NOCTRA logo and their name, no QR code: the door checks admins by name.</p>
+    <p class="count">A crew pass gets its holder in and out all night and doesn't use a ticket place. Several passes get numbered names (Security 1, Security 2…). Role <b>Admin</b> makes a tag with the NOCTRA logo, their name and the Act One details, no role or QR code: the door checks admins by name.</p>
     <p class="msg" id="wmsg"></p>
     <div id="wdone" hidden><label>Crew codes</label><div class="codes" id="wcodes"></div></div>
     <div class="drow"><button type="button" class="ghost" id="wclose">Close</button><button type="submit" id="wgo">Make passes</button></div>
@@ -1595,7 +1595,7 @@
   let tagFor = null;
   function stagHint() {
     const t = tagOf(tagFor), role = t ? t.role : $("st-role").value;
-    $("st-hint").textContent = /^admin\b/i.test(String(role || "").trim()) ? "Admin tags show only the NOCTRA logo and their name. The door checks admins by name." : "The QR code on the tag gets them in and out all night.";
+    $("st-hint").textContent = /^admin\b/i.test(String(role || "").trim()) ? "Admin tags show the NOCTRA logo, their name and the Act One details. The door checks admins by name." : "The QR code on the tag gets them in and out all night.";
   }
   function openStag(u) {
     tagFor = u; const t = tagOf(u);

@@ -1,4 +1,4 @@
-// The crew tag emails: admin tags show only the NOCTRA logo and the name.
+// The crew tag emails: admin tags show the NOCTRA logo, the name and the Act One details, never the role or code.
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { reset, post, loginAs, emails } from "./helpers.js";
@@ -13,7 +13,7 @@ const tag = async role => {
   return { code, ...emails.at(-1) };
 };
 
-test("an admin's tag has the logo and the name, and nothing else", async () => {
+test("an admin's tag has the logo, the name and the Act One details, but no role or code", async () => {
   const m = await tag("Admin");
   assert.match(m.html, /src="https:\/\/[^"]+\/icon-256\.png"/);
   for (const x of [m.html, m.text]) {
@@ -21,7 +21,8 @@ test("an admin's tag has the logo and the name, and nothing else", async () => {
     assert.ok(!/\badmin\b/i.test(x));
     assert.ok(!x.includes(m.code));
   }
-  assert.ok(!m.html.includes("ACT ONE"));
+  for (const x of ["ACT ONE", "17 APRIL 2027", "NAIROBI"]) assert.ok(m.html.includes(x), x);
+  assert.ok(!m.html.includes("QR code"));
 });
 test("other crew keep their role, code and QR", async () => {
   const m = await tag("Security");

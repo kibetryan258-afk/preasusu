@@ -59,12 +59,13 @@
   .tag .slot { border-color:var(--rc); }
   .tag .r2 { background:linear-gradient(90deg, var(--rc), color-mix(in srgb, var(--rc) 45%, transparent)); height:.3em; }
   .tag .bot small { color:var(--rc); font-size:1.7em; letter-spacing:.22em; font-weight:700; margin-top:.5em; }
-  /* Admin tags: only the NOCTRA logo and the name. No role, code or QR; the door checks admins by name. */
+  /* Admin tags: the NOCTRA logo, the name and the Act One details. No role, code or QR; the door checks admins by name. */
   .tag .word { display:none; }
-  .tag.admin .emb { top:15em; width:30em; height:30em; }
-  .tag.admin .word { display:block; position:absolute; left:0; right:0; top:48.5em; text-align:center; }
+  .tag.admin .emb { top:14em; width:27em; height:27em; }
+  .tag.admin .word { display:block; position:absolute; left:0; right:0; top:43.5em; text-align:center; }
   .tag.admin .word span { font-size:3.3em; font-weight:800; font-stretch:125%; letter-spacing:.3em; margin-right:-.3em; color:var(--bone); }
-  .tag.admin .nm { top:58em; height:17em; }
+  .tag.admin .nm { top:50.5em; height:17em; }
+  .tag.admin .bot { top:73em; }
   .bar select { font:inherit; font-size:13px; color:var(--bone); background:#1d2028; border:1px solid #3a3f4b; border-radius:9px; padding:10px 12px; }
   .tag.revoked::after { content:"REVOKED"; position:absolute; inset:0; display:grid; place-items:center; font-size:7em; font-weight:900; letter-spacing:.1em; color:#e5484d; background:rgba(15,16,21,.72); transform:none; }
 
@@ -88,7 +89,7 @@
   <select id="role" hidden><option value="">All roles</option></select>
   <button type="button" id="print" disabled>Print or save PDF</button>
 </div>
-<p class="note" id="note">Each tag is badge size (54 × 86 mm), nine to an A4 page. In the print window choose "Save as PDF" to send it to a print shop, and turn on "Background graphics" so the dark card prints. The QR code on each tag gets that person in and out all night at the door. Admin tags show only the NOCTRA logo and the name: give a pass the role "Admin" and the door checks them by name.</p>
+<p class="note" id="note">Each tag is badge size (54 × 86 mm), nine to an A4 page. In the print window choose "Save as PDF" to send it to a print shop, and turn on "Background graphics" so the dark card prints. The QR code on each tag gets that person in and out all night at the door. Admin tags show the NOCTRA logo, the name and the Act One details, with no role or QR code: give a pass the role "Admin" and the door checks them by name.</p>
 
 <div id="login" hidden>
   <p style="margin:0 0 12px;font-size:14px;color:var(--steel)">Log in with your staff account to print crew tags.</p>
@@ -159,7 +160,8 @@
     t.querySelector(".nm span").textContent = c.name;
     if (admin) {
       t.classList.add("admin");
-      t.querySelectorAll(".top, .rule, .tl, .qr, .code, .bot").forEach(x => x.remove());
+      t.querySelectorAll(".top, .r1, .tl, .qr, .code").forEach(x => x.remove());
+      t.querySelector(".bot small").textContent = "17 April 2027";
       return t;
     }
     t.querySelector(".word").remove();
