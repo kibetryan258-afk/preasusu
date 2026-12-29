@@ -249,10 +249,12 @@
     if (!r.ok) { if (r.status === 401) return showOut(); m.className = "msg err"; m.textContent = d.error || "Couldn't save it. Try again."; return; }
     me = d.user; afterName(me);
   });
+  // Good morning from 5am, good afternoon from noon, good evening from 5pm (Nairobi time).
+  const greeting = () => { const h = (new Date().getUTCHours() + 3) % 24; return h >= 5 && h < 12 ? "Good morning" : h >= 12 && h < 17 ? "Good afternoon" : "Good evening"; };
   function showIn(u) {
     me = u; $("n-change").hidden = !u.admin;
     only("in");
-    $("hi").textContent = "Hi " + String(u.name || "").split(" ")[0];
+    $("hi").textContent = greeting() + ", " + String(u.name || "").split(" ")[0];
     $("who").textContent = u.email;
     $("role").textContent = ROLE[u.role] || u.role;
     const p = perms(u);

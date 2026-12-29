@@ -387,6 +387,7 @@
 
   <main id="app" hidden>
    <section class="pane" data-pane="overview" role="tabpanel">
+    <p id="greet" style="font-size:20px;font-weight:700;margin:4px 0 14px;overflow-wrap:anywhere"></p>
     <div class="kpis">
       <div class="card kpi"><b id="k-rev">–</b><span>Revenue</span><small id="k-rev2"></small></div>
       <div class="card kpi"><b id="k-sold">–</b><span>Tickets out</span><small id="k-sold2"></small></div>
@@ -2420,7 +2421,10 @@
     toast(d.target ? "Target saved." : "Target removed.");
   });
 
+  // Good morning from 5am, good afternoon from noon, good evening from 5pm (Nairobi time).
+  const greeting = () => { const h = (new Date().getUTCHours() + 3) % 24; return h >= 5 && h < 12 ? "Good morning" : h >= 12 && h < 17 ? "Good afternoon" : "Good evening"; };
   function renderOverview() {
+    $("greet").textContent = greeting() + ", " + String((data.me && data.me.name) || "").split(" ")[0];
     renderSales();
     const attn = $("attn"); attn.textContent = "";
     const row = (title, sub, right, go, bad) => {
