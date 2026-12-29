@@ -18,11 +18,11 @@ export const TEXT_FIELDS = [
   ["doneText", "Doors are open. Bring your QR code and come through.", 160],
   ["afterLabel", "That was Act 1", 60],
   ["afterText", "Thank you for coming out of the dark with us. Be first to hear about the next one.", 200],
-  ["skyLine", "Live sky over Nairobi", 60],
+  ["skyLine", "Nairobi", 60],
   ["heroButton", "Act 1 · 17 April 2027 ·", 80],
   ["heroButtonBold", "Get tickets", 30],
   // the next event
-  ["eventKicker", "The next event", 40],
+  ["eventKicker", "", 40],
   ["eventName", "Act 1", 40],
   ["eventDate", "Saturday 17 April 2027", 60],
   ["eventPlace", "Nairobi", 60],
@@ -39,18 +39,18 @@ export const TEXT_FIELDS = [
   ["venueNote", "", 200],
   ["posterAlt", "Act 1 poster: one night in Nairobi, Saturday 17 April 2027.", 200],
   // the story
-  ["storyKicker", "The reason", 40],
-  ["storyTitle", "Every night carries a reason.", 80],
-  ["storyLead", "NOCTRA is teen-founded in Nairobi, built on purpose and vision. Everything we do raises awareness for sickle cell anemia and supports children who can’t afford proper care.", 400],
-  ["storyText", "Sickle cell anemia is an inherited blood condition. It causes pain, tiredness and serious infections, and many children in Kenya live with it.\nNOCTRA is about impact. We bring people together through our events, using creativity, community and style to make a real difference.", 1400, "multi"],
-  ["pillar1Title", "Teen-founded", 30], ["pillar1Text", "Built on purpose and vision", 60],
-  ["pillar2Title", "Sickle cell", 30], ["pillar2Text", "Awareness at every event", 60],
-  ["pillar3Title", "Nairobi", 30], ["pillar3Text", "Made for the night", 60],
+  ["storyKicker", "", 40],
+  ["storyTitle", "Why we do this", 80],
+  ["storyLead", "NOCTRA was started by teenagers in Nairobi. Our events raise awareness of sickle cell anemia and support children who can’t afford proper care.", 400],
+  ["storyText", "Sickle cell anemia is an inherited blood condition. It causes pain, tiredness and serious infections, and many children in Kenya live with it.", 1400, "multi"],
+  ["pillar1Title", "", 30], ["pillar1Text", "", 60],
+  ["pillar2Title", "", 30], ["pillar2Text", "", 60],
+  ["pillar3Title", "", 30], ["pillar3Text", "", 60],
   // newsletter
-  ["joinKicker", "The list", 40],
-  ["joinTitle", "Be first to the next event.", 80],
-  ["joinText", "Quiet emails. Early access to tickets. No noise. Join, and a star in the sky above the countdown becomes yours.", 300],
-  ["joinButton", "Claim your star", 30],
+  ["joinKicker", "", 40],
+  ["joinTitle", "Join the list", 80],
+  ["joinText", "We’ll email you about our events and give you early access to tickets. You also get your own star at the top of this page.", 300],
+  ["joinButton", "Join", 30],
   // common questions on the ticket page, one per line: "Question? Answer"
   ["faq", [
     "When do I get my ticket? Straight after you pay. It shows on this page and comes to your email, with a QR code for the door. Can't see the email? Check Spam.",
@@ -61,8 +61,8 @@ export const TEXT_FIELDS = [
     "Can I give my ticket to someone else? Yes. Open “Transfer a ticket to someone else” further down this page. They get a new QR code by email, and yours stops working. A ticket can be transferred 2 times.",
   ].join("\n"), 2500, "multi"],
   // footer
-  ["footerTagline", "Discipline in the dark. Timeless · Elevated.", 120],
-  ["footerNote", "Made for the night.", 60],
+  ["footerTagline", "Discipline in the dark.", 120],
+  ["footerNote", "Nairobi, Kenya", 60],
   ["instagramUrl", "https://www.instagram.com/noctra.nbo", 200, "link"],
 ];
 // On/off switches: [key, starting value]
@@ -98,6 +98,28 @@ const plain = (s, n, multi) => {
 };
 const okLink = v => v === "" || /^\/(?!\/)[\w\-\/.#?=&%]*$/.test(v) || /^https:\/\/[^\s"'<>]+$/.test(v);
 
+// Built-in home page lines that were replaced with plainer ones. Saved settings hold a copy of every line, so these are
+// swapped when they load; anything staff wrote themselves is kept.
+const OLD_LINES = [
+  ["skyLine", "Live sky over Nairobi"],
+  ["eventKicker", "The next event"],
+  ["storyKicker", "The reason"],
+  ["joinKicker", "The list"],
+  ["storyTitle", "Every night carries a reason."],
+  ["storyLead", "NOCTRA is teen-founded in Nairobi, built on purpose and vision. Everything we do raises awareness for sickle cell anemia and supports children who can’t afford proper care."],
+  ["joinTitle", "Be first to the next event."],
+  ["joinText", "Quiet emails. Early access to tickets. No noise. Join, and a star in the sky above the countdown becomes yours."],
+  ["joinButton", "Claim your star"],
+  ["footerTagline", "Discipline in the dark. Timeless · Elevated."],
+  ["footerNote", "Made for the night."],
+  ["storyText", "Sickle cell anemia is an inherited blood condition. It causes pain, tiredness and serious infections, and many children in Kenya live with it.\nNOCTRA is about impact. We bring people together through our events, using creativity, community and style to make a real difference."],
+  ["pillar1Title", "Teen-founded"],
+  ["pillar1Text", "Built on purpose and vision"],
+  ["pillar2Title", "Sickle cell"],
+  ["pillar2Text", "Awareness at every event"],
+  ["pillar3Title", "Nairobi"],
+  ["pillar3Text", "Made for the night"],
+];
 const OLD_PRICE_LINES = [
   ["pageDescription", "NOCTRA from Nairobi. Act 1 is on Saturday 17 April 2027: Early Bird tickets from KSh 1,000."],
   ["eventText", "One night in Nairobi. Early Bird tickets are KSh 1,000 while they last."],
@@ -133,7 +155,7 @@ export async function loadSite() {
   // The refund question was taken off the ticket page
   if (typeof out.faq === "string") out.faq = out.faq.split("\n").filter(l => l !== "Can I get a refund? No, but you can give your ticket to a friend. They just need the QR code.").join("\n");
   // The built-in lines used to have the Early Bird price typed in, which went wrong when the price changed: they use {price} now.
-  for (const [k, old] of OLD_PRICE_LINES) if (out[k] === old) out[k] = SITE_DEFAULTS[k];
+  for (const [k, old] of [...OLD_LINES, ...OLD_PRICE_LINES]) if (out[k] === old) out[k] = SITE_DEFAULTS[k];
   return out;
 }
 
