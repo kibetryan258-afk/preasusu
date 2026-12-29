@@ -78,8 +78,9 @@
     :root { --u:1mm; }
     html, body { background:#fff; padding:0; }
     .bar, .note, #login { display:none !important; }
-    .sheet { gap:4mm; justify-content:flex-start; }
-    .tag { box-shadow:none; border-color:#3a3f4b; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+    /* Tags sit in lines like words, not in a flex box: iPhones slice a flex item at the page edge, but move a whole line to the next page. */
+    .sheet { display:block; font-size:0; line-height:0; orphans:1; widows:1; }
+    .tag { display:inline-block; vertical-align:top; margin:0 4mm 4mm 0; line-height:normal; box-shadow:none; border-color:#3a3f4b; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
     .tag * { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
   }
 </style>
@@ -90,9 +91,10 @@
   <a href="/act1/admin/">← Admin</a>
   <label for="role" style="position:absolute;left:-9999px">Role</label>
   <select id="role" hidden><option value="">All roles</option></select>
+  <button type="button" id="save" hidden>Save PDF</button>
   <button type="button" id="print" disabled>Print or save PDF</button>
 </div>
-<p class="note" id="note">Each tag is badge size (54 × 86 mm), nine to an A4 page. In the print window choose "Save as PDF" to send it to a print shop, and turn on "Background graphics" so the dark card prints. The QR code on each tag gets that person in and out all night at the door. Admin tags show the NOCTRA logo, the name and the Act One details, with no role or QR code: give a pass the role "Admin" and the door checks them by name.</p>
+<p class="note" id="note">Each tag is badge size (54 × 86 mm), up to nine to an A4 page. In the print window choose "Save as PDF" to send it to a print shop, and turn on "Background graphics" so the dark card prints. The QR code on each tag gets that person in and out all night at the door. Admin tags show the NOCTRA logo, the name and the Act One details, with no role or QR code: give a pass the role "Admin" and the door checks them by name.</p>
 
 <div id="login" hidden>
   <p style="margin:0 0 12px;font-size:14px;color:var(--steel)">Log in with your staff account to print crew tags.</p>
@@ -127,6 +129,7 @@
 </template>
 
 <script src="/act1/lib/qrcode.min.js"></script>
+<script src="/act1/lib/admintags.js"></script>
 <script>
 (() => {
   const $ = id => document.getElementById(id);
@@ -186,7 +189,7 @@
     all = (d.crew || []);
     draw();
   }
-  let all = [];
+  let all = [], saves = [];
   async function draw() {
     let list = want.length ? all.filter(c => want.includes(c.code)) : all.filter(c => !c.revokedAt);
     // Role filter: the roles of the passes on this sheet.
@@ -196,6 +199,9 @@
     if (sel.value) list = list.filter(c => (String(c.role || "").trim() || "Crew") === sel.value);
     list.sort((a, b) => String(a.role).localeCompare(String(b.role)) || String(a.name).localeCompare(String(b.name)));
     const sheet = $("sheet"); sheet.textContent = "";
+    // Admin tags can be saved straight to a PDF, without the print window.
+    saves = list.length && list.every(c => isAdmin(c.role) && !c.revokedAt) ? list.map(c => c.name) : [];
+    $("save").hidden = !saves.length; $("print").classList.toggle("ghost", !!saves.length); $("print").textContent = saves.length ? "Print" : "Print or save PDF";
     if (!list.length) { $("print").disabled = true; $("note").textContent = "No crew passes to print. Make them on the admin page first."; return; }
     if (document.fonts && document.fonts.load) await Promise.all([document.fonts.load('900 40px "Tag Sans"'), document.fonts.load('800 40px "Tag Sans"')]).catch(() => {});
     list.forEach(c => sheet.appendChild(tagEl(c)));
@@ -204,6 +210,14 @@
     document.title = list.length === 1 ? "Crew tag · " + list[0].name : "Crew tags · " + list.length;
   }
   $("print").onclick = () => window.print();
+  $("save").onclick = async () => {
+    const b = $("save"); b.disabled = true; b.textContent = "Making the PDF…";
+    try {
+      const url = URL.createObjectURL(await window.adminTagsPdf(saves)), a = document.createElement("a");
+      a.href = url; a.download = "noctra-act1-admin-tags.pdf"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch (e) { $("note").textContent = (e && e.message) || "Couldn't make the PDF. Try again."; }
+    b.disabled = false; b.textContent = "Save PDF";
+  };
   $("role").onchange = () => draw();
   // Re-fit names at print size, then back.
   window.addEventListener("beforeprint", () => document.querySelectorAll(".nm span").forEach(fit));
