@@ -21,11 +21,12 @@ test("an admin's tag has the logo, the name and the Act One details, but no role
     assert.ok(!/\badmin\b/i.test(x));
     assert.ok(!x.includes(m.code));
   }
-  for (const x of ["ACT ONE", "17 APRIL 2027", "NAIROBI"]) assert.ok(m.html.includes(x), x);
+  for (const x of ["ACT ONE", "17 APRIL 2027", "NAIROBI", "NOCTRA MANAGEMENT"]) assert.ok(m.html.includes(x), x);
   assert.ok(!m.html.includes("QR code"));
 });
 test("other crew keep their role, code and QR", async () => {
   const m = await tag("Security");
   for (const x of ["SECURITY", m.code, "ACT ONE", "QR code for crew pass"]) assert.ok(m.html.includes(x), x);
   assert.ok(m.text.includes("(Security)"));
+  assert.ok(!/management/i.test(m.html));
 });

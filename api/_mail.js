@@ -182,7 +182,8 @@ export function sendCrew({ to, name, role, code, noQr }) {
     <tr><td style="padding:0 24px 22px"><div style="height:2px;background:#E5484D;margin:0 0 12px"></div>
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td><div style="font-size:24px;font-weight:800;letter-spacing:1px;color:#ece6dc">ACT ONE</div>
     <div style="font-size:11px;letter-spacing:2px;color:#E5484D;font-weight:700;margin-top:4px">17 APRIL 2027</div></td>
-    <td align="right" style="font-size:9px;letter-spacing:3px;color:#8C95A6;line-height:1.7">NAIROBI<br>KENYA</td></tr></table></td></tr></table>
+    <td align="right" style="font-size:9px;letter-spacing:3px;color:#8C95A6;line-height:1.7">NAIROBI<br>KENYA</td></tr></table>
+    <div style="text-align:center;font-size:12px;font-weight:700;letter-spacing:3px;color:#E7E2D9;margin-top:20px;padding-left:3px">NOCTRA MANAGEMENT</div></td></tr></table>
     <p style="text-align:center;font-family:Arial,sans-serif;font-size:12px;color:#666666">Your name is on the door list. Wear this tag on the night.</p>` : `<table role="presentation" cellpadding="0" cellspacing="0" width="320" align="center" style="width:320px;margin:0 auto 18px;background:#1D2028;border:1px solid #3a3f4b;border-radius:18px;font-family:Arial,Helvetica,sans-serif">
     <tr><td style="padding:22px 24px 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
     <td style="font-size:10px;letter-spacing:3px;color:#b9b4ab"><span style="color:#E5484D">&#10022;</span> NOCTRA&reg;</td><td align="right" style="font-size:10px;letter-spacing:3px;color:#b9b4ab">17 &middot; 04 &middot; 27</td></tr></table>
@@ -196,7 +197,7 @@ export function sendCrew({ to, name, role, code, noQr }) {
     <div style="font-size:9px;letter-spacing:3px;color:#8C95A6;margin-top:4px">CREW${role ? " &middot; " + esc(role).toUpperCase() : ""}</div></td>
     <td align="right" style="font-size:9px;letter-spacing:3px;color:#8C95A6;line-height:1.7">NAIROBI<br>KENYA</td></tr></table></td></tr></table>
     <p style="text-align:center;font-family:Arial,sans-serif;font-size:12px;color:#666666">Show the QR code at the door. It gets you in and out all night. Don&#39;t share it.</p>`;
-  const text = noQr ? `NOCTRA Act One\n${name}\n\nSaturday 17 April 2027, Nairobi. Your name is on the door list. Wear your tag on the night.`
+  const text = noQr ? `NOCTRA Act One\n${name}\nNOCTRA Management\n\nSaturday 17 April 2027, Nairobi. Your name is on the door list. Wear your tag on the night.`
     : `Your NOCTRA Act 1 crew pass${role ? ` (${role})` : ""}: ${code}\n\nSaturday 17 April 2027, Nairobi. Show the QR code at the door; it gets you in and out all night. Don't share it.`;
   return send({ to, subject: "Your NOCTRA Act 1 crew pass", text, html, attachments: a ? [a] : [] });
 }

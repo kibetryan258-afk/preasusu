@@ -60,12 +60,15 @@
   .tag .r2 { background:linear-gradient(90deg, var(--rc), color-mix(in srgb, var(--rc) 45%, transparent)); height:.3em; }
   .tag .bot small { color:var(--rc); font-size:1.7em; letter-spacing:.22em; font-weight:700; margin-top:.5em; }
   /* Admin tags: the NOCTRA logo, the name and the Act One details. No role, code or QR; the door checks admins by name. */
-  .tag .word { display:none; }
-  .tag.admin .emb { top:14em; width:27em; height:27em; }
-  .tag.admin .word { display:block; position:absolute; left:0; right:0; top:43.5em; text-align:center; }
+  .tag .word, .tag .mgmt { display:none; }
+  .tag.admin .emb { top:11em; width:27em; height:27em; }
+  .tag.admin .word { display:block; position:absolute; left:0; right:0; top:40.5em; text-align:center; }
   .tag.admin .word span { font-size:3.3em; font-weight:800; font-stretch:125%; letter-spacing:.3em; margin-right:-.3em; color:var(--bone); }
-  .tag.admin .nm { top:50.5em; height:17em; }
-  .tag.admin .bot { top:73em; }
+  .tag.admin .nm { top:46.5em; height:16em; }
+  .tag.admin .r2 { top:65.5em; }
+  .tag.admin .bot { top:67.8em; }
+  .tag.admin .mgmt { display:block; position:absolute; left:0; right:0; top:79em; text-align:center; }
+  .tag.admin .mgmt span { font-size:1.9em; font-weight:700; letter-spacing:.3em; margin-right:-.3em; color:var(--bone); }
   .bar select { font:inherit; font-size:13px; color:var(--bone); background:#1d2028; border:1px solid #3a3f4b; border-radius:9px; padding:10px 12px; }
   .tag.revoked::after { content:"REVOKED"; position:absolute; inset:0; display:grid; place-items:center; font-size:7em; font-weight:900; letter-spacing:.1em; color:#e5484d; background:rgba(15,16,21,.72); transform:none; }
 
@@ -119,6 +122,7 @@
     <div class="code"><span></span></div>
     <div class="rule r2"></div>
     <div class="bot"><div><b>ACT ONE</b><small></small></div><div class="r"><span>NAIROBI</span><span>KENYA</span></div></div>
+    <div class="mgmt"><span>NOCTRA MANAGEMENT</span></div>
   </div>
 </template>
 
@@ -164,7 +168,7 @@
       t.querySelector(".bot small").textContent = "17 April 2027";
       return t;
     }
-    t.querySelector(".word").remove();
+    t.querySelectorAll(".word, .mgmt").forEach(x => x.remove());
     t.querySelector(".qr").innerHTML = qrSvg(c.code);
     t.querySelector(".code span").textContent = c.code;
     t.querySelector(".bot small").textContent = c.role ? String(c.role).toUpperCase() : "CREW";
