@@ -31,7 +31,7 @@ globalThis.fetch = async (url, opts = {}) => {
   url = String(url);
   if (url === "https://api.brevo.com/v3/smtp/email") {
     const m = JSON.parse(opts.body);
-    emails.push({ to: m.to[0].email, subject: m.subject, text: m.textContent });
+    emails.push({ to: m.to[0].email, subject: m.subject, text: m.textContent, html: m.htmlContent });
     return reply({ messageId: "test-" + emails.length }, 201);
   }
   const verify = /^https:\/\/api\.paystack\.co\/transaction\/verify\/(.+)$/.exec(url);

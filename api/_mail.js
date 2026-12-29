@@ -172,23 +172,28 @@ export function sendTickets({ to, name, ref, tickets, test, total, ev = {}, luck
   return send({ to, subject: lucky ? `✦ You're customer no. ${lucky}: a free NOCTRA ${E.name} ticket` : `Your NOCTRA ${E.name} ${n > 1 ? "tickets" : "ticket"}`, text, html, attachments: tickets.map(t => qrAttachment(t.code)) });
 }
 
-// A crew pass. Admin passes have no QR code: the door checks them by name.
+// A crew pass. Admin passes (noQr) show only the NOCTRA logo and the name: the door checks them by name.
 export function sendCrew({ to, name, role, code, noQr }) {
   const a = noQr ? null : qrAttachment(code);
-  const html = `<table role="presentation" cellpadding="0" cellspacing="0" width="320" align="center" style="width:320px;margin:0 auto 18px;background:#1D2028;border:1px solid #3a3f4b;border-radius:18px;font-family:Arial,Helvetica,sans-serif">
+  const html = noQr ? `<table role="presentation" cellpadding="0" cellspacing="0" width="320" align="center" style="width:320px;margin:0 auto 18px;background:#1D2028;border:1px solid #3a3f4b;border-radius:18px;font-family:Arial,Helvetica,sans-serif">
+    <tr><td align="center" style="padding:44px 24px 48px"><img src="${SITE()}/icon-256.png" width="170" height="170" alt="" style="display:block;margin:0 auto;width:170px;height:170px;border:2px solid #E5484D;border-radius:50%">
+    <div style="font-size:20px;font-weight:800;letter-spacing:7px;color:#E7E2D9;margin:20px 0 34px;padding-left:7px">NOCTRA</div>
+    <div style="font-family:'Arial Black',Arial,Helvetica,sans-serif;font-weight:900;text-transform:uppercase;letter-spacing:.5px;font-size:28px;line-height:1.1;color:#E7E2D9">${esc(name)}</div></td></tr></table>
+    <p style="text-align:center;font-family:Arial,sans-serif;font-size:12px;color:#666666">Your name is on the door list. Wear this tag on the night.</p>` : `<table role="presentation" cellpadding="0" cellspacing="0" width="320" align="center" style="width:320px;margin:0 auto 18px;background:#1D2028;border:1px solid #3a3f4b;border-radius:18px;font-family:Arial,Helvetica,sans-serif">
     <tr><td style="padding:22px 24px 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
     <td style="font-size:10px;letter-spacing:3px;color:#b9b4ab"><span style="color:#E5484D">&#10022;</span> NOCTRA&reg;</td><td align="right" style="font-size:10px;letter-spacing:3px;color:#b9b4ab">17 &middot; 04 &middot; 27</td></tr></table>
     <div style="height:2px;background:#E5484D;margin:10px 0 18px"></div></td></tr>
     <tr><td align="center" style="padding:0 24px"><div style="font-family:'Arial Black',Arial,Helvetica,sans-serif;font-weight:900;text-transform:uppercase;letter-spacing:.5px;font-size:26px;line-height:1.1;color:#E7E2D9">${esc(name)}</div>
     <div style="font-size:10px;letter-spacing:4px;color:#E5484D;margin:10px 0 18px">DISCIPLINE IN THE DARK</div>
-    ${a ? `<img src="${qrSrc(code)}" width="200" height="200" alt="QR code for crew pass ${esc(code)}" style="display:block;margin:0 auto;width:200px;height:200px;border:8px solid #ffffff;border-radius:10px;background:#ffffff">` : `<div style="font-size:26px;font-weight:800;letter-spacing:6px;color:#E5484D;padding:18px 0">${esc(String(role || "Admin").toUpperCase())}</div>`}
+    <img src="${qrSrc(code)}" width="200" height="200" alt="QR code for crew pass ${esc(code)}" style="display:block;margin:0 auto;width:200px;height:200px;border:8px solid #ffffff;border-radius:10px;background:#ffffff">
     <div style="font-size:11px;letter-spacing:3px;color:#8C95A6;margin:10px 0 0">${esc(code)}</div></td></tr>
     <tr><td style="padding:16px 24px 22px"><div style="height:1px;background:#3a3f4b;margin:0 0 12px"></div>
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td><div style="font-size:24px;font-weight:800;letter-spacing:1px;color:#ece6dc">ACT ONE</div>
     <div style="font-size:9px;letter-spacing:3px;color:#8C95A6;margin-top:4px">CREW${role ? " &middot; " + esc(role).toUpperCase() : ""}</div></td>
     <td align="right" style="font-size:9px;letter-spacing:3px;color:#8C95A6;line-height:1.7">NAIROBI<br>KENYA</td></tr></table></td></tr></table>
-    <p style="text-align:center;font-family:Arial,sans-serif;font-size:12px;color:#666666">${noQr ? "Your name is on the door list. Wear this tag on the night." : "Show the QR code at the door. It gets you in and out all night. Don&#39;t share it."}</p>`;
-  const text = `Your NOCTRA Act 1 crew pass${role ? ` (${role})` : ""}: ${code}\n\nSaturday 17 April 2027, Nairobi. ${noQr ? "Your name is on the door list." : "Show the QR code at the door; it gets you in and out all night. Don't share it."}`;
+    <p style="text-align:center;font-family:Arial,sans-serif;font-size:12px;color:#666666">Show the QR code at the door. It gets you in and out all night. Don&#39;t share it.</p>`;
+  const text = noQr ? `NOCTRA\n${name}\n\nSaturday 17 April 2027, Nairobi. Your name is on the door list. Wear your tag on the night.`
+    : `Your NOCTRA Act 1 crew pass${role ? ` (${role})` : ""}: ${code}\n\nSaturday 17 April 2027, Nairobi. Show the QR code at the door; it gets you in and out all night. Don't share it.`;
   return send({ to, subject: "Your NOCTRA Act 1 crew pass", text, html, attachments: a ? [a] : [] });
 }
 
