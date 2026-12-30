@@ -6,6 +6,8 @@
 <title>NOCTRA — Discipline in the Dark</title>
 <meta name="description" content="NOCTRA from Nairobi. Act 1 is on Saturday 17 April 2027. Tickets on the site.">
 <meta name="theme-color" content="#14161C">
+<meta name="color-scheme" content="dark">
+<style>:root { color-scheme: dark; }</style>
 <script>
   // Always open at the top: no scroll restore on refresh/back, and no jump to a #section from the address
   if ("scrollRestoration" in history) history.scrollRestoration = "manual";
@@ -656,8 +658,8 @@
 
   <section class="section" id="act1" aria-label="The next event">
     <div class="wrap">
-      <div class="event-grid">
-        <a class="event-poster" href="/act1/" data-site-href="eventLink"><img src="act1-poster.jpg" data-site-src="posterImage" data-site-alt="posterAlt" alt="Act 1 poster: one night in Nairobi, Saturday 17 April 2027." width="1080" height="1350" loading="lazy" decoding="async"></a>
+      <div class="event-grid no-poster">
+        <a class="event-poster" href="/act1/" data-site-href="eventLink" hidden><img data-site-src="posterImage" data-site-alt="posterAlt" alt="Act 1 poster: one night in Nairobi, Saturday 17 April 2027." width="1080" height="1350" loading="lazy" decoding="async"></a>
         <div class="event-body">
           <p class="kicker" data-site="eventKicker">The next event</p>
           <h2 class="event-name" data-site="eventName">Act 1</h2>
@@ -822,7 +824,7 @@
       if (poster && has(poster.dataset.siteSrc)) {
         const v = st[poster.dataset.siteSrc], box = poster.closest(".event-poster");
         if (!v) { box.hidden = true; box.parentElement.classList.add("no-poster"); }
-        else if (/^(\/(?!\/)|https:\/\/)/.test(v)) { if (poster.getAttribute("src") !== v) { poster.removeAttribute("width"); poster.removeAttribute("height"); poster.src = v; } }
+        else if (/^(\/(?!\/)|https:\/\/)/.test(v)) { box.hidden = false; box.parentElement.classList.remove("no-poster"); if (poster.getAttribute("src") !== v) { poster.removeAttribute("width"); poster.removeAttribute("height"); poster.src = v; } }
         if (has(poster.dataset.siteAlt) && st[poster.dataset.siteAlt]) poster.alt = st[poster.dataset.siteAlt];
       }
       // The venue, once staff choose to show it to everyone: it takes the place of the "announced first" note

@@ -30,7 +30,7 @@ export const TEXT_FIELDS = [
   ["eventNote", "Venue and time are announced to ticket holders first.", 200],
   ["eventButton", "Get tickets", 30],
   ["eventLink", "/act1/", 200, "link"],
-  ["posterImage", "/act1-poster.jpg", 300, "link"],
+  ["posterImage", "", 300, "link"]   /* no poster until staff upload one */,
   // the venue (who sees it is venueShow below)
   ["venueName", "", 80],
   ["venueAddress", "", 160],
@@ -123,6 +123,7 @@ export async function loadSite() {
   try { s = await getDoc(PATH); } catch (e) { console.error("site settings read failed:", e && e.code, String((e && e.message) || e).slice(0, 200)); }
   const out = { ...SITE_DEFAULTS, ...(s || {}) };
   delete out.shopOpen;   // the shop was removed
+  if (out.posterImage === "/api/site?poster=mxx7tlu7") out.posterImage = "";   // this poster was taken off the home page (30 Dec 2026); a new upload shows again
   // Old wording from before the home page was about Act 1: move it to the Act 1 lines unless staff changed it
   if (out.countdownLabel === "Counting down to April") out.countdownLabel = SITE_DEFAULTS.countdownLabel;
   if (out.doneLabel === "April is here") out.doneLabel = SITE_DEFAULTS.doneLabel;
@@ -199,7 +200,7 @@ export const publicSite = (s, price = null) => {
 // The poster picture staff upload on the Site tab. Kept in the database (site/poster.json) and served by
 // /api/site?poster=<version>, so a new upload gets a new address and nobody sees the old one from a cache.
 const POSTER = "site/poster.json";
-export const DEFAULT_POSTER = SITE_DEFAULTS.posterImage;
+export const DEFAULT_POSTER = "/act1-poster.jpg";
 export async function savePoster(dataUrl, by) {
   if (dataUrl === "") {   // back to the poster that ships with the site
     await delDoc(POSTER).catch(() => {});
