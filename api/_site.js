@@ -19,7 +19,7 @@ export const TEXT_FIELDS = [
   ["afterLabel", "That was Act 1", 60],
   ["afterText", "Thank you for coming out of the dark with us. Be first to hear about the next one.", 200],
   ["skyLine", "Nairobi", 60],
-  ["heroButton", "Act 1 · 17 April 2027 ·", 80],
+  ["heroButton", "", 80],
   ["heroButtonBold", "Get tickets", 30],
   // the next event
   ["eventKicker", "", 40],
@@ -101,6 +101,7 @@ const okLink = v => v === "" || /^\/(?!\/)[\w\-\/.#?=&%]*$/.test(v) || /^https:\
 // Built-in home page lines that were replaced with plainer ones. Saved settings hold a copy of every line, so these are
 // swapped when they load; anything staff wrote themselves is kept.
 const OLD_LINES = [
+  ["heroButton", "Act 1 · 17 April 2027 ·"],
   ["skyLine", "Live sky over Nairobi"],
   ["eventKicker", "The next event"],
   ["storyKicker", "The reason"],
